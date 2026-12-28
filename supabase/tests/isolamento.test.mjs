@@ -261,6 +261,57 @@ test('o último administrador não sai nem se rebaixa', async () => {
   nothing(await adminA.remove('members', `id=eq.${A.adminId}`));
 });
 
+test('dois administradores não conseguem se apagar ao mesmo tempo', async () => {
+  const um = await signUp('admin-d1');
+  const dois = await signUp('admin-d2');
+  const org = ok(await um.rpc('create_organization', { p_name: `Igreja D ${run}` }));
+  const invite = await code(um, org);
+  let [vivo, outro] = [um, dois];
+  let vivoId = ok(await um.select('members', `&user_id=eq.${um.userId}`))[0].id;
+  let outroId = ok(await dois.rpc('join_organization', { p_code: invite })).member_id;
+  const admins = async (who) => ok(await who.select('members', `&organization_id=eq.${org}&role=eq.ADMIN`)).length;
+
+  // Corrida: várias rodadas, sempre tem de sobrar um administrador.
+  for (let i = 0; i < 10; i += 1) {
+    ok(await vivo.rpc('set_member_role', { p_member_id: outroId, p_role: 'ADMIN' }));
+    await Promise.all([
+      vivo.remove('members', `id=eq.${outroId}`),
+      outro.remove('members', `id=eq.${vivoId}`),
+    ]);
+    const doVivo = await admins(vivo);
+    const doOutro = await admins(outro);
+    assert.equal(doVivo + doOutro, 1, `rodada ${i}`);
+    if (doOutro) [vivo, vivoId, outro, outroId] = [outro, outroId, vivo, vivoId];
+    // Quem saiu volta pelo código, como músico.
+    outroId = ok(await outro.rpc('join_organization', { p_code: invite })).member_id;
+  }
+});
+
+test('quem tem conta não troca o e-mail por outro', async () => {
+  for (const [who, id] of [[musicoA, A.musicianId], [liderA, A.musicianId], [adminA, A.musicianId], [adminA, A.adminId]]) {
+    fails(await who.update('members', `id=eq.${id}`, { email: `outro-${run}@example.com` }), /email_locked/);
+    fails(await who.update('members', `id=eq.${id}`, { email: null }), /email_locked/);
+  }
+  ok(await musicoA.update('members', `id=eq.${A.musicianId}`, { email: musicoA.email }));
+  // Cadastro sem conta continua editável.
+  const [semConta] = ok(await liderA.insert('members', { organization_id: A.id, name: 'Sem conta' }));
+  assert.equal(ok(await liderA.update('members', `id=eq.${semConta.id}`, { email: `novo-${run}@example.com` })).length, 1);
+});
+
+test('o limite de ministérios conta por quem criou, mesmo depois de sair', async () => {
+  const dono = await signUp('dono-e');
+  const socio = await signUp('socio-e');
+  for (let i = 0; i < 5; i += 1) {
+    const org = ok(await dono.rpc('create_organization', { p_name: `Limite ${i} ${run}` }));
+    const socioId = ok(await socio.rpc('join_organization', { p_code: await code(dono, org) })).member_id;
+    ok(await dono.rpc('set_member_role', { p_member_id: socioId, p_role: 'ADMIN' }));
+    ok(await dono.rpc('leave_organization', { p_organization_id: org }));
+  }
+  fails(await dono.rpc('create_organization', { p_name: `Limite 6 ${run}` }), /organization_limit/);
+  // Ser administrador de igrejas criadas por outros não gasta o limite.
+  ok(await socio.rpc('create_organization', { p_name: `Do sócio ${run}` }));
+});
+
 test('quem sai ou é removido perde o acesso', async () => {
   ok(await musico2A.rpc('leave_organization', { p_organization_id: A.id }));
   nothing(await musico2A.select('songs'));

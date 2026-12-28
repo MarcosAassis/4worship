@@ -18,10 +18,17 @@ No menu **SQL Editor**, abra uma consulta nova. Faça isto com cada arquivo, **n
 
 1. `supabase/migrations/20261228000000_tabelas.sql`
 2. `supabase/migrations/20261228000100_regras_de_acesso.sql`
+3. `supabase/migrations/20261228000200_correcoes_de_seguranca.sql`
 
-Abra o arquivo, copie **todo** o conteúdo, cole no editor e clique em **Run**. Deve aparecer "Success". Se aparecer erro, pare e peça ajuda antes de continuar. Cada arquivo roda uma única vez.
+**Já rodou os arquivos 1 e 2?** Rode só o 3. Ele não apaga dados e pode ser rodado de novo. Se o editor avisar sobre operação destrutiva, é por causa dos comandos `revoke`, que só retiram permissões.
+
+Abra o arquivo, copie **todo** o conteúdo, cole no editor e clique em **Run**. Deve aparecer "Success". Se aparecer erro, pare e peça ajuda antes de continuar. Os arquivos 1 e 2 rodam uma única vez.
 
 **Não rode** o arquivo `seed.sql` na nuvem: são dados inventados, só para testes.
+
+### Conferir
+
+Cole o conteúdo de `supabase/conferir.sql` em uma consulta nova e clique em **Run**. Ele só lê. O esperado são **6 linhas, todas com `ok = true`**. Se alguma vier `false`, não convide ninguém e peça ajuda.
 
 ## 3. Ajustar o login
 
@@ -29,6 +36,10 @@ No menu **Authentication**:
 
 1. Em **Sign In / Providers**, deixe **Email** ligado e **Confirm email** ligado. Sem a confirmação, alguém poderia se passar por outra pessoa da equipe.
 2. Senha mínima: 8 caracteres.
+   - Ligue **Secure password change** (trocar a senha exige login recente).
+   - Ligue **Secure email change** (a troca de e-mail é confirmada no endereço antigo e no novo).
+   - Ligue a proteção contra senhas vazadas (**Prevent use of leaked passwords**), se o seu plano oferecer.
+   - **Não ligue o CAPTCHA** por enquanto: o app ainda não envia a verificação, e ninguém conseguiria entrar.
 3. Em **URL Configuration**, coloque o endereço do site em **Site URL** e também em **Redirect URLs**. É para onde os links de confirmação e de nova senha levam.
 4. O e-mail que vem pronto no Supabase é só para testes: envia pouco e apenas para quem é da sua conta. Antes de convidar a equipe, configure um **SMTP próprio** (o Resend serve). A senha do SMTP fica só no painel do Supabase.
 
@@ -59,6 +70,8 @@ A chave publishable pode aparecer no navegador: quem protege os dados são as re
 - Quem cria a igreja vira administrador. Quem entra pelo código entra como músico.
 - Depois de 10 códigos errados, a conta espera uma hora para tentar de novo.
 - Ao remover alguém da equipe, troque o código de convite, senão a pessoa consegue voltar.
+- A igreja sempre tem pelo menos um administrador. Para apagar a conta do único administrador, antes passe o papel a outra pessoa ou apague a igreja.
+- Cada conta pode criar até 5 ministérios.
 - O banco não tem campo para cifras nem letras.
 
 ## Testes (para quem desenvolve)
