@@ -6,6 +6,7 @@ export function fakeStripe() {
   const customers = new Map<string, any>();
   const subs = new Map<string, any>();
   const sessions: { id: string; status: string; params: Stripe.Checkout.SessionCreateParams }[] = [];
+  const cards = new Map<string, string>(); // cartão -> cliente
   const state = { failing: false };
   const missing = () => Object.assign(new Error('No such object'), { code: 'resource_missing' });
   const check = () => {
@@ -27,7 +28,11 @@ export function fakeStripe() {
         return customer;
       },
       update: async (id: string, params: object) => Object.assign(find(customers, id), params),
+      listPaymentMethods: async (id: string) => ({
+        data: [...cards].filter(([, owner]) => owner === id).map(([card]) => ({ id: card })),
+      }),
     },
+    paymentMethods: { detach: async (id: string) => void cards.delete(id) },
     subscriptions: {
       retrieve: async (id: string) => structuredClone(find(subs, id)),
       list: async ({ customer }: { customer: string }) => {
@@ -57,13 +62,15 @@ export function fakeStripe() {
   function subscribe(session: (typeof sessions)[number], { status }: { status: string }) {
     session.status = 'complete';
     const now = Math.floor(Date.now() / 1000);
+    const data = session.params.subscription_data!;
+    cards.set(`pm_${++n}`, session.params.customer as string);
     const sub = {
       id: `sub_${++n}_${Date.now()}`,
       customer: session.params.customer as string,
       status,
       metadata: { ...session.params.subscription_data!.metadata } as Record<string, string>,
       items: { data: [{ price: { id: session.params.line_items![0].price! }, current_period_end: now + 30 * 86400 }] },
-      trial_end: session.params.subscription_data!.trial_period_days ? now + 14 * 86400 : null,
+      trial_end: data.trial_end ?? (data.trial_period_days ? now + 14 * 86400 : null),
       cancel_at: null as number | null,
       cancel_at_period_end: false,
     };
@@ -71,5 +78,5 @@ export function fakeStripe() {
     return sub;
   }
 
-  return Object.assign(state, { stripe: stripe as unknown as Stripe, customers, subs, sessions, subscribe });
+  return Object.assign(state, { stripe: stripe as unknown as Stripe, customers, cards, subs, sessions, subscribe });
 }

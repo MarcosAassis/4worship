@@ -153,7 +153,7 @@ Não guarda quem foi. O banco retira e-mails, números longos, códigos e o que 
 | Até 25 | até 25 | R$ 19,90 |
 | Ilimitado | sem limite | R$ 40,00 |
 
-Os planos pagos têm 14 dias de teste grátis, uma vez por igreja. Só o administrador assina. "Pessoas" são os cadastros da equipe, com ou sem conta; contas excluídas não contam.
+Os planos pagos têm 14 dias de teste grátis, uma vez por igreja. Só o administrador assina e paga; só quem paga abre o portal. Convidados não pagam. "Pessoas" são os cadastros da equipe, com ou sem conta; contas excluídas não contam.
 
 Sem as variáveis abaixo, o pagamento fica desligado. Os **limites** têm uma chave separada, que nasce desligada (passo 8.6).
 
@@ -235,13 +235,13 @@ Com os limites ligados, quem já está na equipe continua. Só não entra gente 
 ### 8.7 Passar do teste para o real
 
 1. No modo real, crie de novo os produtos, o webhook e o portal, e troque as cinco variáveis que mudarem (as quatro `STRIPE_*`).
-2. Apague as assinaturas de teste do banco: `delete from private.billing_accounts; delete from private.billing_jobs;`
+2. Apague as assinaturas de teste do banco: `delete from private.billing_accounts; delete from private.billing_customers; delete from private.billing_jobs;`
 3. Ligue os limites (8.6) só quando quiser cobrar de verdade.
 
 ### Cancelamentos automáticos
 
 - **Igreja apagada:** a assinatura é cancelada na hora em que o servidor processa a fila (no aviso seguinte do Stripe, ao subir ou de hora em hora).
-- **Conta de quem pagou excluída:** a renovação é cancelada no fim do período já pago.
+- **Quem paga deixa de ser administrador** (sai, é removido, é rebaixado ou exclui a conta): a renovação é cancelada no fim do período já pago, e o cartão e o e-mail saem do Stripe. O plano vale até lá. Outro administrador pode assinar já, com o próprio cartão; a primeira cobrança fica para o fim daquele período (se faltarem menos de dois dias, é na hora).
 - Nenhum valor é devolvido sozinho: estornos são feitos no painel do Stripe.
 - Para ver o que está na fila: `select * from private.billing_jobs;`
 

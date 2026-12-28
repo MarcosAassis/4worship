@@ -11,6 +11,7 @@ import { processBillingJobs, type StripeFactory } from '../../server/src/billing
 import { fakeStripe } from './stripeFalso';
 import { buildChurch, key, ok, run, sql, url } from './apoio.mjs';
 
+type Person = { memberId?: string };
 const SECRET = 'segredo-de-cobranca-somente-de-teste-local';
 const WHSEC = 'whsec_teste_local';
 
@@ -75,7 +76,7 @@ test('assinar, receber avisos, cancelar ao apagar igreja e conta', async () => {
 
     const sub = fake.subscribe(session, { status: 'trialing' });
     assert.equal(await hook('checkout.session.completed', { id: session.id, subscription: sub.id }, 'whsec_errado'), 400);
-    assert.equal(account(church.id), '-|-|false');
+    assert.equal(account(church.id), '');
     assert.equal(await hook('checkout.session.completed', { id: session.id, subscription: sub.id }), 200);
     assert.equal(account(church.id), 'trialing|up_to_25|true');
     assert.equal((await post('/billing/checkout', body, admin.token)).body.error, 'already_subscribed');
@@ -123,24 +124,76 @@ test('assinar, receber avisos, cancelar ao apagar igreja e conta', async () => {
     assert.equal(other.status, 'active');
     other.status = 'canceled';
 
-    // Quem paga exclui a conta (há outro administrador): não renova.
-    ok(await admin.rpc('set_member_role', { p_member_id: (lider as { memberId?: string }).memberId, p_role: 'ADMIN' }));
-    sql(`delete from auth.users where id = '${admin.userId}'`);
-    await processBillingJobs(factory);
-    assert.equal(second.cancel_at_period_end, true);
-    assert.equal(fake.customers.get(second.customer)!.email, '');
-    assert.equal(sql(`select cancel_at is not null from private.billing_accounts where organization_id = '${church.id}'`), 't');
+    // Só quem paga abre o portal; outro administrador não assina por cima.
+    const mine = { p_organization_id: church.id };
+    ok(await admin.rpc('set_member_role', { p_member_id: (lider as Person).memberId, p_role: 'ADMIN' }));
+    assert.equal((await post('/billing/portal', body, lider.token)).body.error, 'not_payer');
+    assert.equal((await post('/billing/checkout', body, lider.token)).body.error, 'already_subscribed');
+    assert.equal(ok(await lider.rpc('billing_status', mine)).is_payer, false);
 
-    // Igreja apagada: cancela na hora. Se o Stripe falhar, fica na fila.
-    ok(await lider.rpc('delete_organization', { p_organization_id: church.id, p_confirm_name: `Igreja pag ${run}` }));
+    // Quem paga é rebaixado: não renova, o cartão sai e o plano vale até o fim do período.
+    const oldCustomer = second.customer;
+    second.items.data[0].price.id = 'price_full';
+    assert.equal(await hook('customer.subscription.updated', { id: second.id }), 200);
+    ok(await lider.rpc('set_member_role', { p_member_id: (admin as Person).memberId, p_role: 'MUSICIAN' }));
     fake.failing = true;
     await processBillingJobs(factory);
     assert.equal(sql('select count(*) from private.billing_jobs'), '1');
+    fake.failing = false;
+    await processBillingJobs(factory);
+    assert.equal(second.cancel_at_period_end, true);
     assert.equal(second.status, 'active');
+    assert.equal([...fake.cards.values()].includes(oldCustomer), false);
+    assert.equal(fake.customers.get(oldCustomer)!.email, '');
+    const left = ok(await lider.rpc('billing_status', mine));
+    assert.deepEqual([left.payer_left, left.plan, left.subscription.cancel_at !== null], [true, 'unlimited', true]);
+    assert.equal((await post('/billing/portal', body, lider.token)).body.error, 'no_subscription');
+    assert.equal((await post('/billing/portal', body, admin.token)).status, 403);
+
+    // O outro administrador assina com o próprio cliente; a cobrança começa no fim do período pago.
+    const takeover = await post('/billing/checkout', body, lider.token);
+    const next = fake.sessions.at(-1)!;
+    assert.equal(takeover.body.firstChargeAt, second.items.data[0].current_period_end);
+    assert.equal(next.params.subscription_data!.trial_end, takeover.body.firstChargeAt);
+    assert.notEqual(next.params.customer, oldCustomer);
+    // Abandonar a tela não muda o plano que está pago.
+    assert.equal(ok(await lider.rpc('billing_status', mine)).plan, 'unlimited');
+    const mineNow = fake.subscribe(next, { status: 'trialing' });
+    assert.equal(await hook('customer.subscription.created', { id: mineNow.id }), 200);
+    // O aviso atrasado da antiga não cancela nem desfaz nada.
+    assert.equal(await hook('customer.subscription.updated', { id: second.id }), 200);
+    assert.deepEqual([second.status, mineNow.status], ['active', 'trialing']);
+    const taken = ok(await lider.rpc('billing_status', mine));
+    assert.deepEqual([taken.is_payer, taken.payer_left, taken.plan], [true, false, 'up_to_25']);
+    assert.equal((await post('/billing/portal', body, lider.token)).status, 200);
+
+    // Sair da equipe e excluir a conta também cancelam a renovação.
+    ok(await lider.rpc('set_member_role', { p_member_id: (admin as Person).memberId, p_role: 'ADMIN' }));
+    ok(await lider.rpc('leave_organization', mine));
+    await processBillingJobs(factory);
+    assert.equal(mineNow.cancel_at_period_end, true);
+    const third = await post('/billing/checkout', body, admin.token);
+    assert.equal(third.status, 200);
+    const mineToo = fake.subscribe(fake.sessions.at(-1)!, { status: 'active' });
+    assert.equal(await hook('customer.subscription.created', { id: mineToo.id }), 200);
+    ok(await admin.rpc('set_member_role', { p_member_id: (church.who.musico as Person).memberId, p_role: 'ADMIN' }));
+    sql(`delete from auth.users where id = '${admin.userId}'`);
+    await processBillingJobs(factory);
+    assert.equal(mineToo.cancel_at_period_end, true);
+    assert.equal(fake.customers.get(mineToo.customer)!.email, '');
+    const owner = church.who.musico;
+
+    // Igreja apagada: cancela na hora. Se o Stripe falhar, fica na fila.
+    ok(await owner.rpc('delete_organization', { p_organization_id: church.id, p_confirm_name: `Igreja pag ${run}` }));
+    fake.failing = true;
+    await processBillingJobs(factory);
+    const pending = Number(sql('select count(*) from private.billing_jobs'));
+    assert.ok(pending > 0);
+    assert.equal(mineToo.status, 'active');
     fake.failing = false;
     assert.equal((await post('/billing/sync', {})).status, 202);
     await processBillingJobs(factory);
-    assert.equal(second.status, 'canceled');
+    assert.deepEqual([second.status, mineNow.status, mineToo.status], ['canceled', 'canceled', 'canceled']);
     assert.equal(sql('select count(*) from private.billing_jobs'), '0');
 
     // Aviso de uma igreja que já não existe (pagamento concluído depois de apagada).

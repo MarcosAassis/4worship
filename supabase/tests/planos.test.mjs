@@ -115,3 +115,22 @@ test('isenção do piloto: 12 meses a partir de quando a cobrança é ligada', a
     enforce(false);
   }
 });
+
+test('quem assina sem ser mais administrador (aviso atrasado) entra na fila de cancelamento', async () => {
+  const secret = 'segredo-de-cobranca-somente-de-teste-local';
+  sql(`select private.set_billing_secret('${secret}')`);
+  const jobs = () => sql("select count(*) from private.billing_jobs where subscription_id = 'sub_atrasada'");
+  const apply = (cancel_at) => client(null).rpc('billing_apply', {
+    p_secret: secret, p_organization_id: B.id,
+    p_data: { subscription_id: 'sub_atrasada', customer_id: 'cus_atrasado', status: 'active',
+      payer_user_id: B.who.musico.userId, observed_at: Date.now(), cancel_at },
+  });
+  sql(`delete from private.billing_accounts where organization_id = '${B.id}'`);
+  assert.equal(ok(await apply(null)), 'ok');
+  assert.equal(ok(await apply(null)), 'ok');
+  assert.equal(jobs(), '1');
+  // Depois de cancelada a renovação, não volta para a fila.
+  sql('delete from private.billing_jobs');
+  ok(await apply(Math.floor(Date.now() / 1000) + 3600));
+  assert.equal(jobs(), '0');
+});

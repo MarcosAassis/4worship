@@ -23,6 +23,10 @@ interface CheckoutContext {
   email: string;
   people: number;
   customer_id: string | null;
+  customers: { id: string; admin: boolean }[];
+  is_payer: boolean;
+  subscribed_by_other: boolean;
+  paid_until: number | null;
   trial_used: boolean;
 }
 
@@ -117,7 +121,7 @@ const listSubscriptions = async (stripe: Stripe, customer: string) =>
 
 interface Job {
   id: number;
-  action: 'church_deleted' | 'payer_deleted';
+  action: 'church_deleted' | 'payer_left';
   customer_id: string;
   subscription_id: string | null;
 }
@@ -131,17 +135,22 @@ export function processBillingJobs(makeStripe: StripeFactory = defaultStripe): P
     for (const job of await rpc<Job[]>(config, null, 'billing_jobs_pending')) {
       try {
         try {
+          await expireOpenCheckouts(stripe, job.customer_id);
           if (job.action === 'church_deleted') {
-            await expireOpenCheckouts(stripe, job.customer_id);
             for (const sub of await listSubscriptions(stripe, job.customer_id)) {
               if (!DEAD.includes(sub.status)) await stripe.subscriptions.cancel(sub.id);
             }
-          } else if (job.subscription_id) {
-            const sub = await stripe.subscriptions.retrieve(job.subscription_id);
-            if (!DEAD.includes(sub.status)) {
-              await stripe.subscriptions.update(sub.id, { cancel_at_period_end: true });
-              await syncSubscription(config, stripe, sub.id);
+          } else {
+            if (job.subscription_id) {
+              const sub = await stripe.subscriptions.retrieve(job.subscription_id);
+              if (!DEAD.includes(sub.status)) {
+                await stripe.subscriptions.update(sub.id, { cancel_at_period_end: true });
+                await syncSubscription(config, stripe, sub.id);
+              }
             }
+            // Sem cartão guardado, nada mais é cobrado de quem saiu.
+            const cards = await stripe.customers.listPaymentMethods(job.customer_id, { limit: 100 });
+            for (const card of cards.data) await stripe.paymentMethods.detach(card.id);
           }
           // O e-mail era de quem pagou.
           await stripe.customers.update(job.customer_id, { email: '' });
@@ -247,46 +256,70 @@ export function createBillingRouter(makeStripe: StripeFactory = defaultStripe): 
           return fail(res, 409, 'too_many_people', 'A equipe tem mais de 25 pessoas. Escolha o plano ilimitado.');
         }
         const metadata = { app: APP, project: config.project, organization_id: organizationId, user_id: who.userId };
-        let customer = context.customer_id;
-        let subscriptions: Stripe.Subscription[] = [];
-        if (customer) {
-          try {
-            subscriptions = await listSubscriptions(stripe, customer);
-          } catch (error) {
-            // Cliente criado no modo de teste e a chave agora é a real (ou o contrário).
-            if (!isMissing(error)) throw error;
-            customer = null;
-          }
+        if (context.subscribed_by_other) {
+          return fail(res, 409, 'already_subscribed', 'Outro administrador já paga a assinatura desta igreja.');
         }
-        const current = subscriptions.find((sub) => ALIVE.includes(sub.status));
-        if (current) {
-          await syncSubscription(config, stripe, current.id);
-          return fail(res, 409, 'already_subscribed', 'A igreja já tem uma assinatura. Use "Gerenciar assinatura".');
+        let customer = context.customer_id;
+        let replaced: string | null = null;
+        let hadTrial = false;
+        // O Stripe pode saber de uma assinatura que o banco ainda não recebeu.
+        for (const known of context.customers) {
+          let subscriptions: Stripe.Subscription[];
+          try {
+            subscriptions = await listSubscriptions(stripe, known.id);
+          } catch (error) {
+            if (!isMissing(error)) throw error;
+            if (known.id === customer) [replaced, customer] = [customer, null];
+            continue;
+          }
+          hadTrial ||= subscriptions.some((sub) => sub.trial_end);
+          // A que já não renova só barra quem ainda é o pagador dela (usa o portal).
+          const current =
+            known.admin &&
+            subscriptions.find(
+              (sub) =>
+                ALIVE.includes(sub.status) &&
+                ((!sub.cancel_at && !sub.cancel_at_period_end) || (context.is_payer && known.id === context.customer_id)),
+            );
+          if (current) {
+            await syncSubscription(config, stripe, current.id);
+            return fail(res, 409, 'already_subscribed', 'A igreja já tem uma assinatura.');
+          }
+          // Uma tela de pagamento aberta por vez: evita assinar duas vezes.
+          await expireOpenCheckouts(stripe, known.id);
         }
         if (!customer) {
           customer = (await stripe.customers.create({ name: context.name, email: context.email, metadata })).id;
           await rpc(config, who.token, 'billing_set_customer', {
             p_organization_id: organizationId,
             p_customer_id: customer,
+            p_replaced: replaced,
           });
         } else {
           await stripe.customers.update(customer, { email: context.email });
-          // Uma tela de pagamento aberta por vez: evita assinar duas vezes.
-          await expireOpenCheckouts(stripe, customer);
         }
-        const trial = !context.trial_used && !subscriptions.some((sub) => sub.trial_end);
+        const trial = !replaced && !context.trial_used && !hadTrial;
+        // O que o administrador anterior já pagou não é cobrado de novo: a primeira
+        // cobrança fica para o fim daquele período (o Stripe pede 48 h de antecedência).
+        const startsAt =
+          !replaced && context.paid_until && context.paid_until > Date.now() / 1000 + 49 * 3600
+            ? context.paid_until
+            : null;
         const checkout = await stripe.checkout.sessions.create({
           mode: 'subscription',
           customer,
           client_reference_id: organizationId,
           line_items: [{ price: config.prices[plan], quantity: 1 }],
           metadata,
-          subscription_data: { metadata, ...(trial && { trial_period_days: TRIAL_DAYS }) },
+          subscription_data: {
+            metadata,
+            ...(startsAt ? { trial_end: startsAt } : trial && { trial_period_days: TRIAL_DAYS }),
+          },
           locale: 'pt-BR',
           success_url: `${config.siteUrl}/?billing=success`,
           cancel_url: `${config.siteUrl}/?billing=cancel`,
         });
-        res.json({ success: true, url: checkout.url, trial });
+        res.json({ success: true, url: checkout.url, trial, firstChargeAt: startsAt });
       });
     } catch (error) {
       next(error);
@@ -298,7 +331,11 @@ export function createBillingRouter(makeStripe: StripeFactory = defaultStripe): 
       const found = await admin(req, res);
       if (!found) return;
       const none = () => fail(res, 409, 'no_subscription', 'Esta igreja ainda não assinou um plano.');
-      if (!found.context.customer_id) return none();
+      if (found.context.subscribed_by_other) {
+        return fail(res, 403, 'not_payer', 'Só quem paga a assinatura pode gerenciá-la.');
+      }
+      // O portal mostra o cartão: só o do próprio administrador que paga.
+      if (!found.context.is_payer || !found.context.customer_id) return none();
       try {
         const portal = await makeStripe(found.config).billingPortal.sessions.create({
           customer: found.context.customer_id,

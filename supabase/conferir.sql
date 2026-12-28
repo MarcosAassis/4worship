@@ -79,14 +79,16 @@ union all select '15. fase 4: limpeza diária agendada',
       'select count(*) as n from cron.job where jobname = ''4worship-limpeza'' and active',
       false, true, '')))[1]::text = '1' end
 union all select '16. fase 4B: assinatura, isenções e chave geral fechadas na API',
-  (select count(*) = 4 from pg_class c where c.relnamespace = to_regnamespace('private')
-    and c.relname in ('billing_settings', 'billing_exemptions', 'billing_accounts', 'billing_jobs')
+  (select count(*) = 5 from pg_class c where c.relnamespace = to_regnamespace('private')
+    and c.relname in ('billing_customers', 'billing_settings', 'billing_exemptions', 'billing_accounts', 'billing_jobs')
     and c.relrowsecurity
     and not has_table_privilege('anon', c.oid, 'select, insert, update, delete')
     and not has_table_privilege('authenticated', c.oid, 'select, insert, update, delete'))
 union all select '17. fase 4B: travas do limite de pessoas e do cancelamento',
-  (select count(*) = 3 from pg_trigger where tgenabled = 'O' and tgname in
-    ('members_limite_plano', 'billing_accounts_igreja_apagada', 'billing_accounts_pagador_excluido'))
+  (select count(*) = 6 from pg_trigger where tgenabled = 'O' and tgname in
+    ('members_limite_plano', 'members_pagador_removido', 'members_pagador_rebaixado',
+     'billing_customers_igreja_apagada', 'billing_customers_conta_excluida',
+     'billing_accounts_pagador_excluido'))
 union all select '18. fase 4B: só o dono do projeto liga a cobrança ou isenta',
   (select count(*) = 3 and bool_and(not has_function_privilege('anon', p.oid, 'execute')
       and not has_function_privilege('authenticated', p.oid, 'execute'))
