@@ -22,7 +22,8 @@ import {
   MessageSquare
 } from 'lucide-react';
 import { WorshipEvent, User, Song, InstrumentType, AttendanceStatus, SetlistSong, ScheduleMember } from '../types';
-import { ALL_KEYS } from '../services/musicKeys';
+import { formatKey } from '../services/musicKeys';
+import { KeyOptions } from './KeyOptions';
 import { safeHttpUrl } from '../services/cifraClub';
 import { CifraClubButton } from './CifraClubButton';
 
@@ -579,7 +580,7 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
                     >
                       {allSongs.map(song => (
                         <option key={song.id} value={song.id}>
-                          {song.title} - {song.artist} (Tom padrão: {song.defaultKey})
+                          {song.title} - {song.artist} (Tom padrão: {formatKey(song.defaultKey)})
                         </option>
                       ))}
                     </select>
@@ -595,12 +596,9 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
                       onChange={(e) => setSelectedSongKey(e.target.value)}
                       className="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 font-bold text-indigo-700"
                     >
-                      {ALL_KEYS.map(k => (
-                        <option key={k} value={k}>
-                          {k}
-                        </option>
-                      ))}
+                      <KeyOptions current={selectedSongKey} />
                     </select>
+                    <p className="mt-1 text-[11px] text-slate-500">{formatKey(selectedSongKey)}</p>
                   </div>
 
                   {/* Lead Singer */}
@@ -674,7 +672,7 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
                           <h5 className="text-xs font-bold text-slate-900">{item.song.title}</h5>
                           <span className="text-xs text-slate-500">&bull; {item.song.artist}</span>
                           <span className="bg-indigo-50 text-indigo-700 text-xs font-bold px-2 py-0.5 rounded-md border border-indigo-200">
-                            Tom: {item.assignedKey}
+                            Tom: {formatKey(item.assignedKey)}
                           </span>
                         </div>
                         {item.customNotes && (

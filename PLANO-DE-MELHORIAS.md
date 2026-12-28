@@ -82,7 +82,7 @@ O app deixa de exibir e guardar cifras. Cada música terá um botão **Abrir no 
 
 **Pronto quando:** nenhuma tela mostrar cifra e toda música tiver o botão.
 
-### Fase 0.6: tons relativos maiores e menores (ainda não aplicado)
+### Fase 0.6: tons relativos maiores e menores (feita no branch, aguardando sua aprovação)
 
 Hoje só há tons maiores na lista. Incluir os menores e mostrar a relativa de cada tom.
 
@@ -96,7 +96,7 @@ Hoje só há tons maiores na lista. Incluir os menores e mostrar a relativa de c
 
 **Pronto quando:** toda música puder ser registrada em tom menor e a relativa aparecer no repertório e na escala.
 
-### Fase 0.7: nova logo (aprovada, ainda não aplicada)
+### Fase 0.7: nova logo (feita no branch, aguardando sua aprovação)
 
 Um 4 branco cuja haste termina em uma nota âmbar, sobre fundo em degradê índigo e violeta. Nome em Plus Jakarta Sans 800 (licença OFL).
 
@@ -114,7 +114,7 @@ Um 4 branco cuja haste termina em uma nota âmbar, sobre fundo em degradê índi
 
 **Pronto quando:** a marca 4worship aparecer igual em todas as telas e no ícone instalado.
 
-### Fase 0.8: abrir e editar músicas no repertório (ainda não aplicada)
+### Fase 0.8: abrir e editar músicas no repertório (feita no branch, aguardando sua aprovação)
 
 Hoje não dá para editar uma música, nem abrir todos os dados do cadastro. Um erro só se corrige excluindo e cadastrando de novo.
 

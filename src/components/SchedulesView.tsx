@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { WorshipEvent } from '../types';
 import { CifraClubButton } from './CifraClubButton';
+import { formatKey } from '../services/musicKeys';
 
 interface SchedulesViewProps {
   events: WorshipEvent[];
@@ -303,7 +304,7 @@ export const SchedulesView: React.FC<SchedulesViewProps> = ({
                             className="inline-flex flex-wrap items-center gap-1.5 bg-indigo-50 text-indigo-800 border border-indigo-100 rounded-lg py-0.5 pl-2 pr-0.5 font-medium"
                           >
                             <span>{item.song.title}</span>
-                            <span className="font-bold text-indigo-600 text-[10px]">[{item.assignedKey}]</span>
+                            <span className="font-bold text-indigo-600 text-[10px]">[{formatKey(item.assignedKey)}]</span>
                             <CifraClubButton song={item.song} className="py-0.5 text-[10px]" />
                           </span>
                         ))}

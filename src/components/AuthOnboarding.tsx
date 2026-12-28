@@ -17,6 +17,7 @@ import {
   normalizeInviteCode,
 } from '../services/inviteCode';
 import { SessionStore } from '../services/sessionStore';
+import logoOnDark from '../assets/4worship-horizontal-escura.svg';
 import { compressImageFile } from '../theme';
 
 export const DEFAULT_AVAILABILITY: User['weeklyAvailability'] = [
@@ -184,14 +185,9 @@ export const AuthOnboarding: React.FC<AuthOnboardingProps> = ({
       </div>
 
       <div className="relative mx-auto flex min-h-screen max-w-lg flex-col justify-center px-4 py-10">
-        <div className="mb-8 flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-600 shadow-lg shadow-indigo-900/40">
-            <Music2 className="h-5 w-5" />
-          </div>
-          <div>
-            <p className="font-extrabold tracking-tight">4worship</p>
-            <p className="text-xs text-white/45">Gestão de ministérios de louvor</p>
-          </div>
+        <div className="mb-8">
+          <img src={logoOnDark} alt="4worship" width={145} height={44} className="h-11 w-auto" />
+          <p className="mt-2 text-xs text-white/45">Gestão de ministérios de louvor</p>
         </div>
 
         <div className="rounded-3xl border border-white/10 bg-white/[0.04] p-6 shadow-2xl backdrop-blur-sm sm:p-8">

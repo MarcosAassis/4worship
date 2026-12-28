@@ -1,6 +1,7 @@
 import { WorshipEvent } from '../types';
 import { apiUrl } from './apiBase';
 import { cifraClubLink, safeHttpUrl } from './cifraClub';
+import { formatKey } from './musicKeys';
 
 /** Só SENT significa que um e-mail saiu de verdade. */
 export type EmailSendStatus = 'SENT' | 'SIMULATED' | 'DISABLED' | 'FAILED';
@@ -58,6 +59,12 @@ export class ResendEmailService {
     };
   }
 
+  /** E-mail não mostra SVG: PNG por endereço absoluto. Com a imagem bloqueada, aparece o texto alternativo. */
+  private static brandImageHtml(appBaseUrl: string): string {
+    const src = escapeHtml(`${appBaseUrl.replace(/\/$/, '')}/email-logo.png`);
+    return `<img src="${src}" width="56" height="56" alt="4worship" style="display: block; margin: 0 auto 12px auto; border: 0; font-size: 11px; font-weight: 700; color: #ffffff;">`;
+  }
+
   /**
    * Generates a modern, responsive HTML email template for Schedule Invitation
    */
@@ -93,7 +100,7 @@ export class ResendEmailService {
           </td>
           <td style="padding: 10px 8px; font-size: 13px; color: #64748b;">${escapeHtml(item.song.artist)}</td>
           <td style="padding: 10px 8px; font-size: 13px; font-weight: bold; color: #4f46e5; text-align: center;">
-            <span style="display: inline-block; white-space: nowrap; background-color: #e0e7ff; color: #3730a3; padding: 2px 8px; border-radius: 4px;">Tom: ${escapeHtml(item.assignedKey || item.song.defaultKey)}</span>
+            <span style="display: inline-block; background-color: #e0e7ff; color: #3730a3; padding: 2px 8px; border-radius: 4px;">Tom: ${escapeHtml(formatKey(item.assignedKey || item.song.defaultKey))}</span>
           </td>
         </tr>
       `).join('')
@@ -117,6 +124,7 @@ export class ResendEmailService {
           <!-- Header Banner -->
           <tr>
             <td style="background: linear-gradient(135deg, #1e1b4b 0%, #312e81 50%, #4338ca 100%); padding: 32px 24px; text-align: center; color: #ffffff;">
+              ${ResendEmailService.brandImageHtml(appBaseUrl)}
               <div style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 1.5px; color: #a5b4fc; margin-bottom: 6px;">${organizationName}</div>
               ${churchName ? `<div style="margin: 0 0 8px; font-size: 13px; color: #c7d2fe;">${churchName}</div>` : ''}
               <h1 style="margin: 0; font-size: 24px; font-weight: 800; color: #ffffff; letter-spacing: -0.5px;">Convite de escala</h1>
@@ -272,6 +280,7 @@ export class ResendEmailService {
           
           <tr>
             <td style="background-color: #dc2626; padding: 24px; text-align: center; color: #ffffff;">
+              ${ResendEmailService.brandImageHtml(appBaseUrl)}
               <div style="font-size: 12px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase;">⚠️ Alerta de Substituição Imediata</div>
               <h2 style="margin: 6px 0 0 0; font-size: 20px; font-weight: 800; color: #ffffff;">Músico Recusou a Escala</h2>
             </td>

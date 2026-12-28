@@ -3,26 +3,33 @@ import {
   Music, 
   Search, 
   Plus, 
-  Youtube
+  Pencil,
+  Trash2
 } from 'lucide-react';
 import { Song } from '../types';
-import { ALL_KEYS } from '../services/musicKeys';
-import { safeHttpUrl } from '../services/cifraClub';
+import { canonicalKey, formatKey } from '../services/musicKeys';
+import { KeyOptions } from './KeyOptions';
+import { safeCifraClubUrl, safeHttpUrl } from '../services/cifraClub';
 import { CifraClubButton } from './CifraClubButton';
 import { MusicDiscoverySearch } from './MusicDiscoverySearch';
 
 interface SongsRepertoireViewProps {
   songs: Song[];
   organizationId: string;
+  /** Líder e administrador podem editar e excluir. */
+  canManage: boolean;
   onOpenNewSong: () => void;
+  onEditSong: (song: Song) => void;
   onSaveSong: (song: Song) => void;
-  onDeleteSong: (id: string) => void;
+  onDeleteSong: (id: string) => boolean;
 }
 
 export const SongsRepertoireView: React.FC<SongsRepertoireViewProps> = ({
   songs,
   organizationId,
+  canManage,
   onOpenNewSong,
+  onEditSong,
   onSaveSong,
   onDeleteSong,
 }) => {
@@ -34,7 +41,9 @@ export const SongsRepertoireView: React.FC<SongsRepertoireViewProps> = ({
   const [mobileView, setMobileView] = useState<'list' | 'preview'>('list');
 
   // Música com os detalhes abertos
-  const [selectedSong, setSelectedSong] = useState<Song | null>(songs[0] || null);
+  const [selectedId, setSelectedId] = useState<string | null>(songs[0]?.id ?? null);
+  // Lê sempre da lista, para a ficha refletir o que acabou de ser salvo.
+  const selectedSong = songs.find((s) => s.id === selectedId) ?? songs[0] ?? null;
 
   // Extract all unique tags
   const allTags = Array.from(new Set(songs.flatMap(s => s.tags)));
@@ -42,7 +51,7 @@ export const SongsRepertoireView: React.FC<SongsRepertoireViewProps> = ({
   // Filter songs
   const filteredSongs = songs.filter(song => {
     if (selectedTag !== 'ALL' && !song.tags.includes(selectedTag)) return false;
-    if (selectedKey !== 'ALL' && song.defaultKey !== selectedKey) return false;
+    if (selectedKey !== 'ALL' && canonicalKey(song.defaultKey) !== selectedKey) return false;
     if (searchQuery) {
       const q = searchQuery.toLowerCase();
       return (
@@ -55,9 +64,20 @@ export const SongsRepertoireView: React.FC<SongsRepertoireViewProps> = ({
   });
 
   const handleSelectSong = (song: Song) => {
-    setSelectedSong(song);
+    setSelectedId(song.id);
     setMobileView('preview');
   };
+
+  const handleDelete = (song: Song) => {
+    if (onDeleteSong(song.id)) setMobileView('list');
+  };
+
+  const links = selectedSong
+    ? [
+        { label: 'YouTube', url: safeHttpUrl(selectedSong.youtubeUrl) },
+        { label: 'Spotify', url: safeHttpUrl(selectedSong.spotifyUrl) },
+      ]
+    : [];
 
   return (
     <div className="mx-auto max-w-6xl space-y-4">
@@ -129,9 +149,7 @@ export const SongsRepertoireView: React.FC<SongsRepertoireViewProps> = ({
               className="bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs font-semibold text-slate-800 focus:outline-none focus:border-indigo-500"
             >
               <option value="ALL">Todos os Tons</option>
-              {ALL_KEYS.map(k => (
-                <option key={k} value={k}>Tom: {k}</option>
-              ))}
+              <KeyOptions prefix="Tom: " />
             </select>
 
             <select
@@ -168,15 +186,15 @@ export const SongsRepertoireView: React.FC<SongsRepertoireViewProps> = ({
                 }`}
               >
                 <div className="flex items-start justify-between gap-2">
-                  <div>
+                  <div className="min-w-0">
                     <h4 className="text-sm font-bold text-slate-900 group-hover:text-indigo-600">
                       {song.title}
                     </h4>
                     <p className="text-xs text-slate-500 mt-0.5">{song.artist}</p>
                   </div>
 
-                  <span className="bg-indigo-100 text-indigo-800 border border-indigo-200 text-xs font-black px-2.5 py-1 rounded-lg">
-                    {song.defaultKey}
+                  <span className="shrink-0 bg-indigo-50 text-indigo-800 border border-indigo-200 text-[11px] font-black px-2 py-1 rounded-lg">
+                    {formatKey(song.defaultKey)}
                   </span>
                 </div>
 
@@ -235,47 +253,76 @@ export const SongsRepertoireView: React.FC<SongsRepertoireViewProps> = ({
                 </button>
               </div>
 
-              {/* Song Header */}
-              <div className={`flex flex-col sm:flex-row sm:items-start justify-between gap-3 ${selectedSong.technicalNotes ? 'border-b border-slate-100 pb-3.5' : ''}`}>
-                <div>
-                  <div className="flex items-center space-x-2">
-                    <span className="text-xs bg-indigo-50 text-indigo-700 font-bold px-2.5 py-0.5 rounded-md border border-indigo-200">
-                      Tom Original: {selectedSong.defaultKey}
-                    </span>
-                    {selectedSong.bpm && (
-                      <span className="text-xs bg-slate-100 text-slate-700 px-2 py-0.5 rounded-md font-medium">
-                        {selectedSong.bpm} BPM
-                      </span>
-                    )}
-                  </div>
-                  <h3 className="text-lg font-bold text-slate-900 mt-1">
-                    {selectedSong.title}
-                  </h3>
-                  <p className="text-xs text-slate-500 font-medium">{selectedSong.artist}</p>
-                </div>
-
-                {/* External Links */}
-                <div className="flex items-center space-x-2">
-                  <CifraClubButton song={selectedSong} className="px-3 py-1.5 text-xs" />
-                  {safeHttpUrl(selectedSong.youtubeUrl) && (
-                    <a
-                      href={safeHttpUrl(selectedSong.youtubeUrl)}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="flex items-center space-x-1.5 text-xs bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200 px-3 py-1.5 rounded-lg transition font-bold touch-manipulation"
-                    >
-                      <Youtube className="w-3.5 h-3.5 text-rose-600" />
-                      <span>YouTube</span>
-                    </a>
-                  )}
-                </div>
+              {/* Ficha da música */}
+              <div className="border-b border-slate-100 pb-3.5">
+                <h3 className="text-lg font-bold text-slate-900 break-words">{selectedSong.title}</h3>
+                <p className="text-xs text-slate-500 font-medium break-words">{selectedSong.artist}</p>
               </div>
 
-              {/* Technical Notes if any */}
-              {selectedSong.technicalNotes && (
-                <div className="bg-indigo-50/70 border border-indigo-200 rounded-xl p-3 text-xs text-indigo-900">
-                  <strong className="font-bold text-indigo-900">📝 Instruções de Arranjo & Dinâmica:</strong>
-                  <p className="mt-1 text-slate-700 leading-relaxed">{selectedSong.technicalNotes}</p>
+              <dl className="grid grid-cols-2 gap-3 text-xs">
+                <div className="col-span-2 sm:col-span-1">
+                  <dt className="font-semibold text-slate-500">Tom original</dt>
+                  <dd className="mt-0.5 font-bold text-indigo-700">{formatKey(selectedSong.defaultKey)}</dd>
+                </div>
+                <div>
+                  <dt className="font-semibold text-slate-500">BPM</dt>
+                  <dd className="mt-0.5 text-slate-800">{selectedSong.bpm ?? 'Não informado'}</dd>
+                </div>
+                <div>
+                  <dt className="font-semibold text-slate-500">Compasso</dt>
+                  <dd className="mt-0.5 text-slate-800">{selectedSong.timeSignature || 'Não informado'}</dd>
+                </div>
+                <div className="col-span-2 sm:col-span-1">
+                  <dt className="font-semibold text-slate-500">Tags</dt>
+                  <dd className="mt-0.5 text-slate-800">{selectedSong.tags.join(', ') || 'Nenhuma'}</dd>
+                </div>
+                <div className="col-span-2">
+                  <dt className="font-semibold text-slate-500">Observações de arranjo</dt>
+                  <dd className="mt-0.5 whitespace-pre-wrap break-words leading-relaxed text-slate-800">
+                    {selectedSong.technicalNotes || 'Nenhuma'}
+                  </dd>
+                </div>
+                <div className="col-span-2">
+                  <dt className="font-semibold text-slate-500">Cifra Club</dt>
+                  <dd className="mt-1 space-y-1">
+                    <CifraClubButton song={selectedSong} className="px-3 py-1.5 text-xs" />
+                    <p className="break-all text-[11px] text-slate-500">
+                      {safeCifraClubUrl(selectedSong.cifraClubUrl) ?? 'Sem link cadastrado: o botão pesquisa a música.'}
+                    </p>
+                  </dd>
+                </div>
+                {links.map((link) => (
+                  <div key={link.label} className="col-span-2">
+                    <dt className="font-semibold text-slate-500">{link.label}</dt>
+                    <dd className="mt-0.5">
+                      {link.url ? (
+                        <a href={link.url} target="_blank" rel="noreferrer" className="break-all text-indigo-700 underline">
+                          {link.url}
+                        </a>
+                      ) : (
+                        <span className="text-slate-800">Não informado</span>
+                      )}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+
+              {canManage && (
+                <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3.5">
+                  <button
+                    onClick={() => onEditSong(selectedSong)}
+                    className="flex items-center gap-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 px-4 py-2 text-xs font-bold text-white shadow-xs transition touch-manipulation"
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                    Editar
+                  </button>
+                  <button
+                    onClick={() => handleDelete(selectedSong)}
+                    className="ml-auto flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700 transition touch-manipulation"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    Excluir
+                  </button>
                 </div>
               )}
 

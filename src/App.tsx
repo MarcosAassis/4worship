@@ -37,6 +37,7 @@ import { AuthOnboarding } from './components/AuthOnboarding';
 import { ResendEmailService } from './services/resendService';
 import { SessionStore } from './services/sessionStore';
 import { generateInviteCode } from './services/inviteCode';
+import { applySongToEvents, todayIso } from './services/songUpdates';
 import { AppTheme, applyTheme } from './theme';
 
 function describePublishResult(statuses: EmailNotificationLog['status'][]): string {
@@ -85,6 +86,7 @@ export default function App() {
 
   const [isNewEventOpen, setIsNewEventOpen] = useState(false);
   const [isNewSongOpen, setIsNewSongOpen] = useState(false);
+  const [editingSong, setEditingSong] = useState<Song | null>(null);
   const [isNewMusicianOpen, setIsNewMusicianOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [theme, setTheme] = useState<AppTheme>(() => SessionStore.getTheme());
@@ -336,11 +338,18 @@ export default function App() {
     showToast(`"${newSong.title}" adicionada ao repertório.`);
   };
 
-  const handleDeleteSong = (id: string) => {
-    if (confirm('Deseja excluir esta música do repertório?')) {
-      setSongs((prev) => prev.filter((s) => s.id !== id));
-      showToast('Música removida.');
-    }
+  const handleUpdateSong = (updated: Song) => {
+    if (!canManage) return;
+    setSongs((prev) => prev.map((s) => (s.id === updated.id ? updated : s)));
+    setEvents((prev) => applySongToEvents(prev, updated, todayIso()));
+    showToast(`"${updated.title}" atualizada.`);
+  };
+
+  const handleDeleteSong = (id: string): boolean => {
+    if (!canManage || !confirm('Deseja excluir esta música do repertório?')) return false;
+    setSongs((prev) => prev.filter((s) => s.id !== id));
+    showToast('Música removida.');
+    return true;
   };
 
   const handleSaveMusician = (newMusician: User) => {
@@ -460,7 +469,9 @@ export default function App() {
           <SongsRepertoireView
             songs={orgSongs}
             organizationId={activeOrg.id}
+            canManage={canManage}
             onOpenNewSong={() => setIsNewSongOpen(true)}
+            onEditSong={setEditingSong}
             onSaveSong={handleSaveSong}
             onDeleteSong={handleDeleteSong}
           />
@@ -544,6 +555,15 @@ export default function App() {
         <NewSongModal
           onClose={() => setIsNewSongOpen(false)}
           onSave={handleSaveSong}
+          organizationId={activeOrg.id}
+        />
+      )}
+
+      {editingSong && canManage && (
+        <NewSongModal
+          song={editingSong}
+          onClose={() => setEditingSong(null)}
+          onSave={handleUpdateSong}
           organizationId={activeOrg.id}
         />
       )}

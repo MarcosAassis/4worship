@@ -13,6 +13,8 @@ import {
 import { AppTab, Organization, User, ROLE_LABELS } from '../types';
 import { AppTheme } from '../theme';
 import { MinistryLogo } from './MinistryLogo';
+import logoOnLight from '../assets/4worship-horizontal-clara.svg';
+import logoOnDark from '../assets/4worship-horizontal-escura.svg';
 
 interface AppShellProps {
   currentTab: AppTab;
@@ -170,22 +172,13 @@ export const AppShell: React.FC<AppShellProps> = ({
             : 'border-r border-slate-200 bg-white text-slate-900'
         }`}
       >
-        <div
-          className={`flex items-center gap-3 px-5 py-5 border-b ${
-            isDark ? 'border-white/8' : 'border-slate-100'
-          }`}
-        >
-          <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-600 shadow-lg shadow-indigo-900/40">
-            <Music2 className="h-5 w-5 text-white" />
-          </div>
-          <div className="min-w-0">
-            <p className="font-extrabold tracking-tight text-[15px] leading-none">4worship</p>
-            {activeOrg.churchName?.trim() ? (
-              <p className={`mt-1 truncate text-[11px] ${isDark ? 'text-white/45' : 'text-slate-400'}`}>
-                {activeOrg.churchName}
-              </p>
-            ) : null}
-          </div>
+        <div className={`px-5 py-5 border-b ${isDark ? 'border-white/8' : 'border-slate-100'}`}>
+          <img src={isDark ? logoOnDark : logoOnLight} alt="4worship" width={132} height={40} className="h-10 w-auto" />
+          {activeOrg.churchName?.trim() ? (
+            <p className={`mt-2 truncate text-[11px] ${isDark ? 'text-white/45' : 'text-slate-400'}`}>
+              {activeOrg.churchName}
+            </p>
+          ) : null}
         </div>
 
         <nav className="sidebar-scroll flex-1 overflow-y-auto px-3 py-2">

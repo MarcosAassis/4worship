@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { WorshipEvent, ScheduleMember, AttendanceStatus, Organization } from '../types';
 import { safeHttpUrl } from '../services/cifraClub';
+import { formatKey } from '../services/musicKeys';
 import { CifraClubButton } from './CifraClubButton';
 
 interface RsvpTokenPortalProps {
@@ -201,7 +202,7 @@ export const RsvpTokenPortal: React.FC<RsvpTokenPortalProps> = ({
                       </div>
                       <div className="flex items-center space-x-2 text-xs mt-0.5">
                         <span className="bg-indigo-50 text-indigo-700 font-bold px-1.5 py-0.2 rounded border border-indigo-200 text-[10px]">
-                          Tom: {item.assignedKey}
+                          Tom: {formatKey(item.assignedKey)}
                         </span>
                         {item.customNotes && (
                           <span className="text-slate-500 italic text-xs">&bull; {item.customNotes}</span>
