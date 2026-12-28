@@ -167,6 +167,8 @@ Planos definidos, anunciados como preço promocional de lançamento:
 
 Etapas: A (privacidade, termos, exclusão de conta, página de vendas, registro de erros), B (pagamento e limites no servidor) e C (hospedagem paga e backup).
 
+A igreja do piloto fica isenta de qualquer plano por 12 meses.
+
 Referência do Louve: de R$ 9,99 a R$ 97,99 por mês. Defina o seu preço depois do piloto.
 
 ### Fase 5: lojas e extras
