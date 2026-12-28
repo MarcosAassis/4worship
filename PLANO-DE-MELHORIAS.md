@@ -80,6 +80,20 @@ O app deixa de exibir e guardar cifras. Cada música terá um botão **Abrir no 
 
 **Pronto quando:** nenhuma tela mostrar cifra e toda música tiver o botão.
 
+### Fase 0.6: tons relativos maiores e menores (ainda não aplicado)
+
+Hoje só há tons maiores na lista. Incluir os menores e mostrar a relativa de cada tom.
+
+| Maior | C | Db | D | Eb | E | F | F# | G | Ab | A | Bb | B |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Relativa menor | Am | Bbm | Bm | Cm | C#m | Dm | D#m | Em | Fm | F#m | Gm | G#m |
+
+1. Permitir escolher tom maior ou menor no cadastro da música e na escala.
+2. Mostrar a relativa junto do tom, por exemplo **G (relativa: Em)**.
+3. No filtro por tom, oferecer os tons menores.
+
+**Pronto quando:** toda música puder ser registrada em tom menor e a relativa aparecer no repertório e na escala.
+
 ### Fase 1: base real
 
 1. Tabelas: organizações, membros, cultos, escala, músicas, setlist, indisponibilidades.
