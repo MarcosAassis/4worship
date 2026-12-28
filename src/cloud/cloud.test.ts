@@ -1,0 +1,45 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { readFileSync } from 'node:fs';
+import { diffEvent } from './diff';
+import { planImport } from './importData';
+import type { User, WorshipEvent } from '../types';
+
+const seed = JSON.parse(readFileSync(new URL('../../data/dados-iniciais.json', import.meta.url), 'utf8'));
+let n = 0;
+const id = () => `id-${(n += 1)}`;
+const member = seed.events[0].members[0].user as User;
+const existing = { organizationId: 'org', songs: [], events: [], users: [{ ...member, id: 'm1' }] };
+
+test('importa músicas e só escala quem está na equipe', () => {
+  const plan = planImport(seed, existing, id);
+  assert.equal(plan.songs.length, seed.songs.length);
+  assert.equal(plan.events.length, seed.events.length);
+  assert.ok(plan.events.every((e) => e.members.every((m) => m.userId === 'm1')));
+  assert.ok(plan.skipped.some((line) => line.includes('não estarem na equipe')));
+});
+
+test('importar de novo não duplica', () => {
+  const first = planImport(seed, existing, id);
+  const again = planImport(seed, { ...existing, songs: first.songs, events: first.events }, id);
+  assert.equal(again.songs.length, 0);
+  assert.equal(again.events.length, 0);
+});
+
+test('ignora cifra e letra e descarta link fora do Cifra Club', () => {
+  const plan = planImport(
+    { songs: [{ title: 'T', artist: 'A', defaultKey: 'G', chords: 'x', lyrics: 'y', cifraClubUrl: 'https://exemplo.com' }], events: [] },
+    existing,
+    id,
+  );
+  assert.equal(plan.songs[0].cifraClubUrl, undefined);
+  assert.ok(!('chords' in plan.songs[0]) && !('lyrics' in plan.songs[0]));
+});
+
+test('grava só o que mudou na escala', () => {
+  const prev = planImport(seed, existing, id).events[0] as WorshipEvent;
+  const changes = diffEvent(prev, { ...prev, title: 'Outro', location: prev.location });
+  assert.deepEqual(changes.event, { title: 'Outro' });
+  assert.equal(changes.members.changed.length, 0);
+  assert.equal(diffEvent(prev, { ...prev, title: '  ' }).event, null);
+});

@@ -1,0 +1,50 @@
+import { createClient, type AuthChangeEvent, type Session } from '@supabase/supabase-js';
+
+const url = import.meta.env.VITE_SUPABASE_URL ?? '';
+const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? '';
+
+// Lido antes de criar o cliente, que consome e apaga o trecho depois do #.
+const hash = new URLSearchParams(window.location.hash.slice(1));
+export const openedFromRecovery = hash.get('type') === 'recovery';
+export const linkError = hash.get('error_code') || hash.get('error')
+  ? 'Este link não vale mais. Peça um novo.'
+  : null;
+
+/** null quando falta a chave pública: o app avisa em vez de quebrar. */
+export const supabase = key ? createClient(url, key) : null;
+
+type Listener = (event: AuthChangeEvent, session: Session | null) => void;
+
+export function onAuth(listener: Listener): () => void {
+  const { data } = supabase!.auth.onAuthStateChange(listener);
+  return () => data.subscription.unsubscribe();
+}
+
+interface ApiError {
+  code?: string;
+  message?: string;
+}
+
+/** Mensagem em português para erros do banco e do login. */
+export function errorMessage(error: unknown): string {
+  const { code = '', message = '' } = (error ?? {}) as ApiError;
+  const known: Record<string, string> = {
+    '42501': 'Você não tem permissão para isso.',
+    '23505': 'Esse registro já existe.',
+    '23514': 'Algum campo está fora do limite permitido.',
+    not_saved: 'O banco não aceitou a alteração.',
+    invalid_credentials: 'E-mail ou senha incorretos.',
+    email_not_confirmed: 'Confirme seu e-mail antes de entrar.',
+    user_already_exists: 'Este e-mail já tem conta. Entre com a senha.',
+    weak_password: 'Use uma senha com pelo menos 8 caracteres.',
+    same_password: 'A nova senha precisa ser diferente da atual.',
+    over_email_send_rate_limit: 'Muitos e-mails seguidos. Espere alguns minutos e tente de novo.',
+    over_request_rate_limit: 'Muitas tentativas. Espere alguns minutos.',
+  };
+  if (known[code]) return known[code];
+  if (/last_admin/.test(message)) return 'O ministério precisa de pelo menos um administrador.';
+  if (/organization_limit/.test(message)) return 'Você atingiu o limite de ministérios criados.';
+  if (/member_without_account/.test(message)) return 'Só quem já tem conta pode ganhar esse papel.';
+  if (/fetch|network/i.test(message)) return 'Sem conexão com o servidor. Confira a internet.';
+  return 'Não foi possível concluir. Tente de novo.';
+}

@@ -13,10 +13,11 @@ interface SettingsModalProps {
   canManageInvite: boolean;
   theme: AppTheme;
   onChangeTheme: (theme: AppTheme) => void;
-  onUpdateOrg: (org: Organization) => void;
+  onUpdateOrg: (org: Organization) => void | Promise<boolean>;
   onRegenerateInvite: () => void;
   onLeaveMinistry: () => void;
   onLogout: () => void;
+  children?: React.ReactNode;
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
@@ -29,6 +30,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onRegenerateInvite,
   onLeaveMinistry,
   onLogout,
+  children,
 }) => {
   const [logoError, setLogoError] = useState<string | null>(null);
   const [logoBusy, setLogoBusy] = useState(false);
@@ -49,7 +51,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     setCity(activeOrg.city === 'Não informado' ? '' : activeOrg.city || '');
   }, [activeOrg.id, activeOrg.name, activeOrg.churchName, activeOrg.city]);
 
-  const handleSaveOrg = (e: React.FormEvent) => {
+  const handleSaveOrg = async (e: React.FormEvent) => {
     e.preventDefault();
     const name = orgName.trim();
     if (!name) {
@@ -57,12 +59,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       return;
     }
     setOrgError(null);
-    onUpdateOrg({
+    const ok = await onUpdateOrg({
       ...activeOrg,
       name,
       churchName: churchName.trim() || undefined,
       city: city.trim() || '',
     });
+    if (ok === false) return;
     setOrgSaved(true);
     setTimeout(() => setOrgSaved(false), 1600);
   };
@@ -75,7 +78,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     setLogoError(null);
     try {
       const logoUrl = await compressImageFile(file);
-      onUpdateOrg({ ...activeOrg, logoUrl });
+      await onUpdateOrg({ ...activeOrg, logoUrl });
     } catch (err) {
       setLogoError(err instanceof Error ? err.message : 'Não foi possível usar esta imagem.');
     } finally {
@@ -265,6 +268,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
             </div>
           </section>
+
+          {children}
 
           <div className="pt-2 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             <div className="flex flex-wrap gap-1">

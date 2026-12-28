@@ -1,10 +1,13 @@
 import React, { useState } from 'react';
+import { newId } from '../services/ids';
 import { X, UserPlus, Users, Plus, Check } from 'lucide-react';
 import { User, InstrumentType, UserRole, DayOfWeek } from '../types';
 
 interface NewMusicianModalProps {
   onClose: () => void;
-  onSave: (newMusician: User) => void;
+  onSave: (newMusician: User) => void | Promise<boolean>;
+  /** Na nuvem, quem é cadastrado sem conta entra sempre como músico. */
+  musicianOnly?: boolean;
   organizationId: string;
 }
 
@@ -27,6 +30,7 @@ export const NewMusicianModal: React.FC<NewMusicianModalProps> = ({
   onClose,
   onSave,
   organizationId,
+  musicianOnly = false,
 }) => {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -50,7 +54,9 @@ export const NewMusicianModal: React.FC<NewMusicianModalProps> = ({
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const [saving, setSaving] = useState(false);
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim() || !email.trim()) {
       alert('Informe o nome e e-mail do voluntário.');
@@ -58,7 +64,7 @@ export const NewMusicianModal: React.FC<NewMusicianModalProps> = ({
     }
 
     const newUser: User = {
-      id: `usr_${Date.now()}`,
+      id: newId('usr'),
       name,
       email,
       phone: phone || undefined,
@@ -75,8 +81,10 @@ export const NewMusicianModal: React.FC<NewMusicianModalProps> = ({
       createdAt: new Date().toISOString(),
     };
 
-    onSave(newUser);
-    onClose();
+    setSaving(true);
+    const ok = await onSave(newUser);
+    setSaving(false);
+    if (ok !== false) onClose();
   };
 
   return (
@@ -139,6 +147,12 @@ export const NewMusicianModal: React.FC<NewMusicianModalProps> = ({
             </div>
           </div>
 
+          {musicianOnly ? (
+            <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-600">
+              Entra como músico. Quando a pessoa criar a conta com este e-mail e usar o código do
+              ministério, este cadastro passa a ser dela.
+            </p>
+          ) : (
           <div>
             <label className="block font-bold text-slate-700 mb-1">Função / Nível de Acesso</label>
             <select
@@ -151,6 +165,7 @@ export const NewMusicianModal: React.FC<NewMusicianModalProps> = ({
               <option value="ADMIN">Administrador Geral</option>
             </select>
           </div>
+          )}
 
           {/* Instruments Selection */}
           <div>
@@ -238,6 +253,7 @@ export const NewMusicianModal: React.FC<NewMusicianModalProps> = ({
             </button>
             <button
               type="submit"
+              disabled={saving}
               className="flex items-center space-x-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-4 py-2 rounded-xl shadow-xs transition touch-manipulation active:scale-95"
             >
               <Plus className="w-4 h-4" />

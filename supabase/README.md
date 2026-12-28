@@ -2,7 +2,7 @@
 
 Este guia cria o banco na nuvem. Não precisa saber programar.
 
-> O app ainda precisa ser ligado ao Supabase (parte das telas). Criar o projeto agora não muda nada no site publicado.
+> O app passa a usar o banco quando `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY` estão preenchidas (passo 4). Sem elas, continua no modo de teste.
 
 ## 1. Criar o projeto
 
@@ -29,7 +29,7 @@ No menu **Authentication**:
 
 1. Em **Sign In / Providers**, deixe **Email** ligado e **Confirm email** ligado. Sem a confirmação, alguém poderia se passar por outra pessoa da equipe.
 2. Senha mínima: 8 caracteres.
-3. Em **URL Configuration**, coloque o endereço do site em **Site URL**.
+3. Em **URL Configuration**, coloque o endereço do site em **Site URL** e também em **Redirect URLs**. É para onde os links de confirmação e de nova senha levam.
 4. O e-mail que vem pronto no Supabase é só para testes: envia pouco e apenas para quem é da sua conta. Antes de convidar a equipe, configure um **SMTP próprio** (o Resend serve). A senha do SMTP fica só no painel do Supabase.
 
 ## 4. Quais chaves vão onde

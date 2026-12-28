@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
+import { newId } from '../services/ids';
 import { X, Calendar, Clock, MapPin, UserCheck, Plus } from 'lucide-react';
 import { WorshipEvent, User } from '../types';
 
 interface NewEventModalProps {
   onClose: () => void;
-  onSave: (newEvent: WorshipEvent) => void;
+  onSave: (newEvent: WorshipEvent) => void | Promise<boolean>;
   currentUser: User;
   allUsers: User[];
   organizationId: string;
@@ -25,7 +26,9 @@ export const NewEventModal: React.FC<NewEventModalProps> = ({
   const [leaderId, setLeaderId] = useState(currentUser.id);
   const [generalNotes, setGeneralNotes] = useState('Passagem de som às 17h30. Vestimenta preto e azul.');
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const [saving, setSaving] = useState(false);
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim() || !date || !time) {
       alert('Preencha os campos obrigatórios.');
@@ -35,7 +38,7 @@ export const NewEventModal: React.FC<NewEventModalProps> = ({
     const leader = allUsers.find(u => u.id === leaderId) || currentUser;
 
     const newEvent: WorshipEvent = {
-      id: `evt_${Date.now()}`,
+      id: newId('evt'),
       organizationId,
       title,
       date,
@@ -51,8 +54,10 @@ export const NewEventModal: React.FC<NewEventModalProps> = ({
       createdAt: new Date().toISOString(),
     };
 
-    onSave(newEvent);
-    onClose();
+    setSaving(true);
+    const ok = await onSave(newEvent);
+    setSaving(false);
+    if (ok !== false) onClose();
   };
 
   return (
@@ -174,6 +179,7 @@ export const NewEventModal: React.FC<NewEventModalProps> = ({
             </button>
             <button
               type="submit"
+              disabled={saving}
               className="flex items-center space-x-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-4 py-2 rounded-xl shadow-xs transition touch-manipulation active:scale-95"
             >
               <Plus className="w-4 h-4" />

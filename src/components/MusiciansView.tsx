@@ -9,7 +9,7 @@ import {
   ExternalLink,
   Trash2,
 } from 'lucide-react';
-import { User, InstrumentType, WorshipEvent, DayOfWeek, Organization } from '../types';
+import { User, UserRole, ROLE_LABELS, InstrumentType, WorshipEvent, DayOfWeek, Organization } from '../types';
 import { InviteCodeCard } from './InviteCodeCard';
 import { UnavailabilityEditor } from './UnavailabilityEditor';
 
@@ -23,6 +23,10 @@ interface MusiciansViewProps {
   onDeleteMusician: (id: string) => void;
   onUpdateMusician: (user: User) => void;
   onRegenerateInvite: () => void;
+  /** Na nuvem, o líder não altera outros líderes nem administradores. */
+  canEditMember?: (member: User) => boolean;
+  /** Só para administradores, na nuvem. */
+  onChangeRole?: (member: User, role: UserRole) => void;
 }
 
 const ALL_FUNCTIONS: InstrumentType[] = [
@@ -50,6 +54,8 @@ export const MusiciansView: React.FC<MusiciansViewProps> = ({
   onDeleteMusician,
   onUpdateMusician,
   onRegenerateInvite,
+  canEditMember,
+  onChangeRole,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [instrumentFilter, setInstrumentFilter] = useState<string>('ALL');
@@ -154,6 +160,7 @@ export const MusiciansView: React.FC<MusiciansViewProps> = ({
           const scalesCount = getMusicianScaleCount(musician.id);
           const cleanPhone = musician.phone ? musician.phone.replace(/\D/g, '') : null;
           const canEditAvailability = canManage || musician.id === currentUserId;
+          const canEdit = canManage && (canEditMember?.(musician) ?? true);
 
           return (
             <div
@@ -225,11 +232,26 @@ export const MusiciansView: React.FC<MusiciansViewProps> = ({
                   )}
                 </div>
 
+                {onChangeRole && musician.hasAccount && (
+                  <label className="mt-3 flex items-center justify-between gap-2 text-xs font-bold text-slate-500">
+                    Papel no app
+                    <select
+                      value={musician.role}
+                      onChange={(e) => onChangeRole(musician, e.target.value as UserRole)}
+                      className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-semibold text-slate-800"
+                    >
+                      {Object.entries(ROLE_LABELS).map(([value, label]) => (
+                        <option key={value} value={value}>{label}</option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+
                 <div className="mt-3">
                   <span className="text-xs font-bold text-slate-500 block mb-1.5">
-                    {canManage ? 'Definir função' : 'Instrumentos e funções'}
+                    {canEdit ? 'Definir função' : 'Instrumentos e funções'}
                   </span>
-                  {canManage ? (
+                  {canEdit ? (
                     <div className="flex flex-wrap gap-1.5">
                       {ALL_FUNCTIONS.map((inst) => {
                         const selected = musician.instruments.includes(inst);
@@ -355,7 +377,7 @@ export const MusiciansView: React.FC<MusiciansViewProps> = ({
                 <span className="text-xs text-slate-400">
                   Desde {new Date(musician.createdAt).toLocaleDateString('pt-BR')}
                 </span>
-                {canManage && (
+                {canEdit && (!canEditMember || musician.id !== currentUserId) && (
                   <button
                     onClick={() => onDeleteMusician(musician.id)}
                     className="text-slate-400 hover:text-rose-600 p-1.5 rounded-lg hover:bg-rose-50 transition"

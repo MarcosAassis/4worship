@@ -1,0 +1,389 @@
+import type {
+  AvailabilitySchedule,
+  DayOfWeek,
+  Organization,
+  Song,
+  User,
+  UserRole,
+  WorshipEvent,
+} from '../types';
+import { diffEvent, diffMember, eventColumns, rosterColumns, setlistColumns } from './diff';
+import { supabase } from './supabase';
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+type Row = any;
+
+export interface Membership {
+  memberId: string;
+  role: UserRole;
+  organizationId: string;
+  organizationName: string;
+  churchName?: string;
+}
+
+export interface OrgData {
+  org: Organization;
+  users: User[];
+  /** Inclui as arquivadas, que ainda aparecem nas escalas antigas. */
+  songs: Song[];
+  events: WorshipEvent[];
+}
+
+const db = () => supabase!;
+
+async function run<T = Row[]>(query: PromiseLike<{ data: unknown; error: unknown }>): Promise<T> {
+  const { data, error } = await query;
+  if (error) throw error;
+  return data as T;
+}
+
+/** As regras de acesso ignoram a linha sem dar erro: zero linhas também é recusa. */
+async function mustAffect(query: PromiseLike<{ data: unknown; error: unknown }>) {
+  const rows = await run(query);
+  if (!rows?.length) throw { code: 'not_saved' };
+}
+
+/** A API devolve no máximo 1000 linhas por vez. */
+async function all(table: string, orgId: string, columns: string, order: string[]): Promise<Row[]> {
+  const rows: Row[] = [];
+  for (let from = 0; ; from += 1000) {
+    let query = db().from(table).select(columns).eq('organization_id', orgId);
+    for (const column of order) query = query.order(column);
+    const page = await run(query.range(from, from + 999));
+    rows.push(...page);
+    if (page.length < 1000) return rows;
+  }
+}
+
+export async function loadMemberships(userId: string): Promise<Membership[]> {
+  const rows = await run(
+    db()
+      .from('members')
+      .select('id, role, organization_id, organizations(name, church_name)')
+      .eq('user_id', userId)
+      .order('created_at'),
+  );
+  return rows.map((row) => ({
+    memberId: row.id,
+    role: row.role,
+    organizationId: row.organization_id,
+    organizationName: row.organizations.name,
+    churchName: row.organizations.church_name ?? undefined,
+  }));
+}
+
+const DEFAULT_DAYS: DayOfWeek[] = ['DOMINGO_MANHA', 'DOMINGO_NOITE', 'QUARTA', 'SABADO'];
+const DAY_ORDER: DayOfWeek[] = ['DOMINGO_MANHA', 'DOMINGO_NOITE', 'TERCA', 'QUARTA', 'QUINTA', 'SEXTA', 'SABADO'];
+
+function toSong(row: Row): Song {
+  return {
+    id: row.id,
+    organizationId: row.organization_id,
+    title: row.title,
+    artist: row.artist,
+    defaultKey: row.default_key,
+    bpm: row.bpm ?? undefined,
+    timeSignature: row.time_signature ?? undefined,
+    cifraClubUrl: row.cifra_club_url ?? undefined,
+    youtubeUrl: row.youtube_url ?? undefined,
+    spotifyUrl: row.spotify_url ?? undefined,
+    tags: row.tags,
+    technicalNotes: row.technical_notes ?? undefined,
+    archivedAt: row.archived_at ?? undefined,
+    updatedAt: row.updated_at,
+  };
+}
+
+function songColumns(song: Song) {
+  return {
+    title: song.title,
+    artist: song.artist,
+    default_key: song.defaultKey,
+    bpm: song.bpm ?? null,
+    time_signature: song.timeSignature ?? null,
+    cifra_club_url: song.cifraClubUrl ?? null,
+    youtube_url: song.youtubeUrl ?? null,
+    spotify_url: song.spotifyUrl ?? null,
+    tags: song.tags,
+    technical_notes: song.technicalNotes ?? null,
+  };
+}
+
+export async function loadOrg(orgId: string): Promise<OrgData | null> {
+  const orgRow = await run<Row>(db().from('organizations').select('*').eq('id', orgId).maybeSingle());
+  if (!orgRow) return null;
+
+  const [invites, members, songRows, eventRows, rosterRows, setlistRows, blocked, weekly] = await Promise.all([
+    run(db().from('organization_invites').select('code, updated_at').eq('organization_id', orgId)),
+    all('members', orgId, '*', ['name', 'id']),
+    all('songs', orgId, '*', ['title', 'id']),
+    all('events', orgId, '*', ['date', 'time', 'id']),
+    all('event_members', orgId, '*', ['instrument', 'id']),
+    all('setlist_songs', orgId, '*', ['position', 'id']),
+    all('unavailability', orgId, 'member_id, date', ['date', 'id']),
+    all('weekly_availability', orgId, 'member_id, day, available, notes', ['member_id', 'day']),
+  ]);
+
+  const users: User[] = members.map((row) => {
+    const saved = new Map<DayOfWeek, AvailabilitySchedule>(
+      weekly
+        .filter((w) => w.member_id === row.id)
+        .map((w) => [w.day, { day: w.day, available: w.available, notes: w.notes ?? undefined }]),
+    );
+    return {
+      id: row.id,
+      name: row.name,
+      email: row.email ?? '',
+      phone: row.phone ?? '',
+      avatarUrl: row.avatar_url ?? undefined,
+      role: row.role,
+      organizationId: row.organization_id,
+      instruments: row.instruments,
+      weeklyAvailability: DAY_ORDER.filter((day) => saved.has(day) || DEFAULT_DAYS.includes(day)).map(
+        (day) => saved.get(day) ?? { day, available: true },
+      ),
+      blockedDates: blocked.filter((b) => b.member_id === row.id).map((b) => b.date),
+      createdAt: row.created_at,
+      hasAccount: Boolean(row.user_id),
+    };
+  });
+
+  const songs = songRows.map(toSong);
+  const userById = new Map(users.map((u) => [u.id, u]));
+  const songById = new Map(songs.map((s) => [s.id, s]));
+
+  const events: WorshipEvent[] = eventRows.map((row) => ({
+    id: row.id,
+    organizationId: row.organization_id,
+    title: row.title,
+    description: row.description ?? undefined,
+    date: row.date,
+    time: row.time.slice(0, 5),
+    endTime: row.end_time?.slice(0, 5) ?? undefined,
+    location: row.location,
+    leaderId: row.leader_member_id ?? '',
+    leaderName: row.leader_name,
+    status: row.status,
+    generalNotes: row.general_notes ?? undefined,
+    createdAt: row.created_at,
+    members: rosterRows
+      .filter((m) => m.event_id === row.id && userById.has(m.member_id))
+      .map((m) => ({
+        id: m.id,
+        userId: m.member_id,
+        user: userById.get(m.member_id)!,
+        instrument: m.instrument,
+        status: m.status,
+        declineReason: m.decline_reason ?? undefined,
+        token: m.id,
+        notifiedAt: m.notified_at ?? undefined,
+        respondedAt: m.responded_at ?? undefined,
+      })),
+    setlist: setlistRows
+      .filter((s) => s.event_id === row.id && songById.has(s.song_id))
+      .map((s) => ({
+        id: s.id,
+        songId: s.song_id,
+        song: songById.get(s.song_id)!,
+        assignedKey: s.assigned_key,
+        leadSingerId: s.lead_singer_member_id ?? undefined,
+        order: s.position,
+        customNotes: s.custom_notes ?? undefined,
+      })),
+  }));
+
+  return {
+    org: {
+      id: orgRow.id,
+      name: orgRow.name,
+      churchName: orgRow.church_name ?? undefined,
+      city: orgRow.city,
+      logoUrl: orgRow.logo_url ?? undefined,
+      leadersCount: users.filter((u) => u.role !== 'MUSICIAN').length,
+      musiciansCount: users.length,
+      inviteCode: invites[0]?.code ?? '',
+      inviteCodeUpdatedAt: invites[0]?.updated_at ?? '',
+    },
+    users,
+    songs,
+    events,
+  };
+}
+
+export async function updateOrg(org: Organization) {
+  await mustAffect(
+    db()
+      .from('organizations')
+      .update({
+        name: org.name,
+        church_name: org.churchName ?? null,
+        city: org.city,
+        logo_url: org.logoUrl ?? null,
+      })
+      .eq('id', org.id)
+      .select('id'),
+  );
+}
+
+export const insertSong = (song: Song) =>
+  mustAffect(
+    db().from('songs').insert({ id: song.id, organization_id: song.organizationId, ...songColumns(song) }).select('id'),
+  );
+
+export const updateSong = (song: Song) =>
+  mustAffect(db().from('songs').update(songColumns(song)).eq('id', song.id).select('id'));
+
+export const archiveSong = (id: string) =>
+  mustAffect(db().from('songs').update({ archived_at: new Date().toISOString() }).eq('id', id).select('id'));
+
+export async function insertEvent(event: WorshipEvent) {
+  const scope = { organization_id: event.organizationId };
+  await mustAffect(db().from('events').insert({ id: event.id, ...scope, ...eventColumns(event) }).select('id'));
+  try {
+    await insertRows(event, event.members, event.setlist);
+  } catch (error) {
+    // Não deixa uma escala pela metade.
+    await db().from('events').delete().eq('id', event.id);
+    throw error;
+  }
+}
+
+async function insertRows(event: WorshipEvent, members: WorshipEvent['members'], setlist: WorshipEvent['setlist']) {
+  const scope = { organization_id: event.organizationId, event_id: event.id };
+  if (members.length) {
+    await mustAffect(
+      db()
+        .from('event_members')
+        .insert(members.map((m) => ({ id: m.id, ...scope, member_id: m.userId, ...rosterColumns(m) })))
+        .select('id'),
+    );
+  }
+  if (setlist.length) {
+    await mustAffect(
+      db()
+        .from('setlist_songs')
+        .insert(setlist.map((s) => ({ id: s.id, ...scope, song_id: s.songId, ...setlistColumns(s) })))
+        .select('id'),
+    );
+  }
+}
+
+export async function saveEventChanges(prev: WorshipEvent, next: WorshipEvent) {
+  const changes = diffEvent(prev, next);
+  if (changes.event) {
+    await mustAffect(db().from('events').update(changes.event).eq('id', next.id).select('id'));
+  }
+  for (const [table, list] of [
+    ['event_members', changes.members],
+    ['setlist_songs', changes.setlist],
+  ] as const) {
+    for (const item of list.removed) {
+      await mustAffect(db().from(table).delete().eq('id', item.id).select('id'));
+    }
+    for (const item of list.changed) {
+      await mustAffect(db().from(table).update(item.patch).eq('id', item.id).select('id'));
+    }
+  }
+  await insertRows(next, changes.members.added, changes.setlist.added);
+}
+
+export const deleteEvent = (id: string) => mustAffect(db().from('events').delete().eq('id', id).select('id'));
+
+export async function insertMember(user: User) {
+  await mustAffect(
+    db()
+      .from('members')
+      .insert({
+        id: user.id,
+        organization_id: user.organizationId,
+        name: user.name.trim(),
+        email: user.email.trim().toLowerCase() || null,
+        phone: user.phone || null,
+        instruments: user.instruments,
+      })
+      .select('id'),
+  );
+  if (user.weeklyAvailability.length) {
+    await mustAffect(
+      db()
+        .from('weekly_availability')
+        .insert(
+          user.weeklyAvailability.map((slot) => ({
+            organization_id: user.organizationId,
+            member_id: user.id,
+            day: slot.day,
+            available: slot.available,
+          })),
+        )
+        .select('day'),
+    );
+  }
+}
+
+export async function saveMemberChanges(prev: User, next: User) {
+  const changes = diffMember(prev, next);
+  const scope = { organization_id: next.organizationId, member_id: next.id };
+  if (changes.profile) {
+    await mustAffect(db().from('members').update(changes.profile).eq('id', next.id).select('id'));
+  }
+  for (const slot of changes.days) {
+    const value = { available: slot.available, notes: slot.notes ?? null };
+    // Sem upsert: a permissão de alterar não inclui as colunas-chave.
+    const updated = await run(
+      db().from('weekly_availability').update(value).eq('member_id', next.id).eq('day', slot.day).select('day'),
+    );
+    if (!updated.length) {
+      await mustAffect(db().from('weekly_availability').insert({ ...scope, day: slot.day, ...value }).select('day'));
+    }
+  }
+  for (const date of changes.blocked) {
+    await mustAffect(db().from('unavailability').insert({ ...scope, date }).select('id'));
+  }
+  for (const date of changes.unblocked) {
+    await mustAffect(db().from('unavailability').delete().eq('member_id', next.id).eq('date', date).select('id'));
+  }
+}
+
+export const deleteMember = (id: string) => mustAffect(db().from('members').delete().eq('id', id).select('id'));
+
+export async function setRole(memberId: string, role: UserRole) {
+  await run(db().rpc('set_member_role', { p_member_id: memberId, p_role: role }));
+}
+
+export async function respond(eventMemberId: string, status: 'CONFIRMED' | 'DECLINED', reason?: string) {
+  await run(
+    db().rpc('respond_to_event', { p_event_member_id: eventMemberId, p_status: status, p_reason: reason ?? null }),
+  );
+}
+
+export async function regenerateCode(orgId: string): Promise<string> {
+  return run<string>(db().rpc('regenerate_invite_code', { p_organization_id: orgId }));
+}
+
+export async function createOrganization(input: {
+  name: string;
+  churchName?: string;
+  city: string;
+  memberName?: string;
+  phone?: string;
+}): Promise<string> {
+  return run<string>(
+    db().rpc('create_organization', {
+      p_name: input.name,
+      p_church_name: input.churchName ?? null,
+      p_city: input.city,
+      p_member_name: input.memberName ?? null,
+      p_phone: input.phone ?? null,
+    }),
+  );
+}
+
+export async function joinOrganization(code: string, phone?: string) {
+  return run<{ ok: boolean; error?: string; organization_id?: string }>(
+    db().rpc('join_organization', { p_code: code, p_phone: phone ?? null }),
+  );
+}
+
+export async function leaveOrganization(orgId: string) {
+  await run(db().rpc('leave_organization', { p_organization_id: orgId }));
+}

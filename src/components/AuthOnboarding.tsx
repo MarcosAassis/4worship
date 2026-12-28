@@ -27,30 +27,63 @@ export const DEFAULT_AVAILABILITY: User['weeklyAvailability'] = [
   { day: 'SABADO', available: true },
 ];
 
-type Step = 'login' | 'choice' | 'create' | 'join';
+type Step = 'login' | 'choice' | 'create' | 'join' | 'confirm' | 'forgot' | 'newPassword';
+
+/** Login e ministérios na nuvem. Cada função devolve a mensagem de erro, ou null. */
+export interface RemoteAuth {
+  signIn: (email: string, password: string) => Promise<string | null | 'confirm'>;
+  signUp: (name: string, email: string, password: string, phone: string) => Promise<string | null | 'confirm'>;
+  resendConfirmation: (email: string) => Promise<string | null>;
+  requestReset: (email: string) => Promise<string | null>;
+  setPassword: (password: string) => Promise<string | null>;
+  createMinistry: (input: { name: string; churchName?: string; city: string; logoUrl?: string }) => Promise<string | null>;
+  joinMinistry: (code: string) => Promise<string | null>;
+  ministries: { id: string; name: string; churchName?: string }[];
+  selectMinistry: (id: string) => void;
+  leaveMinistry: (id: string) => void;
+  recovering: boolean;
+  notice: string | null;
+}
 
 interface AuthOnboardingProps {
   currentUser: User | null;
   users: User[];
   organizations: Organization[];
   initialCode?: string;
-  onLogin: (user: User) => void;
-  onCreateMinistry: (org: Organization, owner: User) => void;
-  onJoinMinistry: (org: Organization, member: User) => void;
+  onLogin?: (user: User) => void;
+  onCreateMinistry?: (org: Organization, owner: User) => void;
+  onJoinMinistry?: (org: Organization, member: User) => void;
+  remote?: RemoteAuth;
   onLogout: () => void;
 }
 
 export const AuthOnboarding: React.FC<AuthOnboardingProps> = ({
   currentUser,
-  users,
-  organizations,
+  users = [],
+  organizations = [],
   initialCode = '',
   onLogin,
   onCreateMinistry,
   onJoinMinistry,
   onLogout,
+  remote,
 }) => {
-  const [step, setStep] = useState<Step>(currentUser ? 'choice' : 'login');
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<string | null>(remote?.notice ?? null);
+  const minPassword = remote ? 8 : 4;
+
+  /** Uma ação por vez, com o botão travado enquanto a nuvem responde. */
+  const withBusy = async (task: () => Promise<void>) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await task();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const [step, setStep] = useState<Step>(remote?.recovering ? 'newPassword' : currentUser ? 'choice' : 'login');
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
 
   const [name, setName] = useState('');
@@ -70,12 +103,14 @@ export const AuthOnboarding: React.FC<AuthOnboardingProps> = ({
   const [logoError, setLogoError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (currentUser) {
+    if (remote?.recovering) {
+      setStep('newPassword');
+    } else if (currentUser) {
       setStep(initialCode ? 'join' : 'choice');
     } else {
       setStep('login');
     }
-  }, [currentUser, initialCode]);
+  }, [currentUser?.id, initialCode, remote?.recovering]);
 
   useEffect(() => {
     if (initialCode) setCode(normalizeInviteCode(initialCode));
@@ -84,6 +119,14 @@ export const AuthOnboarding: React.FC<AuthOnboardingProps> = ({
   const submitLogin = (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError(null);
+    if (remote) {
+      void withBusy(async () => {
+        const result = await remote.signIn(email.trim(), password);
+        if (result === 'confirm') setStep('confirm');
+        else setAuthError(result);
+      });
+      return;
+    }
     const account = SessionStore.findAccount(email);
     if (!account || account.password !== password) {
       setAuthError('E-mail ou senha incorretos.');
@@ -95,14 +138,22 @@ export const AuthOnboarding: React.FC<AuthOnboardingProps> = ({
       setAuthError('Conta não encontrada. Crie uma conta nova.');
       return;
     }
-    onLogin(user);
+    onLogin?.(user);
   };
 
   const submitRegister = (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError(null);
-    if (!name.trim() || !email.trim() || password.length < 4) {
-      setAuthError('Preencha nome, e-mail e uma senha com pelo menos 4 caracteres.');
+    if (!name.trim() || !email.trim() || password.length < minPassword) {
+      setAuthError(`Preencha nome, e-mail e uma senha com pelo menos ${minPassword} caracteres.`);
+      return;
+    }
+    if (remote) {
+      void withBusy(async () => {
+        const result = await remote.signUp(name.trim(), email.trim(), password, phone.trim());
+        if (result === 'confirm') setStep('confirm');
+        else setAuthError(result);
+      });
       return;
     }
     if (SessionStore.findAccount(email)) {
@@ -125,7 +176,7 @@ export const AuthOnboarding: React.FC<AuthOnboardingProps> = ({
 
     SessionStore.saveUser(user, { setSession: true });
     SessionStore.saveAccount({ email: user.email, password, userId: user.id });
-    onLogin(user);
+    onLogin?.(user);
   };
 
   const submitCreate = (e: React.FormEvent) => {
@@ -133,6 +184,21 @@ export const AuthOnboarding: React.FC<AuthOnboardingProps> = ({
     if (!currentUser) return;
     if (!ministryName.trim()) {
       setCreateError('Informe o nome do ministério.');
+      return;
+    }
+
+    if (remote) {
+      setCreateError(null);
+      void withBusy(async () => {
+        setCreateError(
+          await remote.createMinistry({
+            name: ministryName.trim(),
+            churchName: churchName.trim() || undefined,
+            city: city.trim(),
+            logoUrl,
+          }),
+        );
+      });
       return;
     }
 
@@ -155,12 +221,17 @@ export const AuthOnboarding: React.FC<AuthOnboardingProps> = ({
       role: 'ADMIN',
     };
 
-    onCreateMinistry(org, owner);
+    onCreateMinistry?.(org, owner);
   };
 
   const submitJoin = (e: React.FormEvent) => {
     e.preventDefault();
     if (!currentUser) return;
+    if (remote) {
+      setCodeError(null);
+      void withBusy(async () => setCodeError(await remote.joinMinistry(code)));
+      return;
+    }
     const org = findOrganizationByCode(organizations, code);
     if (!org) {
       setCodeError('Código inválido. Peça o código atualizado ao líder ou administrador.');
@@ -174,7 +245,7 @@ export const AuthOnboarding: React.FC<AuthOnboardingProps> = ({
       instruments: currentUser.organizationId === org.id ? currentUser.instruments : [],
     };
 
-    onJoinMinistry(org, member);
+    onJoinMinistry?.(org, member);
   };
 
   return (
@@ -262,7 +333,7 @@ export const AuthOnboarding: React.FC<AuthOnboardingProps> = ({
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder={authMode === 'register' ? 'Mínimo 4 caracteres' : 'Sua senha'}
+                    placeholder={authMode === 'register' ? `Mínimo ${minPassword} caracteres` : 'Sua senha'}
                     className="w-full rounded-xl border border-white/10 bg-white/5 px-3 py-2.5 text-sm text-white placeholder:text-white/25 focus:border-indigo-400 focus:outline-none"
                   />
                 </div>
@@ -271,6 +342,7 @@ export const AuthOnboarding: React.FC<AuthOnboardingProps> = ({
 
                 <button
                   type="submit"
+                  disabled={busy}
                   className="flex w-full items-center justify-center gap-2 rounded-2xl bg-indigo-500 py-3 text-sm font-bold text-white shadow-lg shadow-indigo-900/40 transition hover:bg-indigo-400"
                 >
                   {authMode === 'login' ? <LogIn className="h-4 w-4" /> : <UserPlus className="h-4 w-4" />}
@@ -278,7 +350,85 @@ export const AuthOnboarding: React.FC<AuthOnboardingProps> = ({
                   <ArrowRight className="h-4 w-4" />
                 </button>
               </form>
+              {notice && <p role="status" className="text-xs font-semibold text-amber-300">{notice}</p>}
+              {remote && authMode === 'login' && (
+                <button
+                  type="button"
+                  onClick={() => { setAuthError(null); setNotice(null); setStep('forgot'); }}
+                  className="w-full text-center text-xs font-semibold text-white/50 hover:text-white"
+                >
+                  Esqueci a senha
+                </button>
+              )}
             </div>
+          )}
+
+          {remote && (step === 'confirm' || step === 'forgot' || step === 'newPassword') && (
+            <form
+              className="space-y-4"
+              onSubmit={(e) => {
+                e.preventDefault();
+                setAuthError(null);
+                setNotice(null);
+                void withBusy(async () => {
+                  if (step === 'newPassword') {
+                    if (password.length < minPassword) {
+                      setAuthError(`Use pelo menos ${minPassword} caracteres.`);
+                      return;
+                    }
+                    setAuthError(await remote.setPassword(password));
+                    return;
+                  }
+                  const error = step === 'confirm'
+                    ? await remote.resendConfirmation(email.trim())
+                    : await remote.requestReset(email.trim());
+                  setAuthError(error);
+                  if (!error) {
+                    setNotice(step === 'confirm'
+                      ? 'E-mail reenviado.'
+                      : 'Se houver conta com este e-mail, o link para trocar a senha foi enviado.');
+                  }
+                });
+              }}
+            >
+              <h1 className="text-xl font-extrabold tracking-tight">
+                {step === 'confirm' ? 'Confirme seu e-mail' : step === 'forgot' ? 'Recuperar senha' : 'Nova senha'}
+              </h1>
+              {step === 'confirm' && (
+                <p className="text-sm text-white/55">
+                  Abra o link enviado para <strong className="break-all">{email}</strong> e depois volte para entrar.
+                </p>
+              )}
+              {step !== 'confirm' && (
+                <input
+                  required
+                  type={step === 'forgot' ? 'email' : 'password'}
+                  aria-label={step === 'forgot' ? 'E-mail' : 'Nova senha'}
+                  placeholder={step === 'forgot' ? 'seu.email@igreja.com' : `Mínimo ${minPassword} caracteres`}
+                  value={step === 'forgot' ? email : password}
+                  onChange={(e) => (step === 'forgot' ? setEmail : setPassword)(e.target.value)}
+                  className="w-full rounded-xl border border-white/10 bg-white/5 px-3 py-2.5 text-sm text-white placeholder:text-white/25 focus:border-indigo-400 focus:outline-none"
+                />
+              )}
+              {authError && <p role="alert" className="text-xs font-semibold text-rose-300">{authError}</p>}
+              {notice && <p role="status" className="text-xs font-semibold text-emerald-300">{notice}</p>}
+              <button
+                type="submit"
+                disabled={busy}
+                className="flex w-full items-center justify-center gap-2 rounded-2xl bg-indigo-500 py-3 text-sm font-bold text-white disabled:opacity-60"
+              >
+                {step === 'confirm' ? 'Reenviar e-mail' : step === 'forgot' ? 'Enviar link' : 'Salvar nova senha'}
+              </button>
+              {step !== 'newPassword' && (
+                <button
+                  type="button"
+                  onClick={() => { setAuthError(null); setNotice(null); setAuthMode('login'); setStep('login'); }}
+                  className="w-full text-center text-xs font-semibold text-white/50 hover:text-white"
+                >
+                  Voltar para entrar
+                </button>
+              )}
+            </form>
           )}
 
           {step === 'choice' && currentUser && (
@@ -290,6 +440,27 @@ export const AuthOnboarding: React.FC<AuthOnboardingProps> = ({
                   Crie um ministério novo ou entre em um grupo com o código do líder.
                 </p>
               </div>
+
+              {remote?.notice && <p role="alert" className="text-xs font-semibold text-amber-300">{remote.notice}</p>}
+              {remote?.ministries.map((ministry) => (
+                <div key={ministry.id} className="flex items-center gap-2 rounded-2xl border border-indigo-400/40 bg-indigo-500/10 p-2">
+                  <button
+                    type="button"
+                    onClick={() => remote.selectMinistry(ministry.id)}
+                    className="min-w-0 flex-1 p-2 text-left"
+                  >
+                    <p className="truncate text-sm font-bold">{ministry.name}</p>
+                    {ministry.churchName && <p className="truncate text-xs text-white/50">{ministry.churchName}</p>}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => remote.leaveMinistry(ministry.id)}
+                    className="shrink-0 px-2 py-2 text-xs font-semibold text-white/40 hover:text-rose-300"
+                  >
+                    Sair
+                  </button>
+                </div>
+              ))}
 
               <button
                 type="button"
@@ -412,6 +583,7 @@ export const AuthOnboarding: React.FC<AuthOnboardingProps> = ({
               {createError && <p className="text-xs font-semibold text-rose-300">{createError}</p>}
               <button
                 type="submit"
+                  disabled={busy}
                 className="flex w-full items-center justify-center gap-2 rounded-2xl bg-indigo-500 py-3 text-sm font-bold text-white shadow-lg shadow-indigo-900/40 transition hover:bg-indigo-400"
               >
                 Criar ministério
@@ -452,7 +624,7 @@ export const AuthOnboarding: React.FC<AuthOnboardingProps> = ({
                     setCode(normalizeInviteCode(e.target.value).slice(0, 12));
                     setCodeError(null);
                   }}
-                  placeholder="ABC123"
+                  placeholder={remote ? 'ABCD2345' : 'ABC123'}
                   className="w-full rounded-2xl border border-white/10 bg-white/5 px-4 py-3.5 text-center font-mono text-2xl font-black tracking-[0.28em] text-white placeholder:text-white/20 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
                   autoComplete="off"
                   spellCheck={false}
@@ -461,6 +633,7 @@ export const AuthOnboarding: React.FC<AuthOnboardingProps> = ({
               </div>
               <button
                 type="submit"
+                  disabled={busy}
                 className="flex w-full items-center justify-center gap-2 rounded-2xl bg-indigo-500 py-3 text-sm font-bold text-white shadow-lg shadow-indigo-900/40 transition hover:bg-indigo-400"
               >
                 Entrar no ministério

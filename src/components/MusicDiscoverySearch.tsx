@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { newId } from '../services/ids';
 import { ExternalLink, Loader2, Plus, Search, Youtube } from 'lucide-react';
 import { Song } from '../types';
 import { MusicSearchHealth, UnifiedMusicResult } from '../types/musicSearch';
@@ -8,7 +9,7 @@ import { MusicSearchApiError, fetchMusicSearchHealth, searchUnifiedMusic } from 
 interface MusicDiscoverySearchProps {
   songs: Song[];
   organizationId: string;
-  onAddSong: (song: Song) => void;
+  onAddSong: (song: Song) => void | Promise<boolean>;
 }
 
 export const MusicDiscoverySearch: React.FC<MusicDiscoverySearchProps> = ({
@@ -57,9 +58,9 @@ export const MusicDiscoverySearch: React.FC<MusicDiscoverySearchProps> = ({
     }
   };
 
-  const handleAdd = (item: UnifiedMusicResult) => {
+  const handleAdd = async (item: UnifiedMusicResult) => {
     const newSong: Song = {
-      id: `sng_${Date.now()}`,
+      id: newId('sng'),
       organizationId,
       title: item.title,
       artist: item.artist,
@@ -70,7 +71,7 @@ export const MusicDiscoverySearch: React.FC<MusicDiscoverySearchProps> = ({
       tags: ['Descoberta'],
       updatedAt: new Date().toISOString(),
     };
-    onAddSong(newSong);
+    if ((await onAddSong(newSong)) === false) return;
     setAddedKeys((prev) => [...prev, resultKey(item)]);
   };
 

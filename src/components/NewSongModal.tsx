@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import { newId } from '../services/ids';
 import { X, Music, Plus, Check } from 'lucide-react';
 import { Song } from '../types';
 import { formatKey } from '../services/musicKeys';
@@ -7,7 +8,8 @@ import { safeCifraClubUrl, safeHttpUrl } from '../services/cifraClub';
 
 interface NewSongModalProps {
   onClose: () => void;
-  onSave: (song: Song) => void;
+  /** Devolver false mantém o formulário aberto (a gravação falhou). */
+  onSave: (song: Song) => void | Promise<boolean>;
   organizationId: string;
   /** Quando informada, o formulário edita esta música em vez de cadastrar outra. */
   song?: Song;
@@ -30,11 +32,12 @@ export const NewSongModal: React.FC<NewSongModalProps> = ({
   const [tagsInput, setTagsInput] = useState(song ? song.tags.join(', ') : 'Adoração, Congregacional');
   const [technicalNotes, setTechnicalNotes] = useState(song?.technicalNotes ?? '');
 
+  const [saving, setSaving] = useState(false);
   const cifraInputRef = useRef<HTMLInputElement>(null);
   // Campo vazio remove o link; preenchido com outro site impede salvar, para não apagar nada sem aviso.
   const cifraInvalid = Boolean(cifraClubUrl.trim()) && !safeCifraClubUrl(cifraClubUrl);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim() || !artist.trim()) {
       alert('Informe o título e o artista da música.');
@@ -55,7 +58,7 @@ export const NewSongModal: React.FC<NewSongModalProps> = ({
     const tags = tagsInput.split(',').map(t => t.trim()).filter(Boolean);
 
     const saved: Song = {
-      id: song?.id ?? `sng_${Date.now()}`,
+      id: song?.id ?? newId('sng'),
       organizationId: song?.organizationId ?? organizationId,
       title: title.trim(),
       artist: artist.trim(),
@@ -70,8 +73,10 @@ export const NewSongModal: React.FC<NewSongModalProps> = ({
       updatedAt: new Date().toISOString(),
     };
 
-    onSave(saved);
-    onClose();
+    setSaving(true);
+    const ok = await onSave(saved);
+    setSaving(false);
+    if (ok !== false) onClose();
   };
 
   return (
@@ -237,6 +242,7 @@ export const NewSongModal: React.FC<NewSongModalProps> = ({
             </button>
             <button
               type="submit"
+              disabled={saving}
               className="flex items-center space-x-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-4 py-2 rounded-xl shadow-xs transition touch-manipulation active:scale-95"
             >
               {song ? <Check className="w-4 h-4" /> : <Plus className="w-4 h-4" />}

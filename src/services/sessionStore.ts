@@ -215,6 +215,12 @@ export const SessionStore = {
     return merged;
   },
 
+  /** Com o banco na nuvem, nenhuma senha do modo de teste fica no navegador. */
+  removePasswords() {
+    const state = read();
+    if (state.accounts.length) write({ ...state, accounts: [] });
+  },
+
   getTheme(): 'light' | 'dark' {
     return read().theme;
   },

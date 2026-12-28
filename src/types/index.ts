@@ -44,6 +44,8 @@ export interface User {
   weeklyAvailability: AvailabilitySchedule[];
   blockedDates: string[]; // ISO date strings YYYY-MM-DD
   createdAt: string;
+  /** Na nuvem: falso para quem foi cadastrado pelo líder e ainda não criou conta. */
+  hasAccount?: boolean;
 }
 
 export interface Organization {
@@ -72,6 +74,8 @@ export interface Song {
   tags: string[];
   technicalNotes?: string;
   organizationId: string;
+  /** Na nuvem, excluir do repertório é arquivar. */
+  archivedAt?: string;
   updatedAt: string;
 }
 

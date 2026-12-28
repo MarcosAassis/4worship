@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { newId } from '../services/ids';
 import { 
   X, 
   Plus, 
@@ -37,6 +38,10 @@ interface ScheduleDetailModalProps {
   onPublishAndSendEmails: (event: WorshipEvent) => void;
   onPreviewEmail: (event: WorshipEvent) => void;
   onSimulateRsvp: (event: WorshipEvent, token: string) => void;
+  /** Músico na nuvem: consulta a escala e responde só a própria presença. */
+  readOnly?: boolean;
+  currentUserId?: string;
+  onRespond?: (eventMemberId: string, status: 'CONFIRMED' | 'DECLINED', reason?: string) => void;
 }
 
 const AVAILABLE_INSTRUMENTS: InstrumentType[] = [
@@ -64,11 +69,16 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
   onPublishAndSendEmails,
   onPreviewEmail,
   onSimulateRsvp,
+  readOnly = false,
+  currentUserId,
+  onRespond,
 }) => {
   const [activeTab, setActiveTab] = useState<'members' | 'setlist' | 'info'>('members');
   
-  // Local state for event
-  const [currentEvent, setCurrentEvent] = useState<WorshipEvent>(event);
+  // Sem cópia local: a janela sempre mostra a escala atual de quem a abriu.
+  const currentEvent = event;
+  const [declining, setDeclining] = useState<string | null>(null);
+  const [reason, setReason] = useState('');
 
   // New member form state
   const [selectedUserId, setSelectedUserId] = useState<string>(allUsers[0]?.id || '');
@@ -149,7 +159,7 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
     }
 
     const newMember: ScheduleMember = {
-      id: `mem_${Date.now()}_${Math.random().toString(36).substr(2, 4)}`,
+      id: newId('mem'),
       userId: user.id,
       user: user,
       instrument: selectedInstrument,
@@ -161,7 +171,6 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
       ...currentEvent,
       members: [...currentEvent.members, newMember],
     };
-    setCurrentEvent(updated);
     onSaveEvent(updated);
   };
 
@@ -171,7 +180,6 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
       ...currentEvent,
       members: currentEvent.members.filter(m => m.id !== memberId),
     };
-    setCurrentEvent(updated);
     onSaveEvent(updated);
   };
 
@@ -190,7 +198,6 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
         return m;
       }),
     };
-    setCurrentEvent(updated);
     onSaveEvent(updated);
   };
 
@@ -200,7 +207,7 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
     if (!song) return;
 
     const newSetlistSong: SetlistSong = {
-      id: `set_${Date.now()}_${Math.random().toString(36).substr(2, 4)}`,
+      id: newId('set'),
       songId: song.id,
       song: song,
       assignedKey: selectedSongKey || song.defaultKey,
@@ -213,7 +220,6 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
       ...currentEvent,
       setlist: [...currentEvent.setlist, newSetlistSong],
     };
-    setCurrentEvent(updated);
     onSaveEvent(updated);
     setSongCustomNote('');
   };
@@ -226,7 +232,6 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
       ...currentEvent,
       setlist: reordered,
     };
-    setCurrentEvent(updated);
     onSaveEvent(updated);
   };
 
@@ -245,7 +250,6 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
       ...currentEvent,
       setlist: reordered,
     };
-    setCurrentEvent(updated);
     onSaveEvent(updated);
   };
 
@@ -258,7 +262,7 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
           <div className="space-y-1">
             <div className="flex items-center space-x-2">
               <span className="text-[11px] font-extrabold uppercase tracking-wider text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-md border border-indigo-200">
-                Gerenciador de Escala
+                {readOnly ? 'Escala' : 'Gerenciador de Escala'}
               </span>
               <span className={`text-[11px] font-bold px-2 py-0.5 rounded-md border ${
                 currentEvent.status === 'PUBLISHED'
@@ -335,7 +339,7 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
             </button>
           </div>
 
-          <div className="flex items-center space-x-2 justify-end">
+          <div className={readOnly ? 'hidden' : 'flex items-center space-x-2 justify-end'}>
             <button
               onClick={() => onPreviewEmail(currentEvent)}
               className="text-xs bg-white hover:bg-slate-50 text-slate-700 px-3 py-1.5 rounded-xl border border-slate-200 shadow-xs font-semibold transition touch-manipulation"
@@ -359,8 +363,63 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
           {activeTab === 'members' && (
             <div className="space-y-4">
               
+              {readOnly && currentEvent.members.filter((m) => m.userId === currentUserId).map((mine) => (
+                <div key={mine.id} className="rounded-xl border border-indigo-200 bg-indigo-50 p-4 space-y-3 text-xs">
+                  <p className="font-bold text-slate-900">
+                    Sua escala: {mine.instrument} ·{' '}
+                    {mine.status === 'CONFIRMED' ? 'presença confirmada' : mine.status === 'DECLINED' ? 'você avisou que não pode' : 'aguardando sua resposta'}
+                  </p>
+                  {declining === mine.id ? (
+                    <div className="space-y-2">
+                      <textarea
+                        rows={2}
+                        maxLength={500}
+                        aria-label="Justificativa"
+                        placeholder="Por que não pode?"
+                        value={reason}
+                        onChange={(e) => setReason(e.target.value)}
+                        className="w-full rounded-lg border border-slate-200 bg-white p-2 text-slate-900"
+                      />
+                      <div className="flex gap-2 justify-end">
+                        <button onClick={() => setDeclining(null)} className="px-3 py-2 font-semibold text-slate-600">
+                          Cancelar
+                        </button>
+                        <button
+                          disabled={!reason.trim()}
+                          onClick={() => {
+                            onRespond?.(mine.id, 'DECLINED', reason.trim());
+                            setDeclining(null);
+                          }}
+                          className="rounded-lg bg-rose-600 px-3 py-2 font-bold text-white disabled:opacity-40"
+                        >
+                          Enviar recusa
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex gap-2">
+                      <button
+                        onClick={() => onRespond?.(mine.id, 'CONFIRMED')}
+                        className="flex-1 rounded-lg bg-emerald-600 px-3 py-2 font-bold text-white"
+                      >
+                        Confirmar presença
+                      </button>
+                      <button
+                        onClick={() => {
+                          setReason('');
+                          setDeclining(mine.id);
+                        }}
+                        className="flex-1 rounded-lg border border-rose-200 bg-white px-3 py-2 font-bold text-rose-700"
+                      >
+                        Não posso
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ))}
+
               {/* Add Member Card */}
-              <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3 shadow-xs">
+              <div hidden={readOnly} className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3 shadow-xs">
                 <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center space-x-1.5">
                   <Plus className="w-4 h-4 text-indigo-600" />
                   <span>Escalar Voluntário / Músico</span>
@@ -439,7 +498,7 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
                   Equipe Escalada ({currentEvent.members.length})
                 </h4>
 
-                <div className="border border-slate-200 rounded-xl overflow-hidden shadow-xs">
+                <div className="border border-slate-200 rounded-xl overflow-x-auto shadow-xs">
                   <table className="w-full text-left text-xs">
                     <thead className="bg-slate-50 text-slate-700 border-b border-slate-200 font-semibold">
                       <tr>
@@ -447,7 +506,7 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
                         <th className="p-3">Função</th>
                         <th className="p-3">Status de Presença</th>
                         <th className="p-3">Contato</th>
-                        <th className="p-3 text-right">Ações</th>
+                        {!readOnly && <th className="p-3 text-right">Ações</th>}
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 bg-white">
@@ -486,6 +545,7 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
                             {/* Status Dropdown */}
                             <td className="p-3">
                               <select
+                                disabled={readOnly}
                                 value={member.status}
                                 onChange={(e) => handleChangeMemberStatus(member.id, e.target.value as AttendanceStatus)}
                                 className={`text-xs font-bold px-2 py-1 rounded-lg border focus:outline-none ${
@@ -520,7 +580,7 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
                             </td>
 
                             {/* Actions */}
-                            <td className="p-3 text-right">
+                            <td hidden={readOnly} className="p-3 text-right">
                               <div className="flex items-center justify-end space-x-2">
                                 <button
                                   onClick={() => onSimulateRsvp(currentEvent, member.token)}
@@ -556,7 +616,7 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
             <div className="space-y-4">
               
               {/* Add Song to Setlist */}
-              <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3 shadow-xs">
+              <div hidden={readOnly} className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3 shadow-xs">
                 <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center space-x-1.5">
                   <Plus className="w-4 h-4 text-indigo-600" />
                   <span>Adicionar Música ao Repertório</span>
@@ -697,7 +757,7 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
                     </div>
 
                     {/* Order & Remove Controls */}
-                    <div className="flex items-center space-x-1">
+                    <div className={readOnly ? 'hidden' : 'flex items-center space-x-1'}>
                       <button
                         onClick={() => handleMoveSong(idx, 'up')}
                         disabled={idx === 0}
@@ -731,7 +791,7 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
 
           {/* TAB 3: GENERAL INFO & NOTES */}
           {activeTab === 'info' && (
-            <div className="space-y-4">
+            <fieldset disabled={readOnly} className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">Título do Evento</label>
@@ -740,7 +800,6 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
                     value={currentEvent.title}
                     onChange={(e) => {
                       const upd = { ...currentEvent, title: e.target.value };
-                      setCurrentEvent(upd);
                       onSaveEvent(upd);
                     }}
                     className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-indigo-500"
@@ -754,7 +813,6 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
                     value={currentEvent.location}
                     onChange={(e) => {
                       const upd = { ...currentEvent, location: e.target.value };
-                      setCurrentEvent(upd);
                       onSaveEvent(upd);
                     }}
                     className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-indigo-500"
@@ -768,7 +826,6 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
                     value={currentEvent.date}
                     onChange={(e) => {
                       const upd = { ...currentEvent, date: e.target.value };
-                      setCurrentEvent(upd);
                       onSaveEvent(upd);
                     }}
                     className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-indigo-500"
@@ -782,7 +839,6 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
                     value={currentEvent.time}
                     onChange={(e) => {
                       const upd = { ...currentEvent, time: e.target.value };
-                      setCurrentEvent(upd);
                       onSaveEvent(upd);
                     }}
                     className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-indigo-500"
@@ -799,14 +855,13 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
                   value={currentEvent.generalNotes || ''}
                   onChange={(e) => {
                     const upd = { ...currentEvent, generalNotes: e.target.value };
-                    setCurrentEvent(upd);
                     onSaveEvent(upd);
                   }}
                   className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-indigo-500"
                   placeholder="Ex: Passagem de som às 17h30. Vestimenta: Preto ou azul escuro..."
                 />
               </div>
-            </div>
+            </fieldset>
           )}
 
         </div>

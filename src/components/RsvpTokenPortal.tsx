@@ -23,7 +23,7 @@ interface RsvpTokenPortalProps {
   event: WorshipEvent;
   member: ScheduleMember;
   activeOrg: Organization;
-  onUpdateStatus: (eventId: string, memberId: string, status: AttendanceStatus, reason?: string) => void;
+  onUpdateStatus: (eventId: string, memberId: string, status: AttendanceStatus, reason?: string) => void | Promise<boolean>;
   onClose: () => void;
   allMembers: ScheduleMember[];
   onSwitchMember: (token: string) => void;
@@ -42,8 +42,8 @@ export const RsvpTokenPortal: React.FC<RsvpTokenPortalProps> = ({
   const [declineReason, setDeclineReason] = useState('');
   const [statusUpdated, setStatusUpdated] = useState<AttendanceStatus | null>(null);
 
-  const handleConfirm = () => {
-    onUpdateStatus(event.id, member.id, 'CONFIRMED');
+  const handleConfirm = async () => {
+    if ((await onUpdateStatus(event.id, member.id, 'CONFIRMED')) === false) return;
     setStatusUpdated('CONFIRMED');
     
     // Trigger celebration confetti
@@ -54,12 +54,12 @@ export const RsvpTokenPortal: React.FC<RsvpTokenPortalProps> = ({
     });
   };
 
-  const handleDecline = () => {
+  const handleDecline = async () => {
     if (!declineReason.trim()) {
       alert('Por favor, informe uma breve justificativa para que o líder possa organizar a substituição.');
       return;
     }
-    onUpdateStatus(event.id, member.id, 'DECLINED', declineReason);
+    if ((await onUpdateStatus(event.id, member.id, 'DECLINED', declineReason)) === false) return;
     setStatusUpdated('DECLINED');
     setShowDeclineForm(false);
   };

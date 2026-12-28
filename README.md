@@ -16,6 +16,10 @@ A API (`/api/...`) sobe junto com o Vite. Não defina `VITE_API_URL` no local.
 
 No computador local, repertório e escalas são salvos em `data/dados.json`, criado a partir de `data/dados-iniciais.json`. Para recomeçar, apague o `data/dados.json`. No app publicado isso fica desligado.
 
+## Banco na nuvem (Supabase)
+
+Com `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY` preenchidas, o app usa contas e dados no Supabase: nada de dados fictícios e nenhuma senha no navegador. Sem elas, vale o modo de teste local (**Dados de teste**). Como criar o projeto: `supabase/README.md`. Para trazer dados do modo de teste, um líder usa **Configurações > Importar dados.json**.
+
 ## Produção (Vercel + Render + Resend)
 
 ### 1. Render — API

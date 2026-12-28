@@ -31,6 +31,8 @@ interface SchedulesViewProps {
   onPublishAndSendEmails: (event: WorshipEvent) => void;
   onPreviewEmail: (event: WorshipEvent) => void;
   onDeleteEvent: (eventId: string) => void;
+  /** Músico na nuvem: só consulta. */
+  readOnly?: boolean;
 }
 
 export const SchedulesView: React.FC<SchedulesViewProps> = ({
@@ -40,6 +42,7 @@ export const SchedulesView: React.FC<SchedulesViewProps> = ({
   onPublishAndSendEmails,
   onPreviewEmail,
   onDeleteEvent,
+  readOnly = false,
 }) => {
   const [filter, setFilter] = useState<'ALL' | 'PUBLISHED' | 'DRAFT'>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
@@ -98,15 +101,15 @@ export const SchedulesView: React.FC<SchedulesViewProps> = ({
           <h2 className="text-lg font-extrabold text-slate-900 tracking-tight">Escalas</h2>
           <p className="text-slate-500 text-xs mt-0.5">{filteredEvents.length} cultos no calendário</p>
         </div>
-        <button
+        {!readOnly && <button
           onClick={onOpenNewEvent}
           className="flex items-center justify-center space-x-2 bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-xl text-xs font-bold shadow-sm transition"
         >
           <Plus className="w-4 h-4" />
           <span>Nova escala</span>
-        </button>
+        </button>}
       </div>
-      <div className="hidden md:flex justify-end">
+      <div className={readOnly ? 'hidden' : 'hidden md:flex justify-end'}>
         <button
           onClick={onOpenNewEvent}
           className="flex items-center space-x-2 bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-xl text-xs font-bold shadow-sm shadow-indigo-200 transition"
@@ -178,13 +181,13 @@ export const SchedulesView: React.FC<SchedulesViewProps> = ({
             <p className="text-xs text-slate-500 max-w-sm mx-auto">
               Nenhuma escala coincide com os filtros atuais. Crie uma nova escala ou ajuste os termos de busca.
             </p>
-            <button
+            {!readOnly && <button
               onClick={onOpenNewEvent}
               className="inline-flex items-center space-x-1.5 bg-indigo-600 hover:bg-indigo-700 text-white px-3.5 py-1.5 rounded-lg text-xs font-semibold shadow-xs"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Criar Nova Escala</span>
-            </button>
+            </button>}
           </div>
         ) : (
           filteredEvents.map(evt => {
@@ -324,29 +327,29 @@ export const SchedulesView: React.FC<SchedulesViewProps> = ({
                     className="flex items-center justify-center space-x-2 bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-xl text-xs font-bold shadow-xs transition touch-manipulation active:scale-95"
                   >
                     <Edit3 className="w-3.5 h-3.5" />
-                    <span>Gerenciar Escala</span>
+                    <span>{readOnly ? 'Ver escala' : 'Gerenciar Escala'}</span>
                   </button>
 
                   {/* Secondary Tools Row */}
                   <div className="flex items-center space-x-1.5 w-full sm:w-auto justify-end">
                     
-                    <button
+                    {!readOnly && <button
                       onClick={() => onPublishAndSendEmails(evt)}
                       className="flex-1 sm:flex-initial flex items-center justify-center space-x-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition touch-manipulation"
                       title="Enviar convites por e-mail para a equipe"
                     >
                       <Send className="w-3.5 h-3.5" />
                       <span>Convites</span>
-                    </button>
+                    </button>}
 
                     {/* Ver E-mail Preview */}
-                    <button
+                    {!readOnly && <button
                       onClick={() => onPreviewEmail(evt)}
                       className="flex items-center justify-center space-x-1 bg-white hover:bg-slate-50 text-slate-700 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-slate-200 transition shadow-xs touch-manipulation"
                       title="Visualizar o template do e-mail"
                     >
                       <Eye className="w-3.5 h-3.5 text-slate-400" />
-                    </button>
+                    </button>}
 
                     {/* Share WhatsApp */}
                     <button
@@ -359,13 +362,13 @@ export const SchedulesView: React.FC<SchedulesViewProps> = ({
                     </button>
 
                     {/* Delete */}
-                    <button
+                    {!readOnly && <button
                       onClick={() => onDeleteEvent(evt.id)}
                       className="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition"
                       title="Excluir evento"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+                    </button>}
 
                   </div>
 

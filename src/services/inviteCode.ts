@@ -19,6 +19,9 @@ export function formatInviteCode(code: string): string {
   if (normalized.length === 6) {
     return `${normalized.slice(0, 3)}-${normalized.slice(3)}`;
   }
+  if (normalized.length === 8) {
+    return `${normalized.slice(0, 4)}-${normalized.slice(4)}`;
+  }
   return normalized;
 }
 
