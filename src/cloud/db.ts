@@ -175,6 +175,7 @@ export async function loadOrg(orgId: string): Promise<OrgData | null> {
       ),
       createdAt: row.created_at,
       hasAccount: Boolean(row.user_id),
+      removedAt: row.removed_at ?? undefined,
     };
   });
 
@@ -231,7 +232,7 @@ export async function loadOrg(orgId: string): Promise<OrgData | null> {
       city: orgRow.city,
       logoUrl: orgRow.logo_url ?? undefined,
       leadersCount: users.filter((u) => u.role !== 'MUSICIAN').length,
-      musiciansCount: users.length,
+      musiciansCount: users.filter((u) => !u.removedAt).length,
       inviteCode: invites[0]?.code ?? '',
       inviteCodeUpdatedAt: invites[0]?.updated_at ?? '',
       timeZone: orgRow.time_zone,

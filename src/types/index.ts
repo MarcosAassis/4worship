@@ -46,6 +46,8 @@ export interface User {
   createdAt: string;
   /** Na nuvem: falso para quem foi cadastrado pelo líder e ainda não criou conta. */
   hasAccount?: boolean;
+  /** Conta excluída: fica só no histórico, fora das listas. */
+  removedAt?: string;
   /** Motivo de cada data bloqueada: só chega para a liderança e a própria pessoa. */
   blockedReasons?: Record<string, string>;
 }

@@ -280,6 +280,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
           {children}
 
+          <nav className="flex flex-wrap gap-x-4 gap-y-2 border-t border-slate-200 pt-4 text-xs font-semibold text-slate-600">
+            {[['/planos', 'Recursos e planos'], ['/termos', 'Termos de uso'], ['/privacidade', 'Privacidade']].map(
+              ([href, label]) => (
+                <a key={href} href={href} target="_blank" rel="noreferrer" className="underline">{label}</a>
+              ),
+            )}
+          </nav>
+
           <div className="pt-2 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             <div className="flex flex-wrap gap-1">
               <button

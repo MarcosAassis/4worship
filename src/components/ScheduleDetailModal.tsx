@@ -643,6 +643,7 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
                             <td hidden={readOnly} className="p-3 text-right">
                               <div className="flex items-center justify-end space-x-2">
                                 <button
+                                  hidden={Boolean(member.user.removedAt)}
                                   onClick={() => onSimulateRsvp(currentEvent, member.token)}
                                   className="bg-white hover:bg-slate-50 text-indigo-700 px-2.5 py-1 rounded-lg text-xs font-semibold border border-slate-200 shadow-xs transition"
                                   title="Abrir o convite como este voluntário veria"
@@ -733,7 +734,7 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
                     >
                       <option value="">(Líder de Louvor)</option>
                       {currentEvent.members
-                        .filter(m => m.instrument.toLowerCase().includes('vocal'))
+                        .filter(m => m.instrument.toLowerCase().includes('vocal') && !m.user.removedAt)
                         .map(m => (
                           <option key={m.userId} value={m.userId}>
                             {m.user.name} ({m.instrument})

@@ -48,6 +48,8 @@ export function errorMessage(error: unknown): string {
   // Recusas das funções do banco (supabase/migrations).
   const refused: Record<string, string> = {
     past_date: 'A data já passou.',
+    member_removed: 'Essa pessoa excluiu a conta. Escolha outra.',
+    name_mismatch: 'O nome digitado não confere.',
     event_started: 'O culto já começou: a resposta não pode mais ser alterada. Fale com a liderança.',
     future_date: 'A falta só pode ser registrada no dia do culto ou depois.',
     period_closed: 'O período dessa data está fechado. Fale com a liderança.',

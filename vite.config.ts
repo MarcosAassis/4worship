@@ -12,6 +12,8 @@ export default defineConfig(({mode}) => {
 
   return {
     plugins: [react(), tailwindcss(), musicApiPlugin()],
+    // Vai no registro de erros. Na Vercel é o commit publicado.
+    define: {__APP_VERSION__: JSON.stringify((process.env.VERCEL_GIT_COMMIT_SHA ?? '').slice(0, 12))},
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),

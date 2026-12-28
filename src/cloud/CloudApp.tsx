@@ -32,6 +32,10 @@ import { hasStarted, todayIn } from '../services/dates';
 import { uuid } from '../services/ids';
 import { AppTheme, applyTheme } from '../theme';
 import * as api from './db';
+import { TERMS_VERSION } from '../config/legal';
+import { setErrorReportToken } from '../services/errorReport';
+import { DeleteAccountDialog } from './DeleteAccount';
+import { TermsGate, useTerms } from './TermsGate';
 import { DeviceSettings } from './DeviceSettings';
 import { InviteReport, inviteSummary } from './InviteReport';
 import { dateLocked, Periods } from './Periods';
@@ -96,12 +100,16 @@ function Cloud() {
         if (!next && (event === 'SIGNED_OUT' || !hasStoredSession())) {
           void unsubscribeBrowser().catch(() => undefined);
         }
+        setErrorReportToken(next?.access_token);
         setSession(next);
       }),
     [],
   );
 
   const userId = session?.user.id ?? null;
+  const terms = useTerms(session?.user);
+  const [deletingAccount, setDeletingAccount] = useState(false);
+  const [farewell, setFarewell] = useState<string | null>(null);
   const [memberships, setMemberships] = useState<api.Membership[] | null>(null);
   const [membershipError, setMembershipError] = useState<string | null>(null);
   const [orgId, setOrgId] = useState<string | null>(null);
@@ -131,6 +139,7 @@ function Cloud() {
     // Quem abriu um link de convite vai para a tela do código, mesmo já tendo ministério.
     setChoosing(Boolean(userId && localStorage.getItem(CODE_KEY)));
     setChooserNotice(null);
+    setDeletingAccount(false);
     void loadMemberships();
   }, [loadMemberships, userId]);
 
@@ -221,6 +230,16 @@ function Cloud() {
     forgetCode();
   };
 
+  /** A conta já não existe no banco: desliga os avisos e limpa este aparelho. */
+  const accountDeleted = async () => {
+    setFarewell('Sua conta foi excluída.');
+    await unsubscribeBrowser().catch(() => undefined);
+    localStorage.removeItem(ORG_KEY);
+    forgetCode();
+    await supabase!.auth.signOut({ scope: 'local' });
+    setDeletingAccount(false);
+  };
+
   const metadata = session?.user.user_metadata as { name?: string; phone?: string } | undefined;
   const onboardingUser = useMemo<User | null>(
     () =>
@@ -250,13 +269,15 @@ function Cloud() {
 
   const remote: RemoteAuth = {
     recovering: recovering && Boolean(session),
-    notice: chooserNotice ?? linkError,
+    notice: farewell ?? chooserNotice ?? linkError,
+    deleteAccount: () => setDeletingAccount(true),
     ministries: (memberships ?? []).map((m) => ({
       id: m.organizationId,
       name: m.organizationName,
       churchName: m.churchName,
     })),
     signIn: async (email, password) => {
+      setFarewell(null);
       const { error } = await supabase!.auth.signInWithPassword({ email, password });
       if (!error) return null;
       return error.code === 'email_not_confirmed' ? 'confirm' : errorMessage(error);
@@ -265,7 +286,11 @@ function Cloud() {
       const { data: result, error } = await supabase!.auth.signUp({
         email,
         password,
-        options: { data: { name, phone: phone || undefined }, emailRedirectTo: window.location.origin },
+        options: {
+          // A caixa de aceite é obrigatória na tela; o banco grava no primeiro acesso.
+          data: { name, phone: phone || undefined, terms_version: TERMS_VERSION },
+          emailRedirectTo: window.location.origin,
+        },
       });
       if (error) return errorMessage(error);
       return result.session ? null : 'confirm';
@@ -362,8 +387,38 @@ function Cloud() {
     </Screen>
   );
 
+  return (
+    <>
+      {renderPage()}
+      {deletingAccount && session && (
+        <DeleteAccountDialog
+          userId={session.user.id}
+          email={session.user.email ?? ''}
+          flush={store.flushAll}
+          onChurchChanged={() => void loadMemberships(orgId ?? undefined)}
+          onDeleted={accountDeleted}
+          onClose={() => setDeletingAccount(false)}
+        />
+      )}
+    </>
+  );
+
+  function renderPage() {
   if (session === undefined) return <Screen>Carregando…</Screen>;
   if (session && !recovering) {
+    if (terms.status === 'checking') return <Screen>Carregando…</Screen>;
+    if (terms.status === 'needed') {
+      return (
+        <>
+          {toastView}
+          <TermsGate
+            onAccept={terms.acceptNow}
+            onLogout={logout}
+            onDeleteAccount={() => setDeletingAccount(true)}
+          />
+        </>
+      );
+    }
     if (!memberships) {
       return membershipError ? failure(membershipError, () => void loadMemberships()) : <Screen>Carregando…</Screen>;
     }
@@ -392,11 +447,13 @@ function Cloud() {
   }
 
   const { org, users, events } = data;
+  // Quem excluiu a conta só aparece no histórico (nomes em escalas passadas).
+  const team = users.filter((u) => !u.removedAt);
   const canManage = me.role !== 'MUSICIAN';
   const detail = events.find((e) => e.id === detailId) ?? null;
   const rsvpEvent = rsvp ? events.find((e) => e.id === rsvp.eventId) : undefined;
   const rsvpMember = rsvpEvent?.members.find((m) => m.token === rsvp?.token) ?? rsvpEvent?.members[0];
-  const pendingCount = events.reduce((n, e) => n + e.members.filter((m) => m.status === 'PENDING').length, 0);
+  const pendingCount = events.reduce((n, e) => n + e.members.filter((m) => m.status === 'PENDING' && !m.user.removedAt).length, 0);
 
   const today = todayIn(org.timeZone);
   const upcomingDrafts = events.filter((e) => canSuggestFor(e, org.timeZone));
@@ -529,7 +586,7 @@ function Cloud() {
           <SubstitutionRequest
             key={line.id}
             instrument={line.instrument}
-            candidates={users.filter(
+            candidates={team.filter(
               (u) =>
                 u.hasAccount &&
                 u.id !== me.id &&
@@ -542,7 +599,7 @@ function Cloud() {
     );
   };
 
-  const memberExtras = (event: WorshipEvent) => (member: ScheduleMember) => (
+  const memberExtras = (event: WorshipEvent) => (member: ScheduleMember) => member.user.removedAt ? null : (
     <RosterExtras
       member={member}
       canManage={canManage}
@@ -573,7 +630,7 @@ function Cloud() {
       <SubstitutionCard items={relevant} {...substitutionProps} />
       <Periods
         periods={data.periods}
-        users={users}
+        users={team}
         me={me}
         canManage={canManage}
         today={today}
@@ -609,7 +666,7 @@ function Cloud() {
       // Compara com o que está gravado agora, não com o que a tela carregou antes.
       const fresh = await api.loadOrg(org.id);
       if (!fresh) throw new Error('Ministério não encontrado.');
-      const plan = planImport(content, { organizationId: org.id, ...fresh }, uuid);
+      const plan = planImport(content, { organizationId: org.id, ...fresh, users: fresh.users.filter((u) => !u.removedAt) }, uuid);
       result.skipped = plan.skipped;
       if (!plan.songs.length && !plan.events.length) return result;
       if (!confirm(`Importar ${plan.songs.length} músicas e ${plan.events.length} escalas para ${org.name}?`)) return null;
@@ -675,7 +732,7 @@ function Cloud() {
           <DashboardOverview
             events={events}
             songs={songs}
-            musicians={users}
+            musicians={team}
             activeOrg={org}
             currentUserName={me.name}
             currentUser={me}
@@ -731,7 +788,7 @@ function Cloud() {
 
         {currentTab === 'musicians' && (
           <MusiciansView
-            musicians={users}
+            musicians={team}
             events={events}
             activeOrg={org}
             canManage={canManage}
@@ -779,7 +836,7 @@ function Cloud() {
           key={detail.id}
           event={detail}
           allEvents={events}
-          allUsers={users}
+          allUsers={team}
           allSongs={songs}
           readOnly={!canManage}
           currentUserId={me.id}
@@ -806,7 +863,7 @@ function Cloud() {
         <AutoScheduleModal
           targets={upcomingDrafts}
           events={events}
-          users={users}
+          users={team}
           periods={data.periods}
           timeZone={org.timeZone}
           onApply={(updated) => {
@@ -857,7 +914,7 @@ function Cloud() {
             return ok;
           }}
           currentUser={me}
-          allUsers={users}
+          allUsers={team}
           organizationId={org.id}
         />
       )}
@@ -912,6 +969,17 @@ function Cloud() {
             }
           />
           {canManage && <ImportSection onImport={importFile} />}
+          <section className="space-y-2 border-t border-slate-200 pt-5">
+            <p className="text-sm font-bold text-slate-900">Sua conta</p>
+            <p className="text-xs text-slate-500">Apaga os seus dados pessoais de todos os ministérios.</p>
+            <button
+              type="button"
+              onClick={() => setDeletingAccount(true)}
+              className="rounded-xl border border-rose-200 px-4 py-2 text-xs font-bold text-rose-700 hover:bg-rose-50"
+            >
+              Excluir minha conta
+            </button>
+          </section>
         </SettingsModal>
       )}
     </div>
@@ -920,5 +988,6 @@ function Cloud() {
   async function regenerate() {
     if (!confirm('O código atual deixa de funcionar. Gerar um novo?')) return;
     if (await store.commit(() => api.regenerateCode(orgId!))) showToast('Novo código gerado. Envie para a equipe.');
+  }
   }
 }

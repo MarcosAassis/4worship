@@ -19,6 +19,7 @@ import {
 import { SessionStore } from '../services/sessionStore';
 import logoOnDark from '../assets/4worship-horizontal-escura.svg';
 import { compressImageFile } from '../theme';
+import { TermsCheckbox } from './TermsCheckbox';
 
 export const DEFAULT_AVAILABILITY: User['weeklyAvailability'] = [
   { day: 'DOMINGO_MANHA', available: true },
@@ -43,6 +44,7 @@ export interface RemoteAuth {
   leaveMinistry: (id: string) => void;
   recovering: boolean;
   notice: string | null;
+  deleteAccount: () => void;
 }
 
 interface AuthOnboardingProps {
@@ -91,6 +93,7 @@ export const AuthOnboarding: React.FC<AuthOnboardingProps> = ({
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [authError, setAuthError] = useState<string | null>(null);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
 
   const [code, setCode] = useState(initialCode);
   const [codeError, setCodeError] = useState<string | null>(null);
@@ -149,6 +152,10 @@ export const AuthOnboarding: React.FC<AuthOnboardingProps> = ({
       return;
     }
     if (remote) {
+      if (!acceptedTerms) {
+        setAuthError('Para criar a conta, aceite os Termos de uso e a Política de privacidade.');
+        return;
+      }
       void withBusy(async () => {
         const result = await remote.signUp(name.trim(), email.trim(), password, phone.trim());
         if (result === 'confirm') setStep('confirm');
@@ -338,7 +345,11 @@ export const AuthOnboarding: React.FC<AuthOnboardingProps> = ({
                   />
                 </div>
 
-                {authError && <p className="text-xs font-semibold text-rose-300">{authError}</p>}
+                {remote && authMode === 'register' && (
+                  <TermsCheckbox checked={acceptedTerms} onChange={setAcceptedTerms} />
+                )}
+
+                {authError && <p role="alert" className="text-xs font-semibold text-rose-300">{authError}</p>}
 
                 <button
                   type="submit"
@@ -501,6 +512,15 @@ export const AuthOnboarding: React.FC<AuthOnboardingProps> = ({
               >
                 Sair da conta
               </button>
+              {remote && (
+                <button
+                  type="button"
+                  onClick={remote.deleteAccount}
+                  className="w-full text-center text-xs font-semibold text-white/35 hover:text-rose-300"
+                >
+                  Excluir minha conta
+                </button>
+              )}
             </div>
           )}
 
@@ -642,6 +662,11 @@ export const AuthOnboarding: React.FC<AuthOnboardingProps> = ({
             </form>
           )}
         </div>
+        <nav className="mt-5 flex flex-wrap justify-center gap-x-4 gap-y-2 text-xs font-semibold text-white/50">
+          <a className="hover:text-white" href="/planos">Recursos e planos</a>
+          <a className="hover:text-white" href="/termos">Termos de uso</a>
+          <a className="hover:text-white" href="/privacidade">Privacidade</a>
+        </nav>
       </div>
     </div>
   );
