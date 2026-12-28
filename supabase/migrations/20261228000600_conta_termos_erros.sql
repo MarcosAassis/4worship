@@ -1,6 +1,5 @@
 -- 4worship, Fase 4 (etapa A): exclusão de conta (LGPD), aceite dos termos e registro de erros.
 -- Roda depois do arquivo 20261228000500. Não apaga registros ao ser rodado e pode ser rodado de novo.
--- Só troca por "Ex-integrante" o nome de líder que sobrou de quem já não está na equipe.
 -- Se rodar o 000300 outra vez, rode em seguida o 000500 e este.
 
 -- ---------------------------------------------------------------- cadastro de conta excluída
@@ -80,12 +79,6 @@ end;
 $$;
 create or replace trigger members_lider_removido before delete on public.members
   for each row execute function private.forget_leader_name();
-
--- Quem já tinha saído antes deste arquivo: o nome ficou sem vínculo com um cadastro.
-update public.events e set leader_name = 'Ex-integrante'
-  where e.leader_member_id is null and e.leader_name not in ('', 'Conta excluída', 'Ex-integrante')
-    and not exists (select 1 from public.members m
-      where m.organization_id = e.organization_id and lower(btrim(m.name)) = lower(btrim(e.leader_name)));
 
 -- Igual à versão do 000300, mas a exclusão da própria conta apaga as datas mesmo com o período fechado.
 create or replace function private.guard_unavailability() returns trigger

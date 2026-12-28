@@ -24,7 +24,7 @@ No menu **SQL Editor**, abra uma consulta nova. Faça isto com cada arquivo, **n
 6. `supabase/migrations/20261228000500_correcoes_fase2.sql`
 7. `supabase/migrations/20261228000600_conta_termos_erros.sql`
 
-**Já rodou os seis primeiros?** Rode só o 7. Ele não apaga registros e pode ser rodado de novo; só troca por "Ex-integrante" o nome de líder que sobrou de quem já saiu. Se o editor avisar sobre operação destrutiva, é por causa dos comandos que retiram permissões, refazem regras ou definem a exclusão de conta. Se algum dia rodar o 4 de novo, rode em seguida o 6 e o 7.
+**Já rodou os seis primeiros?** Rode só o 7. Ele não apaga registros e pode ser rodado de novo. Nomes de líder que já estavam gravados não são alterados. Se o editor avisar sobre operação destrutiva, é por causa dos comandos que retiram permissões, refazem regras ou definem a exclusão de conta. Se algum dia rodar o 4 de novo, rode em seguida o 6 e o 7.
 
 Abra o arquivo, copie **todo** o conteúdo, cole no editor e clique em **Run**. Deve aparecer "Success". Se aparecer erro, pare e peça ajuda antes de continuar. Os arquivos 1 e 2 rodam uma única vez.
 

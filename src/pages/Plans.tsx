@@ -8,7 +8,7 @@ const FEATURES: [string, string[]][] = [
     [
       'Cultos e ensaios com data, horário, local, líder, equipe e músicas.',
       'Sugestão de equipe a partir das funções, da disponibilidade e das escalas anteriores; você confere antes de aplicar.',
-      'Convite por e-mail com link para confirmar presença sem precisar de conta.',
+      'Link para confirmar presença sem precisar de conta, para enviar pelo WhatsApp.',
       'Pedido de substituição, com aceite de quem substitui e aprovação da liderança.',
       'Resumo da escala para compartilhar no WhatsApp.',
     ],
@@ -19,7 +19,6 @@ const FEATURES: [string, string[]][] = [
       'Entrada na equipe por código de convite, com papéis de administrador, líder e músico.',
       'Cada pessoa informa os dias em que não pode; a liderança pode abrir e fechar o período de restrições.',
       'Registro de faltas, visível só para a liderança e para a própria pessoa.',
-      'Notificações no aparelho, quando ativadas.',
     ],
   ],
   [
