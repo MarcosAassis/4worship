@@ -97,18 +97,98 @@ function syncSubscription(config: BillingConfig, stripe: Stripe, id: string): Pr
     if (result === 'duplicate') {
       // O banco pode estar atrasado (aviso perdido): só é duplicada se a outra ainda vale no Stripe.
       const others = (await listSubscriptions(stripe, idOf(sub.customer)!)).filter((other) => other.id !== sub.id);
-      if (!others.some((other) => ALIVE.includes(other.status))) {
+      if (!others.some((other) => ALIVE.includes(other.status) && !isEnding(other))) {
         for (const other of others) await syncSubscription(config, stripe, other.id);
         result = await apply();
       }
     }
-    if ((result === 'orphan' || result === 'duplicate') && !DEAD.includes(sub.status)) {
+    if (result === 'not_admin') {
+      await undoSubscription(stripe, sub);
+    } else if ((result === 'orphan' || result === 'duplicate') && !DEAD.includes(sub.status)) {
       console.error(`[billing] assinatura ${sub.id} cancelada (${result}). Confira se há valor a devolver.`);
       await stripe.subscriptions.cancel(sub.id);
       if (result === 'orphan') await stripe.customers.update(idOf(sub.customer)!, { email: '' });
     }
     return result;
   });
+}
+
+const isEnding = (sub: Stripe.Subscription) => Boolean(sub.cancel_at || sub.cancel_at_period_end);
+
+/** Faz todos os passos, mesmo que um falhe; o primeiro erro aparece no fim. */
+async function everyStep(steps: (() => Promise<unknown>)[]) {
+  let failure: unknown;
+  for (const step of steps) {
+    try {
+      await step();
+    } catch (error) {
+      // Cliente de outro modo (teste/real) ou já apagado: não há o que desfazer.
+      if (!isMissing(error)) failure ??= error;
+    }
+  }
+  if (failure) throw failure;
+}
+
+async function removeCards(stripe: Stripe, customer: string) {
+  const cards = await stripe.customers.listPaymentMethods(customer, { limit: 100 });
+  await everyStep(cards.data.map((card) => () => stripe.paymentMethods.detach(card.id)));
+}
+
+/** Assinatura com mudança agendada (portal) só aceita alteração depois de solta. */
+async function releaseSchedule(stripe: Stripe, sub: Stripe.Subscription) {
+  const schedule = idOf(sub.schedule);
+  if (schedule) await stripe.subscriptionSchedules.release(schedule);
+}
+
+const REFUND_WINDOW_S = 7 * 86400;
+
+/**
+ * Concluída por quem já não é administrador: cancela na hora e devolve o que foi cobrado.
+ * Só assinatura recente, para um aviso antigo não devolver meses pagos.
+ */
+async function undoSubscription(stripe: Stripe, sub: Stripe.Subscription) {
+  const customer = idOf(sub.customer)!;
+  const recent = sub.created > Date.now() / 1000 - REFUND_WINDOW_S;
+  await everyStep([
+    () => removeCards(stripe, customer),
+    async () => {
+      if (DEAD.includes(sub.status)) return;
+      await releaseSchedule(stripe, sub);
+      await stripe.subscriptions.cancel(sub.id);
+      console.error(`[billing] assinatura ${sub.id} cancelada: quem assinou não é administrador.`);
+    },
+    async () => {
+      if (!recent) {
+        console.error(`[billing] ESTORNO: confira à mão a assinatura ${sub.id}.`);
+        return;
+      }
+      try {
+        await refund(stripe, sub.id);
+      } catch (error) {
+        console.error(`[billing] ESTORNO PENDENTE da assinatura ${sub.id}:`, (error as Error).message);
+        throw error; // o Stripe manda o aviso de novo
+      }
+    },
+  ]);
+}
+
+async function refund(stripe: Stripe, subscription: string) {
+  const invoices = await stripe.invoices.list({ subscription, status: 'paid', limit: 10 });
+  for (const invoice of invoices.data) {
+    if (!invoice.amount_paid) continue;
+    const payments = await stripe.invoicePayments.list({ invoice: invoice.id!, status: 'paid', limit: 10 });
+    for (const { payment } of payments.data) {
+      const intent = idOf(payment.payment_intent);
+      const charge = idOf(payment.charge);
+      if (!intent && !charge) throw new Error(`fatura ${invoice.id} paga por um meio sem estorno automático`);
+      try {
+        await stripe.refunds.create(intent ? { payment_intent: intent } : { charge: charge! });
+        console.error(`[billing] estornada a fatura ${invoice.id}.`);
+      } catch (error) {
+        if ((error as { code?: string }).code !== 'charge_already_refunded') throw error;
+      }
+    }
+  }
 }
 
 async function expireOpenCheckouts(stripe: Stripe, customer: string) {
@@ -132,38 +212,51 @@ export function processBillingJobs(makeStripe: StripeFactory = defaultStripe): P
   if (!config) return Promise.resolve();
   return serialize('jobs', async () => {
     const stripe = makeStripe(config);
-    for (const job of await rpc<Job[]>(config, null, 'billing_jobs_pending')) {
-      try {
+    for (let after = 0; ; ) {
+      const jobs = await rpc<Job[]>(config, null, 'billing_jobs_pending', { p_after: after });
+      if (!jobs.length) return;
+      for (const job of jobs) {
+        after = job.id;
         try {
-          await expireOpenCheckouts(stripe, job.customer_id);
-          if (job.action === 'church_deleted') {
-            for (const sub of await listSubscriptions(stripe, job.customer_id)) {
-              if (!DEAD.includes(sub.status)) await stripe.subscriptions.cancel(sub.id);
-            }
-          } else {
-            if (job.subscription_id) {
-              const sub = await stripe.subscriptions.retrieve(job.subscription_id);
-              if (!DEAD.includes(sub.status)) {
-                await stripe.subscriptions.update(sub.id, { cancel_at_period_end: true });
-                await syncSubscription(config, stripe, sub.id);
-              }
-            }
-            // Sem cartão guardado, nada mais é cobrado de quem saiu.
-            const cards = await stripe.customers.listPaymentMethods(job.customer_id, { limit: 100 });
-            for (const card of cards.data) await stripe.paymentMethods.detach(card.id);
-          }
-          // O e-mail era de quem pagou.
-          await stripe.customers.update(job.customer_id, { email: '' });
+          await runJob(config, stripe, job);
+          await rpc(config, null, 'billing_job_done', { p_id: job.id });
         } catch (error) {
-          // Cliente de outro modo (teste/real) ou já apagado: não há o que desfazer.
-          if (!isMissing(error)) throw error;
+          console.error('[billing] cancelamento pendente', job.id, (error as Error).message);
         }
-        await rpc(config, null, 'billing_job_done', { p_id: job.id });
-      } catch (error) {
-        console.error('[billing] cancelamento pendente', job.id, (error as Error).message);
       }
     }
   });
+}
+
+/** O cartão sai primeiro: mesmo que o resto falhe, nada novo é cobrado. */
+function runJob(config: BillingConfig, stripe: Stripe, job: Job) {
+  const customer = job.customer_id;
+  const cancel = async (id: string) => {
+    const sub = await stripe.subscriptions.retrieve(id);
+    if (DEAD.includes(sub.status)) return;
+    await releaseSchedule(stripe, sub);
+    if (job.action === 'church_deleted') {
+      await stripe.subscriptions.cancel(sub.id);
+    } else {
+      await stripe.subscriptions.update(sub.id, { cancel_at_period_end: true });
+      await syncSubscription(config, stripe, sub.id);
+    }
+  };
+  return everyStep([
+    () => removeCards(stripe, customer),
+    () => expireOpenCheckouts(stripe, customer),
+    async () => {
+      const ids =
+        job.action === 'church_deleted'
+          ? (await listSubscriptions(stripe, customer)).map((sub) => sub.id)
+          : job.subscription_id
+            ? [job.subscription_id]
+            : [];
+      await everyStep(ids.map((id) => () => cancel(id)));
+    },
+    // O e-mail era de quem pagou.
+    () => stripe.customers.update(customer, { email: '' }),
+  ]);
 }
 
 const sweep = (makeStripe: StripeFactory) =>
@@ -279,7 +372,7 @@ export function createBillingRouter(makeStripe: StripeFactory = defaultStripe): 
             subscriptions.find(
               (sub) =>
                 ALIVE.includes(sub.status) &&
-                ((!sub.cancel_at && !sub.cancel_at_period_end) || (context.is_payer && known.id === context.customer_id)),
+                (!isEnding(sub) || (context.is_payer && known.id === context.customer_id)),
             );
           if (current) {
             await syncSubscription(config, stripe, current.id);

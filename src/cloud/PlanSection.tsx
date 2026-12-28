@@ -121,7 +121,9 @@ export const PlanSection: React.FC<{
   const alive = isAlive(status);
   const left = admin && alive && Boolean(status.payer_left);
   const otherPays = admin && alive && !status.is_payer && !status.payer_left;
-  const offers = admin && payments && status.enforced && !exempt && (!alive || left);
+  // Assinatura de outro administrador que não vai renovar também pode ser substituída.
+  const ending = otherPays && Boolean(sub?.cancel_at);
+  const offers = admin && payments && status.enforced && !exempt && (!alive || left || ending);
   const manage = admin && payments && Boolean(status.is_payer) && Boolean(sub);
   const until = sub?.cancel_at ?? sub?.current_period_end;
   const plan = PLAN_INFO[status.plan] ?? PLAN_INFO.free;

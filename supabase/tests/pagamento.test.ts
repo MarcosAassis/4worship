@@ -140,7 +140,21 @@ test('assinar, receber avisos, cancelar ao apagar igreja e conta', async () => {
     await processBillingJobs(factory);
     assert.equal(sql('select count(*) from private.billing_jobs'), '1');
     fake.failing = false;
+    second.schedule = 'sub_sched_1';
+    fake.failingCancel = true;
     await processBillingJobs(factory);
+    assert.equal([...fake.cards.values()].includes(oldCustomer), false);
+    assert.equal(sql('select count(*) from private.billing_jobs'), '1');
+    fake.failingCancel = false;
+    // Muitos pendentes que sempre falham não seguram o que vem depois.
+    sql(`insert into private.billing_jobs (action, customer_id, subscription_id)
+      select 'payer_left', 'cus_x', 'sub_quebrada' from generate_series(1, 60)`);
+    fake.subs.set('sub_quebrada', { schedule: null, status: 'active' });
+    sql(`update private.billing_jobs set id = default where subscription_id = '${second.id}'`);
+    await processBillingJobs(factory);
+    sql("delete from private.billing_jobs where subscription_id = 'sub_quebrada'");
+    fake.subs.delete('sub_quebrada');
+    assert.equal(second.schedule, null);
     assert.equal(second.cancel_at_period_end, true);
     assert.equal(second.status, 'active');
     assert.equal([...fake.cards.values()].includes(oldCustomer), false);
@@ -182,6 +196,23 @@ test('assinar, receber avisos, cancelar ao apagar igreja e conta', async () => {
     assert.equal(mineToo.cancel_at_period_end, true);
     assert.equal(fake.customers.get(mineToo.customer)!.email, '');
     const owner = church.who.musico;
+
+    // Abre o pagamento, é rebaixado e conclui: cancelado e estornado.
+    const extraAdmin = (church.who.musico2 as Person).memberId;
+    ok(await owner.rpc('set_member_role', { p_member_id: extraAdmin, p_role: 'ADMIN' }));
+    assert.equal((await post('/billing/checkout', body, church.who.musico2.token)).status, 200);
+    const openPage = fake.sessions.at(-1)!;
+    ok(await owner.rpc('set_member_role', { p_member_id: extraAdmin, p_role: 'MUSICIAN' }));
+    assert.equal(sql(`select count(*) from private.billing_jobs where customer_id = '${openPage.params.customer}'`), '1');
+    await processBillingJobs(factory);
+    assert.equal(openPage.status, 'expired');
+    const sneaky = fake.subscribe(openPage, { status: 'active' }); // concluiu antes de expirar
+    const before = fake.refunds.length;
+    assert.equal(await hook('customer.subscription.created', { id: sneaky.id }), 200);
+    assert.equal(await hook('invoice.paid', { parent: { subscription_details: { subscription: sneaky.id } } }), 200);
+    assert.equal(sneaky.status, 'canceled');
+    assert.equal(fake.refunds.length, before + 1);
+    assert.equal([...fake.cards.values()].includes(sneaky.customer), false);
 
     // Igreja apagada: cancela na hora. Se o Stripe falhar, fica na fila.
     ok(await owner.rpc('delete_organization', { p_organization_id: church.id, p_confirm_name: `Igreja pag ${run}` }));

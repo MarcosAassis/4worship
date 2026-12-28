@@ -55,6 +55,12 @@ test('ligado: barra só gente nova, em todos os caminhos', async () => {
     fails(full, /plan_limit_reached/);
     assert.deepEqual(JSON.parse(full.body.details), { limit: 10, people: before_ });
     ok(await A.who.lider.update('members', `id=eq.${A.who.musico.memberId}`, { phone: '1' }));
+    // Quem é de fora, ou não pode cadastrar, é recusado sem saber do limite.
+    for (const stranger of [B.who.admin, A.who.musico]) {
+      const res = await add(A, stranger);
+      denied(res);
+      assert.doesNotMatch(JSON.stringify(res.body), /plan_limit|people/);
+    }
     const late = await signUp('tarde-pl');
     fails(await late.rpc('join_organization', { p_code: A.code }), /plan_limit_reached/);
     // Quem já é da equipe entra de novo pelo código sem problema.
@@ -116,21 +122,37 @@ test('isenção do piloto: 12 meses a partir de quando a cobrança é ligada', a
   }
 });
 
-test('quem assina sem ser mais administrador (aviso atrasado) entra na fila de cancelamento', async () => {
+test('aviso atrasado de quem deixou de ser administrador entra na fila de cancelamento', async () => {
   const secret = 'segredo-de-cobranca-somente-de-teste-local';
   sql(`select private.set_billing_secret('${secret}')`);
   const jobs = () => sql("select count(*) from private.billing_jobs where subscription_id = 'sub_atrasada'");
   const apply = (cancel_at) => client(null).rpc('billing_apply', {
     p_secret: secret, p_organization_id: B.id,
     p_data: { subscription_id: 'sub_atrasada', customer_id: 'cus_atrasado', status: 'active',
-      payer_user_id: B.who.musico.userId, observed_at: Date.now(), cancel_at },
+      payer_user_id: B.who.admin.userId, observed_at: Date.now(), cancel_at },
   });
   sql(`delete from private.billing_accounts where organization_id = '${B.id}'`);
   assert.equal(ok(await apply(null)), 'ok');
+  // Agora quem assinou deixou de ser administrador.
+  sql('delete from private.billing_jobs');
+  sql(`update public.members set role = 'ADMIN' where id = '${B.who.lider.memberId}'`);
+  sql(`update public.members set role = 'MUSICIAN' where id = '${B.who.admin.memberId}'`);
+  sql('delete from private.billing_jobs');
   assert.equal(ok(await apply(null)), 'ok');
   assert.equal(jobs(), '1');
   // Depois de cancelada a renovação, não volta para a fila.
   sql('delete from private.billing_jobs');
   ok(await apply(Math.floor(Date.now() / 1000) + 3600));
   assert.equal(jobs(), '0');
+});
+
+test('assinatura nova de quem não é administrador não é aceita', async () => {
+  const secret = 'segredo-de-cobranca-somente-de-teste-local';
+  const res = await client(null).rpc('billing_apply', {
+    p_secret: secret, p_organization_id: B.id,
+    p_data: { subscription_id: 'sub_de_fora', customer_id: 'cus_de_fora', status: 'active',
+      payer_user_id: B.who.musico.userId, observed_at: Date.now() },
+  });
+  assert.equal(ok(res), 'not_admin');
+  assert.equal(sql("select count(*) from private.billing_accounts where subscription_id = 'sub_de_fora'"), '0');
 });

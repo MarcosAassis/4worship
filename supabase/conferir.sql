@@ -89,6 +89,8 @@ union all select '17. fase 4B: travas do limite de pessoas e do cancelamento',
     ('members_limite_plano', 'members_pagador_removido', 'members_pagador_rebaixado',
      'billing_customers_igreja_apagada', 'billing_customers_conta_excluida',
      'billing_accounts_pagador_excluido'))
+  -- O limite roda depois da regra de acesso (AFTER), para não contar nada a quem é de fora.
+  and exists (select 1 from pg_trigger where tgname = 'members_limite_plano' and (tgtype & 2) = 0)
 union all select '18. fase 4B: só o dono do projeto liga a cobrança ou isenta',
   (select count(*) = 3 and bool_and(not has_function_privilege('anon', p.oid, 'execute')
       and not has_function_privilege('authenticated', p.oid, 'execute'))

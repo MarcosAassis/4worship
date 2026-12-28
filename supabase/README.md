@@ -242,7 +242,8 @@ Com os limites ligados, quem já está na equipe continua. Só não entra gente 
 
 - **Igreja apagada:** a assinatura é cancelada na hora em que o servidor processa a fila (no aviso seguinte do Stripe, ao subir ou de hora em hora).
 - **Quem paga deixa de ser administrador** (sai, é removido, é rebaixado ou exclui a conta): a renovação é cancelada no fim do período já pago, e o cartão e o e-mail saem do Stripe. O plano vale até lá. Outro administrador pode assinar já, com o próprio cartão; a primeira cobrança fica para o fim daquele período (se faltarem menos de dois dias, é na hora).
-- Nenhum valor é devolvido sozinho: estornos são feitos no painel do Stripe.
+- **Quem abre o pagamento, deixa de ser administrador e conclui:** a assinatura é cancelada e o valor cobrado é estornado sozinho. Se o estorno falhar, o log do Render mostra `ESTORNO PENDENTE`.
+- Nos demais casos nenhum valor é devolvido sozinho: estornos são feitos no painel do Stripe.
 - Para ver o que está na fila: `select * from private.billing_jobs;`
 
 ## Testes (para quem desenvolve)

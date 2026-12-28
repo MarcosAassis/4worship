@@ -45,8 +45,11 @@ create table if not exists private.billing_customers (
   customer_id text primary key,
   organization_id uuid not null references public.organizations (id) on delete cascade,
   user_id uuid references auth.users (id) on delete set null,
-  unique (organization_id, user_id)
+  unique (organization_id, user_id),
+  -- Última assinatura deste cliente aceita para a igreja (as outras são canceladas sem cobrar).
+  subscription_id text
 );
+alter table private.billing_customers add column if not exists subscription_id text;
 
 -- Fila do que o servidor precisa desfazer no Stripe.
 create table if not exists private.billing_jobs (
@@ -108,6 +111,10 @@ begin
     if found then
       perform private.queue_payer_left(v_account.customer_id, v_account.subscription_id);
     end if;
+    -- Mesmo sem assinatura: pode haver tela de pagamento aberta e cartão guardado.
+    perform private.queue_payer_left(c.customer_id, null) from private.billing_customers c
+      where c.organization_id = old.organization_id and c.user_id = old.user_id
+        and c.customer_id is distinct from v_account.customer_id;
   end if;
   return null;
 end;
@@ -190,19 +197,21 @@ declare
 begin
   v_limit := private.people_limit(new.organization_id);
   if v_limit is null then
-    return new;
+    return null;
   end if;
   -- Duas entradas ao mesmo tempo ficam em fila.
   perform pg_advisory_xact_lock(hashtextextended('limite' || new.organization_id::text, 0));
+  -- A contagem já inclui quem está entrando.
   v_people := private.people_count(new.organization_id);
-  if v_people >= v_limit then
+  if v_people > v_limit then
     raise exception 'plan_limit_reached'
-      using detail = jsonb_build_object('limit', v_limit, 'people', v_people)::text;
+      using detail = jsonb_build_object('limit', v_limit, 'people', v_people - 1)::text;
   end if;
-  return new;
+  return null;
 end;
 $$;
-create or replace trigger members_limite_plano before insert on public.members
+-- AFTER: a regra de acesso recusa antes, e quem é de fora não descobre o limite da igreja.
+create or replace trigger members_limite_plano after insert on public.members
   for each row execute function private.check_people_limit();
 
 -- ---------------------------------------------------------------- comandos do dono do projeto (SQL Editor)
@@ -320,9 +329,12 @@ begin
         'id', customer_id, 'admin', private.is_admin_user(p_organization_id, user_id)))
       from private.billing_customers where organization_id = p_organization_id), '[]'::jsonb),
     'is_payer', coalesce(v_account.payer_user_id = auth.uid(), false),
-    'subscribed_by_other', v_alive and v_payer_admin and v_account.payer_user_id <> auth.uid(),
-    -- Assinatura de quem deixou o papel, já paga até esta data (segundos).
-    'paid_until', case when v_alive and not v_payer_admin and v_account.status in ('trialing', 'active')
+    'subscribed_by_other', v_alive and v_payer_admin and v_account.cancel_at is null
+      and v_account.payer_user_id <> auth.uid(),
+    -- Assinatura de outra pessoa, sem renovação, já paga até esta data (segundos).
+    'paid_until', case when v_alive and v_account.status in ('trialing', 'active')
+        and v_account.payer_user_id is distinct from auth.uid()
+        and (not v_payer_admin or v_account.cancel_at is not null)
       then floor(extract(epoch from v_account.current_period_end)) end,
     'trial_used', v_account.trial_used_at is not null);
 end;
@@ -353,8 +365,9 @@ $$;
 -- Grava a situação atual de uma assinatura, lida pelo servidor no Stripe.
 -- p_data: customer_id, subscription_id, status, plan, current_period_end, cancel_at, trial_end
 -- (datas em segundos), payer_user_id, observed_at (hora da leitura, em milissegundos).
--- Devolve: ok, stale (leitura velha), orphan (a igreja não existe: cancelar) ou
--- duplicate (a igreja já tem outra assinatura valendo: cancelar esta).
+-- Devolve: ok, stale (leitura velha), orphan (a igreja não existe: cancelar), duplicate (a igreja
+-- já tem outra assinatura que renova: cancelar esta) ou not_admin (assinatura nova de quem não é
+-- administrador: cancelar sem cobrar).
 create or replace function public.billing_apply(p_secret text, p_organization_id uuid, p_data jsonb)
 returns text
 language plpgsql security definer set search_path = '' as $$
@@ -367,6 +380,8 @@ declare
   v_payer uuid := (select id from auth.users where id = (p_data ->> 'payer_user_id')::uuid);
   v_alive constant text[] := array['trialing', 'active', 'past_due', 'unpaid', 'paused'];
   v_dead constant text[] := array['canceled', 'incomplete_expired'];
+  v_admin boolean;
+  v_accepted boolean;
 begin
   perform private.check_billing_secret(p_secret);
   if v_sub is null or v_status is null or v_seen is null then
@@ -381,6 +396,22 @@ begin
   on conflict (organization_id) do nothing;
   select * into v_old from private.billing_accounts where organization_id = p_organization_id for update;
 
+  v_admin := private.is_admin_user(p_organization_id, v_payer);
+  v_accepted := exists (select 1 from private.billing_customers
+    where organization_id = p_organization_id and subscription_id = v_sub);
+  if v_old.subscription_id is distinct from v_sub and not v_admin and p_data ->> 'cancel_at' is null then
+    if not v_accepted then
+      return 'not_admin';
+    end if;
+    -- Já tinha sido aceita: não renova, mas o que foi pago vale.
+    if v_status = any (v_alive) then
+      perform private.queue_payer_left(p_data ->> 'customer_id', v_sub);
+    end if;
+    if v_old.status = any (v_alive) then
+      return 'stale';
+    end if;
+  end if;
+
   if v_trial is not null and v_old.trial_used_at is null then
     update private.billing_accounts set trial_used_at = now() where organization_id = p_organization_id;
   end if;
@@ -388,11 +419,12 @@ begin
   if v_old.subscription_id is distinct from v_sub then
     -- Uma assinatura já sem renovação não toma o lugar de outra: termina sozinha.
     if v_old.subscription_id is not null and p_data ->> 'cancel_at' is not null
-       and (v_old.status = any (v_alive) or not private.is_admin_user(p_organization_id, v_payer)) then
+       and (v_old.status = any (v_alive) or not v_admin) then
       return 'stale';
     end if;
-    -- Outra valendo só barra se quem paga por ela ainda é administrador.
-    if v_old.status = any (v_alive) and private.is_admin_user(p_organization_id, v_old.payer_user_id) then
+    -- Outra valendo só barra se ainda vai renovar e quem paga por ela é administrador.
+    if v_old.status = any (v_alive) and v_old.cancel_at is null
+       and private.is_admin_user(p_organization_id, v_old.payer_user_id) then
       return case when v_status = any (v_alive) then 'duplicate' else 'stale' end;
     end if;
     if v_old.subscription_id is not null and not v_status = any (v_alive) then
@@ -416,21 +448,26 @@ begin
     observed_at = v_seen,
     updated_at = now()
   where organization_id = p_organization_id;
+  update private.billing_customers set subscription_id = v_sub
+    where organization_id = p_organization_id and customer_id = p_data ->> 'customer_id';
   -- Quem assinou já não é administrador (perdeu o papel antes de o aviso chegar).
   if v_status = any (v_alive) and p_data ->> 'cancel_at' is null
-     and not private.is_admin_user(p_organization_id, v_payer) then
+     and not v_admin then
     perform private.queue_payer_left(p_data ->> 'customer_id', v_sub);
   end if;
   return 'ok';
 end;
 $$;
 
-create or replace function public.billing_jobs_pending(p_secret text) returns jsonb
+-- Em páginas, pela ordem: um que sempre falha não segura os seguintes.
+drop function if exists public.billing_jobs_pending(text);
+create or replace function public.billing_jobs_pending(p_secret text, p_after bigint default 0) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 begin
   perform private.check_billing_secret(p_secret);
   return coalesce((select jsonb_agg(to_jsonb(j) order by j.id)
-    from (select id, action, customer_id, subscription_id from private.billing_jobs order by id limit 50) j),
+    from (select id, action, customer_id, subscription_id from private.billing_jobs
+      where id > p_after order by id limit 50) j),
     '[]'::jsonb);
 end;
 $$;
@@ -452,10 +489,10 @@ grant execute on function
 
 revoke execute on function public.billing_status(uuid), public.billing_checkout_context(text, uuid),
   public.billing_set_customer(text, uuid, text, text), public.billing_apply(text, uuid, jsonb),
-  public.billing_jobs_pending(text), public.billing_job_done(text, bigint)
+  public.billing_jobs_pending(text, bigint), public.billing_job_done(text, bigint)
   from public, anon, authenticated;
 grant execute on function public.billing_status(uuid), public.billing_checkout_context(text, uuid),
   public.billing_set_customer(text, uuid, text, text) to authenticated;
 -- Sem login (o aviso do Stripe não tem usuário): protegidas pelo segredo do servidor.
-grant execute on function public.billing_apply(text, uuid, jsonb), public.billing_jobs_pending(text),
+grant execute on function public.billing_apply(text, uuid, jsonb), public.billing_jobs_pending(text, bigint),
   public.billing_job_done(text, bigint) to anon, authenticated;
