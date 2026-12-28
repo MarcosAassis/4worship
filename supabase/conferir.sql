@@ -2,6 +2,7 @@
 with tabelas(nome) as (values
   ('organizations'), ('organization_invites'), ('members'), ('songs'), ('events'),
   ('event_members'), ('setlist_songs'), ('unavailability'), ('weekly_availability'))
+select * from (
 select '1. as 9 tabelas têm RLS ligado' as item,
   (select count(*) = 9 from tabelas t join pg_class c on c.relname = t.nome
     and c.relnamespace = 'public'::regnamespace and c.relrowsecurity) as ok
@@ -13,9 +14,10 @@ union all select '3. visitante sem login não acessa tabelas',
     and c.relkind in ('r', 'v', 'm', 'p')
     and (has_any_column_privilege('anon', c.oid, 'select, insert, update')
       or has_table_privilege('anon', c.oid, 'delete')))
-union all select '4. visitante sem login não executa funções',
+union all select '4. visitante sem login só executa as 4 funções previstas',
   not exists (select 1 from pg_proc p where p.pronamespace = 'public'::regnamespace
-    and has_function_privilege('anon', p.oid, 'execute'))
+    and has_function_privilege('anon', p.oid, 'execute')
+    and p.proname not in ('view_rsvp', 'respond_rsvp', 'push_targets', 'remove_push_subscription'))
 union all select '5. correções: sempre um administrador e e-mail travado',
   (select count(*) = 3 from pg_trigger where tgrelid = to_regclass('public.members')
     and tgname in ('members_manter_admin_remover', 'members_manter_admin_alterar', 'members_email_da_conta')
@@ -23,4 +25,21 @@ union all select '5. correções: sempre um administrador e e-mail travado',
 union all select '6. correções: limite por quem criou',
   exists (select 1 from pg_proc where oid = to_regprocedure('public.create_organization(text,text,text,text,text)')
     and prosrc like '%created_by = v_uid%')
-order by item;
+union all select '7. fase 2: 7 tabelas novas com RLS e 11 regras',
+  (select count(*) = 7 from pg_class where relnamespace = 'public'::regnamespace and relrowsecurity
+    and relname in ('availability_periods', 'substitutions', 'substitution_reasons', 'push_subscriptions',
+      'roster_private', 'unavailability_reasons', 'weekly_availability_notes'))
+  and (select count(*) = 11 from pg_policies where schemaname = 'public'
+    and tablename in ('availability_periods', 'substitutions', 'substitution_reasons', 'push_subscriptions',
+      'roster_private', 'unavailability_reasons', 'weekly_availability_notes'))
+union all select '8. fase 2: códigos, envios e segredo fechados na API',
+  (select count(*) = 3 from pg_class c where c.relnamespace = to_regnamespace('private')
+    and c.relname in ('rsvp_tokens', 'email_sends', 'server_config') and c.relrowsecurity
+    and not has_table_privilege('anon', c.oid, 'select, insert, update, delete')
+    and not has_table_privilege('authenticated', c.oid, 'select, insert, update, delete'))
+union all select '9. fase 2: travas de publicação, período, substituição e motivos',
+  (select count(*) = 7 from pg_trigger where tgenabled = 'O' and tgname in
+    ('organizations_fuso', 'events_publicacao', 'unavailability_periodo', 'event_members_substituicao',
+     'event_members_motivo', 'unavailability_motivo', 'weekly_availability_notas'))
+) as itens
+order by split_part(item, '.', 1)::int;

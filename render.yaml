@@ -20,6 +20,23 @@ services:
         sync: false
       - key: RESEND_FROM_EMAIL
         sync: false
+      # Teto de e-mails por dia do servidor inteiro
+      - key: EMAIL_DAILY_LIMIT
+        value: "500"
+      # Só a URL e a chave pública. Nunca a secret/service_role.
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      # Notificações: sem estas, ficam desligadas
+      - key: VAPID_PUBLIC_KEY
+        sync: false
+      - key: VAPID_PRIVATE_KEY
+        sync: false
+      - key: VAPID_SUBJECT
+        sync: false
+      - key: PUSH_SERVER_SECRET
+        sync: false
       - key: SPOTIFY_CLIENT_ID
         sync: false
       - key: SPOTIFY_CLIENT_SECRET

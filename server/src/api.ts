@@ -9,6 +9,9 @@ import {
 import { clientIp, consumeRateLimit, trustProxyHops } from './rateLimit';
 import { originAllowed } from './cors';
 import { createDataRouter } from './dataStore';
+import { accountEmailMode, createAuthRouter, type Senders } from './authApi';
+import { pushConfig } from './services/push';
+import { supabaseConfig } from './services/supabaseUser';
 
 const MAX_SEARCHES = 60;
 
@@ -42,6 +45,9 @@ export function createMusicApiRouter(service = MusicSearchService.fromEnv()): Ro
       resend: emailSending === 'live',
       emailSending,
       fromEmail: resendFromEmail(),
+      // Convites (com login) e notificações
+      inviteEmail: accountEmailMode(req),
+      push: Boolean(supabaseConfig() && pushConfig()),
     };
   };
 
@@ -140,13 +146,14 @@ export function createMusicApiRouter(service = MusicSearchService.fromEnv()): Ro
   return router;
 }
 
-export function createMusicApiApp(service?: MusicSearchService) {
+export function createMusicApiApp(service?: MusicSearchService, senders?: Senders) {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', trustProxyHops());
   // Antes do leitor geral: os dados têm um limite de tamanho próprio.
   app.use(createDataRouter());
   app.use(express.json({ limit: '800kb' }));
+  app.use(createAuthRouter(senders));
   app.use(createMusicApiRouter(service ?? MusicSearchService.fromEnv()));
   app.use(jsonErrorHandler);
   return app;

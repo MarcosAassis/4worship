@@ -243,7 +243,9 @@ test('confirmação de presença só na própria escala', async () => {
   ok(await musicoA.rpc('respond_to_event', { p_event_member_id: A.rosterId, p_status: 'DECLINED', p_reason: 'viagem' }));
   const [row] = ok(await adminA.select('event_members', `&id=eq.${A.rosterId}`));
   assert.equal(row.status, 'DECLINED');
-  assert.equal(row.decline_reason, 'viagem');
+  // Fase 2: o motivo saiu da linha da escala, que todos leem.
+  assert.equal(row.decline_reason, null);
+  assert.equal(ok(await adminA.select('roster_private', `&event_member_id=eq.${A.rosterId}`))[0].decline_reason, 'viagem');
   assert.ok(row.responded_at);
 });
 

@@ -19,8 +19,10 @@ No menu **SQL Editor**, abra uma consulta nova. Faça isto com cada arquivo, **n
 1. `supabase/migrations/20261228000000_tabelas.sql`
 2. `supabase/migrations/20261228000100_regras_de_acesso.sql`
 3. `supabase/migrations/20261228000200_correcoes_de_seguranca.sql`
+4. `supabase/migrations/20261228000300_fase2.sql`
+5. `supabase/migrations/20261228000400_motivos_e_faltas.sql`
 
-**Já rodou os arquivos 1 e 2?** Rode só o 3. Ele não apaga dados e pode ser rodado de novo. Se o editor avisar sobre operação destrutiva, é por causa dos comandos `revoke`, que só retiram permissões.
+**Já rodou os três primeiros?** Rode só o 4 e depois o 5. Eles não apagam dados e podem ser rodados de novo. O 5 apenas muda os motivos de ausência de lugar. Se o editor avisar sobre operação destrutiva, é por causa dos comandos que retiram permissões ou refazem regras.
 
 Abra o arquivo, copie **todo** o conteúdo, cole no editor e clique em **Run**. Deve aparecer "Success". Se aparecer erro, pare e peça ajuda antes de continuar. Os arquivos 1 e 2 rodam uma única vez.
 
@@ -28,7 +30,7 @@ Abra o arquivo, copie **todo** o conteúdo, cole no editor e clique em **Run**. 
 
 ### Conferir
 
-Cole o conteúdo de `supabase/conferir.sql` em uma consulta nova e clique em **Run**. Ele só lê. O esperado são **6 linhas, todas com `ok = true`**. Se alguma vier `false`, não convide ninguém e peça ajuda.
+Cole o conteúdo de `supabase/conferir.sql` em uma consulta nova e clique em **Run**. Ele só lê. O esperado são **9 linhas, todas com `ok = true`**. Se alguma vier `false`, não convide ninguém e peça ajuda.
 
 ## 3. Ajustar o login
 
@@ -56,7 +58,32 @@ Pegue os valores no botão **Connect** ou em **Project Settings > API Keys**.
 
 A chave publishable pode aparecer no navegador: quem protege os dados são as regras do passo 2. Tudo que começa com `VITE_` fica visível para qualquer visitante. Nunca escreva chaves em arquivos enviados ao GitHub.
 
-## 5. Quem pode o quê
+## 5. Servidor: convites e notificações
+
+No Render, em **Environment**:
+
+| Variável | O que colocar |
+|---|---|
+| `SUPABASE_URL` | a mesma Project URL |
+| `SUPABASE_PUBLISHABLE_KEY` | a mesma chave publishable. Nunca a secret |
+| `FRONTEND_URL` | endereço do site. Os links dos convites apontam para ele |
+| `RESEND_API_KEY` e `RESEND_FROM_EMAIL` | do Resend, com domínio verificado. Sem isso, nenhum convite sai |
+| `EMAIL_DAILY_LIMIT` | opcional, padrão 500 |
+
+Para as **notificações** (opcional):
+
+1. No computador, rode `npx web-push generate-vapid-keys`. Coloque as duas chaves em `VAPID_PUBLIC_KEY` e `VAPID_PRIVATE_KEY`. A privada é secreta.
+2. Em `VAPID_SUBJECT`, coloque `mailto:` seguido do seu e-mail de contato.
+3. Invente um texto aleatório com 32 caracteres ou mais (o gerenciador de senhas faz isso) e coloque em `PUSH_SERVER_SECRET`.
+4. No **SQL Editor** do Supabase, rode uma vez, com o mesmo texto:
+
+```sql
+select private.set_push_secret('cole-aqui-o-mesmo-texto');
+```
+
+Depois apague essa consulta do editor. Sem essas variáveis, o app funciona normalmente, só sem notificações.
+
+## 6. Quem pode o quê
 
 | | Administrador | Líder | Músico |
 |---|---|---|---|
@@ -65,6 +92,10 @@ A chave publishable pode aparecer no navegador: quem protege os dados são as re
 | Ver e trocar o código de convite | sim | sim | não |
 | Mudar o papel de alguém | sim | não | não |
 | Própria indisponibilidade e presença | sim | sim | sim |
+| Ler o motivo de ausência e as faltas dos outros | sim | sim | não |
+| Registrar falta | sim | sim | não |
+| Abrir e fechar o período de restrições | sim | sim | não |
+| Aprovar substituição | sim | sim | não |
 | Ver dados de outra igreja | não | não | não |
 
 - Quem cria a igreja vira administrador. Quem entra pelo código entra como músico.
@@ -73,6 +104,11 @@ A chave publishable pode aparecer no navegador: quem protege os dados são as re
 - A igreja sempre tem pelo menos um administrador. Para apagar a conta do único administrador, antes passe o papel a outra pessoa ou apague a igreja.
 - Cada conta pode criar até 5 ministérios.
 - O banco não tem campo para cifras nem letras.
+- **Link de confirmação:** responde sem login, vale para uma pessoa em um culto, até o culto começar (no máximo 90 dias). O banco guarda só um resumo do código.
+- **Período de restrições:** depois de fechado, o músico não altera as datas dentro dele; a liderança continua podendo.
+- **Substituição:** o escalado pede, o substituto (com conta) aceita, a liderança aprova.
+- **E-mails:** até 200 por conta por dia e 10 por dia para o mesmo endereço.
+- **Fuso:** as datas usam o horário de São Paulo. Para mudar, altere `time_zone` da igreja.
 
 ## Testes (para quem desenvolve)
 
@@ -81,6 +117,7 @@ Precisa do Docker ligado. Roda tudo no computador, sem tocar na nuvem:
 ```bash
 npx supabase start
 npx supabase db reset
-node --test supabase/tests/isolamento.test.mjs
+node --test supabase/tests/*.test.mjs
+npx tsx --test supabase/tests/servidor.test.ts
 npx supabase stop
 ```

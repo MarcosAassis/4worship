@@ -142,6 +142,8 @@ Hoje não dá para editar uma música, nem abrir todos os dados do cadastro. Um 
 3. Substituição: pedido, aceite e aprovação.
 4. App instalável no celular (PWA) com notificações.
 5. Correções de datas e publicação.
+6. Motivo de ausência visível só para líder, administrador e a própria pessoa.
+7. Registro de falta pelo líder quando alguém não comparece sem avisar.
 
 **Pronto quando:** uma igreja conhecida usar um mês inteiro. **Faça esse piloto antes de cobrar.**
 

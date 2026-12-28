@@ -24,7 +24,7 @@ export interface SendEmailResult {
 export type EmailSendingMode = 'live' | 'simulated' | 'disabled';
 
 const EMAIL_DISABLED_MESSAGE =
-  'O envio de e-mails está desativado neste servidor até que o login seja implementado.';
+  'Este tipo de envio está desativado neste servidor.';
 
 export function emailDisabledResult(): SendEmailResult {
   return {
@@ -57,7 +57,7 @@ export function isLocalRequest(req: IncomingMessage): boolean {
 }
 
 /**
- * Sem login, em produção o envio fica sempre desativado. Em desenvolvimento, uma
+ * Rota antiga, sem login: em produção fica sempre desativada. Em desenvolvimento, uma
  * chave real só pode ser usada por quem está na própria máquina.
  */
 export function emailSendingMode(req: IncomingMessage): EmailSendingMode {
@@ -77,9 +77,13 @@ export function resendFromEmail(): string {
   return process.env.RESEND_FROM_EMAIL || '4worship <onboarding@resend.dev>';
 }
 
-export async function sendTransactionalEmail(input: SendEmailInput): Promise<SendEmailResult> {
+/** authorized: só as rotas que conferiram o login de líder/admin e montaram o conteúdo. */
+export async function sendTransactionalEmail(
+  input: SendEmailInput,
+  options: { authorized?: boolean } = {},
+): Promise<SendEmailResult> {
   // Segunda barreira, caso esta função passe a ser chamada fora da rota HTTP.
-  if (process.env.NODE_ENV === 'production') return emailDisabledResult();
+  if (process.env.NODE_ENV === 'production' && !options.authorized) return emailDisabledResult();
 
   const to = input.to.trim();
   const subject = input.subject.trim();

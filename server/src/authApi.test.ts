@@ -1,0 +1,242 @@
+// Rotas com login, com um Supabase de mentira na própria máquina. Nada sai daqui.
+import { after, afterEach, before, beforeEach, describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
+import webpush from 'web-push';
+import { createMusicApiApp } from './api';
+import type { Senders } from './authApi';
+import { resetRateLimit } from './rateLimit';
+import type { SendEmailInput } from './services/email';
+import { inviteHtml } from './services/inviteEmail';
+import { isPushEndpoint } from './services/push';
+import { supabaseConfig } from './services/supabaseUser';
+
+const ENV = [
+  'NODE_ENV', 'RESEND_API_KEY', 'FRONTEND_URL', 'ALLOWED_ORIGINS', 'SUPABASE_URL', 'SUPABASE_PUBLISHABLE_KEY',
+  'VITE_SUPABASE_URL', 'VITE_SUPABASE_PUBLISHABLE_KEY', 'VAPID_PUBLIC_KEY', 'VAPID_PRIVATE_KEY',
+  'VAPID_SUBJECT', 'PUSH_SERVER_SECRET', 'EMAIL_DAILY_LIMIT',
+];
+const saved = Object.fromEntries(ENV.map((k) => [k, process.env[k]]));
+const realFetch = globalThis.fetch;
+
+const EVENT = '11111111-1111-4111-8111-111111111111';
+const LINE = '22222222-2222-4222-8222-222222222222';
+const ORG = '33333333-3333-4333-8333-333333333333';
+const LINK = 'a'.repeat(64);
+
+let supabaseUrl = '';
+let role = 'ADMIN';
+let status = 'PUBLISHED';
+let calls: string[] = [];
+let targets: unknown[] = [];
+
+const fake = http.createServer((req, res) => {
+  let body = '';
+  req.on('data', (chunk) => (body += chunk));
+  req.on('end', () => {
+    const url = req.url!;
+    calls.push(`${req.method} ${url.split('?')[0]} ${body}`);
+    const send = (data: unknown, code = 200) => {
+      res.writeHead(code, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(data));
+    };
+    if (url === '/auth/v1/user') {
+      return req.headers.authorization === 'Bearer good.jwt.token' ? send({ id: 'u1' }) : send({}, 401);
+    }
+    if (url.startsWith('/rest/v1/events')) {
+      return send([{
+        organization_id: ORG, title: '<b>Culto</b>', date: '2030-01-06', time: '19:00:00', location: 'Salão',
+        leader_name: 'Líder', status, organizations: { name: 'Ministério', church_name: null },
+        event_members: [{ id: LINE, instrument: 'Baixo' }],
+        setlist_songs: [{ position: 1, assigned_key: 'G', songs: { title: 'Canção', artist: 'Banda',
+          cifra_club_url: 'https://www.cifraclub.com.br/x/', youtube_url: 'https://golpe.example.com/' } }],
+      }]);
+    }
+    if (url.startsWith('/rest/v1/members')) return send([{ role }]);
+    if (url === '/rest/v1/rpc/reserve_email') return send({ ok: true, email: 'pessoa@example.com', name: 'Pessoa' });
+    if (url === '/rest/v1/rpc/create_rsvp_link') return send(LINK);
+    if (url === '/rest/v1/rpc/push_targets') return send({ title: 'T', body: 'B', event_id: EVENT, targets });
+    return send([]);
+  });
+});
+
+before(async () => {
+  await new Promise<void>((resolve) => fake.listen(0, '127.0.0.1', resolve));
+  supabaseUrl = `http://127.0.0.1:${(fake.address() as AddressInfo).port}`;
+  globalThis.fetch = async (input, init) => {
+    const url = new URL(input instanceof Request ? input.url : input);
+    assert.equal(url.hostname, '127.0.0.1', `chamada externa bloqueada: ${url.host}`);
+    return realFetch(input, init);
+  };
+});
+after(() => {
+  globalThis.fetch = realFetch;
+  fake.closeAllConnections();
+  fake.close();
+});
+
+beforeEach(() => {
+  resetRateLimit();
+  for (const k of ENV) delete process.env[k];
+  process.env.SUPABASE_URL = supabaseUrl;
+  process.env.SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_teste';
+  process.env.FRONTEND_URL = 'https://app.example.com';
+  process.env.NODE_ENV = 'production';
+  process.env.RESEND_API_KEY = 're_chave_falsa_de_teste';
+  role = 'ADMIN';
+  status = 'PUBLISHED';
+  calls = [];
+  targets = [];
+});
+afterEach(() => {
+  for (const k of ENV) {
+    if (saved[k] === undefined) delete process.env[k];
+    else process.env[k] = saved[k];
+  }
+});
+
+function fakeSenders() {
+  const mails: SendEmailInput[] = [];
+  const pushes: string[] = [];
+  const senders: Senders = {
+    email: async (input) => (mails.push(input), { success: true }),
+    push: async (target) => (pushes.push(target.endpoint), target.endpoint.endsWith('velho') ? 'gone' : 'sent'),
+  };
+  return { mails, pushes, senders };
+}
+
+async function withApi(
+  senders: Senders,
+  run: (post: (path: string, body: unknown, token?: string | null) => Promise<{ status: number; body: any }>, base: string) => Promise<void>,
+) {
+  const server = http.createServer(createMusicApiApp(undefined, senders));
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  try {
+    await run(async (path, body, token = 'good.jwt.token') => {
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (token) headers.Authorization = `Bearer ${token}`;
+      const res = await fetch(base + path, { method: 'POST', headers, body: JSON.stringify(body) });
+      return { status: res.status, body: await res.json() };
+    }, base);
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
+}
+
+describe('convites por e-mail', () => {
+  it('sem login válido ou sem papel de liderança não envia', async () => {
+    const { mails, senders } = fakeSenders();
+    await withApi(senders, async (post) => {
+      assert.equal((await post('/email/invites', { eventId: EVENT }, null)).status, 401);
+      assert.equal((await post('/email/invites', { eventId: EVENT }, 'bad.jwt.token')).status, 401);
+      role = 'MUSICIAN';
+      assert.equal((await post('/email/invites', { eventId: EVENT })).status, 403);
+      assert.equal((await post('/email/test', { organizationId: ORG })).status, 403);
+      role = 'ADMIN';
+      status = 'DRAFT';
+      assert.equal((await post('/email/invites', { eventId: EVENT })).status, 409);
+      assert.equal((await post('/email/invites', { eventId: 'x&select=*' })).status, 400);
+    });
+    assert.equal(mails.length, 0);
+  });
+
+  it('destinatário e texto vêm do banco, não do pedido', async () => {
+    const { mails, senders } = fakeSenders();
+    await withApi(senders, async (post) => {
+      const res = await post('/email/invites', {
+        eventId: EVENT, to: 'vitima@example.com', subject: 'golpe', html: '<a href="https://golpe">',
+      });
+      assert.equal(res.status, 200);
+      assert.deepEqual(res.body.results, [{ eventMemberId: LINE, status: 'SENT' }]);
+      assert.ok(!JSON.stringify(res.body).includes(LINK), 'o código não volta na resposta');
+    });
+    assert.equal(mails.length, 1);
+    assert.equal(mails[0].to, 'pessoa@example.com');
+    assert.ok(mails[0].html.includes(`https://app.example.com/#rsvp=${LINK}`));
+    assert.ok(mails[0].html.includes('&lt;b&gt;Culto&lt;/b&gt;'));
+    assert.ok(!mails[0].html.includes('golpe'));
+    assert.ok(calls.some((c) => c.startsWith('PATCH /rest/v1/event_members') && c.includes('notified_at')));
+  });
+
+  it('em produção sem chave ou sem endereço do site fica desativado', async () => {
+    const { mails, senders } = fakeSenders();
+    delete process.env.RESEND_API_KEY;
+    await withApi(senders, async (post) => {
+      assert.equal((await post('/email/invites', { eventId: EVENT })).body.code, 'email_disabled');
+      process.env.RESEND_API_KEY = 're_chave_falsa_de_teste';
+      delete process.env.FRONTEND_URL;
+      assert.equal((await post('/email/invites', { eventId: EVENT })).status, 503);
+      // A rota antiga, com texto livre, continua desativada mesmo com login.
+      process.env.FRONTEND_URL = 'https://app.example.com';
+      const old = await post('/email/send', { to: 'a@example.com', subject: 's', html: 'h' });
+      assert.equal(old.body.code, 'email_disabled');
+    });
+    assert.equal(mails.length, 0);
+  });
+
+  it('limita o teste de envio e o total do dia', async () => {
+    const { senders } = fakeSenders();
+    await withApi(senders, async (post) => {
+      for (let i = 0; i < 3; i += 1) assert.equal((await post('/email/test', { organizationId: ORG })).status, 200);
+      assert.equal((await post('/email/test', { organizationId: ORG })).status, 429);
+    });
+  });
+
+  it('só monta link para domínios esperados', () => {
+    const html = inviteHtml({
+      memberName: 'a', instrument: 'b', organizationName: 'c', title: 'd', date: '2030-01-01', time: '10:00',
+      location: '', leaderName: '', link: 'https://app.example.com/#rsvp=x',
+      setlist: [{ title: 't', artist: 'a', key: 'C', youtubeUrl: 'https://youtube.com.golpe.example.com/v' }],
+    });
+    assert.ok(!html.includes('golpe'));
+  });
+
+  it('recusa chave secreta no servidor', () => {
+    process.env.SUPABASE_PUBLISHABLE_KEY = 'sb_secret_abc';
+    assert.equal(supabaseConfig(), null);
+    const payload = Buffer.from('{"role":"service_role"}').toString('base64url');
+    process.env.SUPABASE_PUBLISHABLE_KEY = `x.${payload}.y`;
+    assert.equal(supabaseConfig(), null);
+  });
+});
+
+describe('notificações', () => {
+  const vapid = webpush.generateVAPIDKeys();
+  const enable = () => {
+    process.env.VAPID_PUBLIC_KEY = vapid.publicKey;
+    process.env.VAPID_PRIVATE_KEY = vapid.privateKey;
+    process.env.PUSH_SERVER_SECRET = 's'.repeat(40);
+  };
+  const target = (path: string) => ({ endpoint: `https://fcm.googleapis.com/${path}`, p256dh: 'p', auth: 'a' });
+
+  it('sem chaves ficam desligadas', async () => {
+    const { pushes, senders } = fakeSenders();
+    await withApi(senders, async (post, base) => {
+      assert.deepEqual(await (await fetch(`${base}/push/public-key`)).json(), { enabled: false });
+      const res = await post('/push/notify', { kind: 'event_published', id: EVENT });
+      assert.equal(res.status, 503);
+      assert.equal(res.body.error, 'push_disabled');
+    });
+    assert.equal(pushes.length, 0);
+  });
+
+  it('envia só para serviços conhecidos e apaga aparelho que sumiu', async () => {
+    enable();
+    targets = [target('novo'), target('velho'), { ...target('x'), endpoint: 'https://127.0.0.1/interno' }];
+    const { pushes, senders } = fakeSenders();
+    await withApi(senders, async (post, base) => {
+      const key = await (await fetch(`${base}/push/public-key`)).json();
+      assert.deepEqual(key, { enabled: true, publicKey: vapid.publicKey });
+      assert.equal((await post('/push/notify', { kind: 'event_published', id: EVENT }, null)).status, 401);
+      const res = await post('/push/notify', { kind: 'event_published', id: EVENT });
+      assert.deepEqual(res.body, { success: true, sent: 1, failed: 2 });
+      assert.equal((await post('/push/notify', { kind: 'rsvp_link_declined', token: LINK }, null)).status, 200);
+      assert.equal((await post('/push/notify', { kind: 'rsvp_link_declined', token: 'x' }, null)).status, 400);
+    });
+    assert.ok(pushes.every((endpoint) => isPushEndpoint(endpoint)));
+    assert.ok(calls.some((c) => c.includes('remove_push_subscription') && c.includes('velho')));
+  });
+});
