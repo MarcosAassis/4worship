@@ -169,6 +169,15 @@ Etapas: A (privacidade, termos, exclusão de conta, página de vendas, registro 
 
 A igreja do piloto fica isenta de qualquer plano por 12 meses.
 
+Períodos, com cobrança à vista e renovação automática; 14 dias de teste em qualquer período, uma vez por igreja:
+
+| Período | Até 25 | Ilimitado |
+|---|---|---|
+| Mensal | R$ 19,90 | R$ 40,00 |
+| Trimestral | R$ 54,90 | R$ 109,90 |
+| Semestral | R$ 104,90 | R$ 209,90 |
+| Anual | R$ 199,00 | R$ 399,00 |
+
 Referência do Louve: de R$ 9,99 a R$ 97,99 por mês. Defina o seu preço depois do piloto.
 
 ### Fase 5: lojas e extras
