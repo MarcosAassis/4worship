@@ -114,6 +114,18 @@ Um 4 branco cuja haste termina em uma nota âmbar, sobre fundo em degradê índi
 
 **Pronto quando:** a marca 4worship aparecer igual em todas as telas e no ícone instalado.
 
+### Fase 0.8: abrir e editar músicas no repertório (ainda não aplicada)
+
+Hoje não dá para editar uma música, nem abrir todos os dados do cadastro. Um erro só se corrige excluindo e cadastrando de novo.
+
+1. Ao tocar em uma música, abrir a ficha com todos os dados: título, artista, tom, BPM, compasso, tags, observações e links do Cifra Club, YouTube e Spotify.
+2. Botão **Editar** na ficha, com o formulário já preenchido.
+3. Salvar as alterações na mesma música, sem criar uma cópia.
+4. Atualizar a música nas escalas futuras, mantendo o tom escolhido para cada culto.
+5. Somente líder e administrador editam ou excluem. Músico apenas consulta.
+
+**Pronto quando:** toda informação cadastrada puder ser vista e corrigida. Enquanto a Fase 1 não chegar, a alteração some ao recarregar a página.
+
 ### Fase 1: base real
 
 1. Tabelas: organizações, membros, cultos, escala, músicas, setlist, indisponibilidades.
