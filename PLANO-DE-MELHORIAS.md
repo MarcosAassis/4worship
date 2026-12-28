@@ -147,7 +147,7 @@ Hoje não dá para editar uma música, nem abrir todos os dados do cadastro. Um 
 
 **Pronto quando:** uma igreja conhecida usar um mês inteiro. **Faça esse piloto antes de cobrar.**
 
-### Fase 3: escala automática
+### Fase 3: escala automática (feita no branch, aguardando sua aprovação)
 
 Primeiro por regras (função, indisponibilidade, conflito, rodízio justo). IA depois, só para observações em texto livre e para explicar as escolhas.
 
@@ -184,3 +184,8 @@ As funções estão em `.claude/agents/`.
 | 6 | você | confere e aprova |
 
 Nada vai para o `main` sem a sua aprovação.
+
+## Segunda onda de melhorias (depois de concluir todas as fases)
+
+1. Melhorar a forma de adicionar músicas à escala e ao repertório.
+2. Melhorar a tela de escala.

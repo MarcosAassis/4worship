@@ -12,6 +12,7 @@ import type {
 } from '../types';
 import { AppShell } from '../components/AppShell';
 import { AuthOnboarding, type RemoteAuth } from '../components/AuthOnboarding';
+import { AutoScheduleModal } from '../components/AutoScheduleModal';
 import { DashboardOverview } from '../components/DashboardOverview';
 import { SchedulesView } from '../components/SchedulesView';
 import { ScheduleDetailModal } from '../components/ScheduleDetailModal';
@@ -158,6 +159,7 @@ function Cloud() {
   const [editingSong, setEditingSong] = useState<Song | null>(null);
   const [isNewMusicianOpen, setIsNewMusicianOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [suggesting, setSuggesting] = useState(false);
   const [emailLogs, setEmailLogs] = useState<EmailNotificationLog[]>([]);
   const [theme, setTheme] = useState<AppTheme>(() => SessionStore.getTheme());
 
@@ -176,6 +178,7 @@ function Cloud() {
     setIsSettingsOpen(false);
     setEmailLogs([]);
     setReport(null);
+    setSuggesting(false);
   }, [userId, orgId]);
 
   // Toque na notificação: abre a escala de /?eventId=.
@@ -395,6 +398,7 @@ function Cloud() {
   const pendingCount = events.reduce((n, e) => n + e.members.filter((m) => m.status === 'PENDING').length, 0);
 
   const today = todayIn(org.timeZone);
+  const upcomingDrafts = events.filter((e) => e.status === 'DRAFT' && e.date >= today);
 
   const respond = async (event: WorshipEvent, eventMemberId: string, status: 'CONFIRMED' | 'DECLINED', reason?: string) => {
     await store.flushEvent(event.id);
@@ -696,6 +700,7 @@ function Cloud() {
             onOpenNewEvent={() => setIsNewEventOpen(true)}
             onPublishAndSendEmails={publish}
             onPreviewEmail={setPreview}
+            onSuggest={canManage && upcomingDrafts.length ? () => setSuggesting(true) : undefined}
             onDeleteEvent={(id) => {
               if (!confirm('Deseja realmente excluir esta escala?')) return;
               void store.flushEvent(id).then(async () => {
@@ -791,6 +796,21 @@ function Cloud() {
           onUnpublish={canManage ? () => void unpublish(detail) : undefined}
           today={today}
           started={hasStarted(detail, org.timeZone)}
+          periods={data.periods}
+        />
+      )}
+
+      {suggesting && canManage && (
+        <AutoScheduleModal
+          targets={upcomingDrafts}
+          events={events}
+          users={users}
+          periods={data.periods}
+          onApply={(updated) => {
+            updated.forEach(store.saveEvent);
+            void store.flushAll();
+          }}
+          onClose={() => setSuggesting(false)}
         />
       )}
 

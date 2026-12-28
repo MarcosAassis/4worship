@@ -22,12 +22,14 @@ import {
   Phone,
   MessageSquare
 } from 'lucide-react';
-import { WorshipEvent, User, Song, InstrumentType, AttendanceStatus, SetlistSong, ScheduleMember } from '../types';
+import { WorshipEvent, User, Song, InstrumentType, AttendanceStatus, SetlistSong, ScheduleMember, AvailabilityPeriod } from '../types';
 import { formatKey } from '../services/musicKeys';
 import { formatDate } from '../services/dates';
 import { KeyOptions } from './KeyOptions';
 import { safeHttpUrl } from '../services/cifraClub';
 import { CifraClubButton } from './CifraClubButton';
+import { AutoScheduleModal } from './AutoScheduleModal';
+import { todayIso } from '../services/songUpdates';
 
 interface ScheduleDetailModalProps {
   event: WorshipEvent;
@@ -52,6 +54,8 @@ interface ScheduleDetailModalProps {
   today?: string;
   /** Culto já começado: o músico não responde mais. */
   started?: boolean;
+  /** Na nuvem: avisa na sugestão quando o período de restrições ainda está aberto. */
+  periods?: AvailabilityPeriod[];
 }
 
 const AVAILABLE_INSTRUMENTS: InstrumentType[] = [
@@ -87,6 +91,7 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
   onUnpublish,
   today,
   started = false,
+  periods,
 }) => {
   const [activeTab, setActiveTab] = useState<'members' | 'setlist' | 'info'>('members');
   
@@ -107,6 +112,10 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
   const [selectedSongKey, setSelectedSongKey] = useState<string>(allSongs[0]?.defaultKey || 'G');
   const [selectedSingerId, setSelectedSingerId] = useState<string>('');
   const [songCustomNote, setSongCustomNote] = useState<string>('');
+
+  const [suggesting, setSuggesting] = useState(false);
+  // Sugestão só para rascunho que ainda não passou.
+  const canSuggest = !readOnly && currentEvent.status === 'DRAFT' && currentEvent.date >= (today ?? todayIso());
 
   // Conflict Validator Helper
   const checkUserConflict = (userId: string, currentEventId: string, eventDate: string, eventTime: string) => {
@@ -449,6 +458,15 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
                   )}
                 </div>
               ))}
+
+              {canSuggest && (
+                <button
+                  onClick={() => setSuggesting(true)}
+                  className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2.5 text-xs font-bold text-indigo-700"
+                >
+                  <Sparkles className="h-4 w-4" /> Sugerir equipe
+                </button>
+              )}
 
               {/* Add Member Card */}
               <div hidden={readOnly} className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3 shadow-xs">
@@ -927,6 +945,16 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
         </div>
 
       </div>
+      {suggesting && canSuggest && (
+        <AutoScheduleModal
+          targets={[currentEvent]}
+          events={allEvents}
+          users={allUsers}
+          periods={periods}
+          onApply={(updated) => updated.forEach(onSaveEvent)}
+          onClose={() => setSuggesting(false)}
+        />
+      )}
     </div>
   );
 };

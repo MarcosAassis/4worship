@@ -35,6 +35,8 @@ interface SchedulesViewProps {
   readOnly?: boolean;
   /** Na nuvem: antes desta data não há o que publicar nem convidar. */
   today?: string;
+  /** Liderança: sugerir equipe para vários rascunhos de uma vez. */
+  onSuggest?: () => void;
 }
 
 export const SchedulesView: React.FC<SchedulesViewProps> = ({
@@ -46,6 +48,7 @@ export const SchedulesView: React.FC<SchedulesViewProps> = ({
   onDeleteEvent,
   readOnly = false,
   today,
+  onSuggest,
 }) => {
   const [filter, setFilter] = useState<'ALL' | 'PUBLISHED' | 'DRAFT'>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
@@ -121,6 +124,15 @@ export const SchedulesView: React.FC<SchedulesViewProps> = ({
           <span>Nova escala</span>
         </button>
       </div>
+
+      {!readOnly && onSuggest && (
+        <button
+          onClick={onSuggest}
+          className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2.5 text-xs font-bold text-indigo-700 md:ml-auto md:w-auto"
+        >
+          <Sparkles className="h-4 w-4" /> Sugerir equipes
+        </button>
+      )}
 
       {/* Modern Filter & Search Bar */}
       <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-xs flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">

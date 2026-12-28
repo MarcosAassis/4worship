@@ -34,6 +34,7 @@ import { NewSongModal } from './components/NewSongModal';
 import { NewMusicianModal } from './components/NewMusicianModal';
 import { SettingsModal } from './components/SettingsModal';
 import { AuthOnboarding } from './components/AuthOnboarding';
+import { AutoScheduleModal } from './components/AutoScheduleModal';
 import { ResendEmailService } from './services/resendService';
 import { SessionStore } from './services/sessionStore';
 import { loadDataFile, saveDataFile } from './services/dataFile';
@@ -74,6 +75,7 @@ export default function App() {
   const [editingSong, setEditingSong] = useState<Song | null>(null);
   const [isNewMusicianOpen, setIsNewMusicianOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [suggesting, setSuggesting] = useState(false);
   const [theme, setTheme] = useState<AppTheme>(() => SessionStore.getTheme());
 
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -400,6 +402,8 @@ export default function App() {
     0
   );
 
+  const upcomingDrafts = orgEvents.filter((e) => e.status === 'DRAFT' && e.date >= todayIso());
+
   if (dataSource === 'loading') return null;
 
   if (!currentUser || !activeOrg) {
@@ -472,6 +476,7 @@ export default function App() {
             onPublishAndSendEmails={handlePublishAndSendEmails}
             onPreviewEmail={(evt) => setPreviewEmailEvent(evt)}
             onDeleteEvent={handleDeleteEvent}
+            onSuggest={canManage && upcomingDrafts.length ? () => setSuggesting(true) : undefined}
           />
         )}
 
@@ -523,6 +528,19 @@ export default function App() {
           onPublishAndSendEmails={handlePublishAndSendEmails}
           onPreviewEmail={(evt) => setPreviewEmailEvent(evt)}
           onSimulateRsvp={(evt, token) => handleOpenRsvp(evt, token)}
+        />
+      )}
+
+      {suggesting && canManage && (
+        <AutoScheduleModal
+          targets={upcomingDrafts}
+          events={orgEvents}
+          users={orgUsers}
+          onApply={(updated) => {
+            updated.forEach(handleSaveEvent);
+            if (updated.length) showToast('Equipe sugerida aplicada ao rascunho.');
+          }}
+          onClose={() => setSuggesting(false)}
         />
       )}
 
