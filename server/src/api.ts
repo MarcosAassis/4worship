@@ -9,6 +9,8 @@ import {
 import { clientIp, consumeRateLimit, trustProxyHops } from './rateLimit';
 import { originAllowed } from './cors';
 import { createDataRouter } from './dataStore';
+import { createBillingRouter, type StripeFactory } from './billingApi';
+import { billingConfig } from './services/billing';
 import { accountEmailMode, createAuthRouter, type Senders } from './authApi';
 import { pushConfig } from './services/push';
 import { supabaseConfig } from './services/supabaseUser';
@@ -48,6 +50,7 @@ export function createMusicApiRouter(service = MusicSearchService.fromEnv()): Ro
       // Convites (com login) e notificações
       inviteEmail: accountEmailMode(req),
       push: Boolean(supabaseConfig() && pushConfig()),
+      billing: Boolean(billingConfig()),
     };
   };
 
@@ -146,12 +149,14 @@ export function createMusicApiRouter(service = MusicSearchService.fromEnv()): Ro
   return router;
 }
 
-export function createMusicApiApp(service?: MusicSearchService, senders?: Senders) {
+export function createMusicApiApp(service?: MusicSearchService, senders?: Senders, stripe?: StripeFactory) {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', trustProxyHops());
   // Antes do leitor geral: os dados têm um limite de tamanho próprio.
   app.use(createDataRouter());
+  // Antes do leitor geral: o aviso do Stripe precisa do corpo sem interpretar.
+  app.use(createBillingRouter(stripe));
   app.use(express.json({ limit: '800kb' }));
   app.use(createAuthRouter(senders));
   app.use(createMusicApiRouter(service ?? MusicSearchService.fromEnv()));

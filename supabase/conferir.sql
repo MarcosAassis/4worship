@@ -14,11 +14,11 @@ union all select '3. visitante sem login não acessa tabelas',
     and c.relkind in ('r', 'v', 'm', 'p')
     and (has_any_column_privilege('anon', c.oid, 'select, insert, update')
       or has_table_privilege('anon', c.oid, 'delete')))
-union all select '4. visitante sem login só executa as 5 funções previstas',
+union all select '4. visitante sem login só executa as 8 funções previstas',
   not exists (select 1 from pg_proc p where p.pronamespace = 'public'::regnamespace
     and has_function_privilege('anon', p.oid, 'execute')
     and p.proname not in ('view_rsvp', 'respond_rsvp', 'push_targets', 'remove_push_subscription',
-      'log_error'))
+      'log_error', 'billing_apply', 'billing_jobs_pending', 'billing_job_done'))
 union all select '5. correções: sempre um administrador e e-mail travado',
   (select count(*) = 3 from pg_trigger where tgrelid = to_regclass('public.members')
     and tgname in ('members_manter_admin_remover', 'members_manter_admin_alterar', 'members_email_da_conta')
@@ -78,5 +78,19 @@ union all select '15. fase 4: limpeza diária agendada',
     (xpath('/row/n/text()', query_to_xml(
       'select count(*) as n from cron.job where jobname = ''4worship-limpeza'' and active',
       false, true, '')))[1]::text = '1' end
+union all select '16. fase 4B: assinatura, isenções e chave geral fechadas na API',
+  (select count(*) = 4 from pg_class c where c.relnamespace = to_regnamespace('private')
+    and c.relname in ('billing_settings', 'billing_exemptions', 'billing_accounts', 'billing_jobs')
+    and c.relrowsecurity
+    and not has_table_privilege('anon', c.oid, 'select, insert, update, delete')
+    and not has_table_privilege('authenticated', c.oid, 'select, insert, update, delete'))
+union all select '17. fase 4B: travas do limite de pessoas e do cancelamento',
+  (select count(*) = 3 from pg_trigger where tgenabled = 'O' and tgname in
+    ('members_limite_plano', 'billing_accounts_igreja_apagada', 'billing_accounts_pagador_excluido'))
+union all select '18. fase 4B: só o dono do projeto liga a cobrança ou isenta',
+  (select count(*) = 3 and bool_and(not has_function_privilege('anon', p.oid, 'execute')
+      and not has_function_privilege('authenticated', p.oid, 'execute'))
+    from pg_proc p where p.pronamespace = to_regnamespace('private')
+    and p.proname in ('set_billing_enforcement', 'grant_billing_exemption', 'set_billing_secret'))
 ) as itens
 order by split_part(item, '.', 1)::int;

@@ -1,6 +1,7 @@
 import express from 'express';
 import dotenv from 'dotenv';
 import { createMusicApiApp } from './src/api';
+import { startBillingSweep } from './src/billingApi';
 import { applyCors } from './src/cors';
 
 dotenv.config({ path: '.env.local' });
@@ -19,4 +20,5 @@ app.get('/', (_req, res) => {
 
 app.listen(port, '0.0.0.0', () => {
   console.log(`API 4worship em http://0.0.0.0:${port}/api/health`);
+  startBillingSweep();
 });

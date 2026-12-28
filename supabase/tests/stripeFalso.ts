@@ -1,0 +1,75 @@
+// Stripe de mentira, só para os testes: guarda tudo na memória.
+import Stripe from 'stripe';
+
+export function fakeStripe() {
+  let n = 0;
+  const customers = new Map<string, any>();
+  const subs = new Map<string, any>();
+  const sessions: { id: string; status: string; params: Stripe.Checkout.SessionCreateParams }[] = [];
+  const state = { failing: false };
+  const missing = () => Object.assign(new Error('No such object'), { code: 'resource_missing' });
+  const check = () => {
+    if (state.failing) throw new Error('Stripe fora do ar');
+  };
+  const find = <T>(map: Map<string, T>, id: string) => {
+    check();
+    const found = map.get(id);
+    if (!found) throw missing();
+    return found;
+  };
+
+  const stripe = {
+    webhooks: new Stripe('sk_test_x').webhooks,
+    customers: {
+      create: async (params: object) => {
+        const customer = { id: `cus_${++n}_${Date.now()}`, ...params };
+        customers.set(customer.id, customer);
+        return customer;
+      },
+      update: async (id: string, params: object) => Object.assign(find(customers, id), params),
+    },
+    subscriptions: {
+      retrieve: async (id: string) => structuredClone(find(subs, id)),
+      list: async ({ customer }: { customer: string }) => {
+        find(customers, customer);
+        return { data: [...subs.values()].filter((s) => s.customer === customer) };
+      },
+      cancel: async (id: string) => Object.assign(find(subs, id), { status: 'canceled' }),
+      update: async (id: string, params: object) => Object.assign(find(subs, id), params),
+    },
+    checkout: {
+      sessions: {
+        create: async (params: Stripe.Checkout.SessionCreateParams) => {
+          const session = { id: `cs_${++n}`, status: 'open', params };
+          sessions.push(session);
+          return { id: session.id, url: `https://checkout.example/${session.id}` };
+        },
+        list: async ({ customer }: { customer: string }) => ({
+          data: sessions.filter((s) => s.status === 'open' && s.params.customer === customer),
+        }),
+        expire: async (id: string) => Object.assign(sessions.find((s) => s.id === id)!, { status: 'expired' }),
+      },
+    },
+    billingPortal: { sessions: { create: async () => ({ url: 'https://portal.example/x' }) } },
+  };
+
+  /** O que o Stripe faria quando a pessoa termina de pagar. */
+  function subscribe(session: (typeof sessions)[number], { status }: { status: string }) {
+    session.status = 'complete';
+    const now = Math.floor(Date.now() / 1000);
+    const sub = {
+      id: `sub_${++n}_${Date.now()}`,
+      customer: session.params.customer as string,
+      status,
+      metadata: { ...session.params.subscription_data!.metadata } as Record<string, string>,
+      items: { data: [{ price: { id: session.params.line_items![0].price! }, current_period_end: now + 30 * 86400 }] },
+      trial_end: session.params.subscription_data!.trial_period_days ? now + 14 * 86400 : null,
+      cancel_at: null as number | null,
+      cancel_at_period_end: false,
+    };
+    subs.set(sub.id, sub);
+    return sub;
+  }
+
+  return Object.assign(state, { stripe: stripe as unknown as Stripe, customers, subs, sessions, subscribe });
+}

@@ -83,18 +83,18 @@ function quota(userId: string, organizationId: string) {
   };
 }
 
-function fail(res: Response, status: number, error: string, message: string) {
+export function fail(res: Response, status: number, error: string, message: string) {
   res.status(status).json({ success: false, error, message });
 }
 
-interface Session {
+export interface Session {
   config: SupabaseConfig;
   token: string;
   userId: string;
 }
 
 /** Confere origem, limite e login. Responde e devolve null quando recusa. */
-async function session(req: Request, res: Response): Promise<Session | null> {
+export async function session(req: Request, res: Response): Promise<Session | null> {
   const origin = typeof req.headers.origin === 'string' ? req.headers.origin : undefined;
   if (origin && !originAllowed(origin)) {
     fail(res, 403, 'forbidden_origin', 'Origem não autorizada.');

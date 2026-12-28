@@ -23,8 +23,11 @@ No menu **SQL Editor**, abra uma consulta nova. Faça isto com cada arquivo, **n
 5. `supabase/migrations/20261228000400_motivos_e_faltas.sql`
 6. `supabase/migrations/20261228000500_correcoes_fase2.sql`
 7. `supabase/migrations/20261228000600_conta_termos_erros.sql`
+8. `supabase/migrations/20261228000700_planos_e_pagamento.sql`
 
-**Já rodou os seis primeiros?** Rode só o 7. Ele não apaga registros e pode ser rodado de novo. Nomes de líder que já estavam gravados não são alterados. Se o editor avisar sobre operação destrutiva, é por causa dos comandos que retiram permissões, refazem regras ou definem a exclusão de conta. Se algum dia rodar o 4 de novo, rode em seguida o 6 e o 7.
+**Já rodou os sete primeiros?** Rode só o 8. Ele não apaga registros, pode ser rodado de novo e não liga cobrança nenhuma.
+
+Sobre o 7: ele não apaga registros e pode ser rodado de novo. Nomes de líder que já estavam gravados não são alterados. Se o editor avisar sobre operação destrutiva, é por causa dos comandos que retiram permissões, refazem regras ou definem a exclusão de conta. Se algum dia rodar o 4 de novo, rode em seguida o 6 e o 7.
 
 Abra o arquivo, copie **todo** o conteúdo, cole no editor e clique em **Run**. Deve aparecer "Success". Se aparecer erro, pare e peça ajuda antes de continuar. Os arquivos 1 e 2 rodam uma única vez.
 
@@ -32,7 +35,7 @@ Abra o arquivo, copie **todo** o conteúdo, cole no editor e clique em **Run**. 
 
 ### Conferir
 
-Cole o conteúdo de `supabase/conferir.sql` em uma consulta nova e clique em **Run**. Ele só lê. O esperado são **15 linhas, todas com `ok = true`**. Se alguma vier `false`, não convide ninguém e peça ajuda.
+Cole o conteúdo de `supabase/conferir.sql` em uma consulta nova e clique em **Run**. Ele só lê. O esperado são **18 linhas, todas com `ok = true`**. Se alguma vier `false`, não convide ninguém e peça ajuda.
 
 ## 3. Ajustar o login
 
@@ -142,6 +145,106 @@ select * from private.error_log order by created_at desc limit 100;
 
 Não guarda quem foi. O banco retira e-mails, números longos, códigos e o que vem depois de `?` ou `#`, mas não reconhece nomes. Guarda até 30 dias e no máximo 2000 registros, com limite por hora. Uma limpeza diária (linha 15 do `conferir.sql`) apaga os vencidos.
 
+## 8. Planos e pagamento (Stripe)
+
+| Plano | Pessoas na equipe | Por mês |
+|---|---|---|
+| Grátis | até 10 | R$ 0 |
+| Até 25 | até 25 | R$ 19,90 |
+| Ilimitado | sem limite | R$ 40,00 |
+
+Os planos pagos têm 14 dias de teste grátis, uma vez por igreja. Só o administrador assina. "Pessoas" são os cadastros da equipe, com ou sem conta; contas excluídas não contam.
+
+Sem as variáveis abaixo, o pagamento fica desligado. Os **limites** têm uma chave separada, que nasce desligada (passo 8.6).
+
+### 8.1 Produtos e preços (modo de teste primeiro)
+
+1. Entre em <https://dashboard.stripe.com> e ligue o **modo de teste** (ou abra uma **Sandbox**).
+2. Em **Product catalog**, crie o produto `4worship Até 25`: preço **recorrente**, **mensal**, moeda **BRL**, R$ 19,90.
+3. Crie o produto `4worship Ilimitado`: recorrente, mensal, BRL, R$ 40,00.
+4. Em cada preço, copie o código que começa com `price_` (não o `prod_`).
+
+Não configure o teste grátis no produto: o servidor cuida disso.
+
+### 8.2 Avisos do Stripe (webhook)
+
+Em **Developers > Webhooks** (ou **Workbench > Webhooks**), crie um destino:
+
+- Endereço: `https://fourworship.onrender.com/api/billing/webhook`
+- Eventos:
+  - `checkout.session.completed`
+  - `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`
+  - `customer.subscription.paused`, `customer.subscription.resumed`
+  - `invoice.created`, `invoice.paid`, `invoice.payment_failed`
+
+Depois de criar, copie o **Signing secret** (`whsec_...`).
+
+### 8.3 Portal do cliente
+
+Em **Settings > Billing > Customer portal**:
+
+1. Ligue: atualizar forma de pagamento, ver faturas e **cancelar** a assinatura (no fim do período).
+2. Ligue **Customers can switch plans** e inclua os dois preços. É por aqui que se muda de plano.
+3. Desligue a alteração de quantidade. Salve. No modo real é preciso salvar de novo.
+
+Em **Settings > Billing > Subscriptions and emails**, escolha o que acontece quando as tentativas de cobrança acabam: **cancelar a assinatura**. Enquanto o Stripe tenta de novo, a igreja mantém o plano.
+
+### 8.4 Banco
+
+No **SQL Editor** do Supabase, rode o arquivo 8 e depois, com um texto aleatório de 32 caracteres ou mais (diferente do das notificações):
+
+```sql
+select private.set_billing_secret('cole-aqui-o-texto');
+```
+
+Apague a consulta do editor depois.
+
+### 8.5 Variáveis no Render
+
+| Variável | O que colocar |
+|---|---|
+| `STRIPE_SECRET_KEY` | **Developers > API keys**, chave secreta (`sk_test_...` no teste) |
+| `STRIPE_WEBHOOK_SECRET` | o `whsec_...` do passo 8.2 |
+| `STRIPE_PRICE_UP_TO_25` | o `price_...` de R$ 19,90 |
+| `STRIPE_PRICE_UNLIMITED` | o `price_...` de R$ 40,00 |
+| `BILLING_SERVER_SECRET` | o mesmo texto do passo 8.4 |
+
+`FRONTEND_URL`, `SUPABASE_URL` e `SUPABASE_PUBLISHABLE_KEY` (passo 5) também são obrigatórias. Essas chaves ficam só no Render: nunca no Vercel nem no GitHub.
+
+Para conferir, abra `https://fourworship.onrender.com/api/health`: deve aparecer `"billing":true`. Para testar o pagamento, use o cartão `4242 4242 4242 4242`, com uma data futura e qualquer código.
+
+### 8.6 Ligar os limites e isentar a igreja do piloto
+
+Tudo no **SQL Editor**. Primeiro ache o código da igreja do piloto:
+
+```sql
+select id, name, church_name, created_at from public.organizations order by created_at;
+```
+
+Isente por 12 meses (troque o código) e **só depois** ligue os limites:
+
+```sql
+select private.grant_billing_exemption('COLE-O-ID-DA-IGREJA', 12);
+select private.set_billing_enforcement(true);
+```
+
+Os 12 meses contam do dia em que os limites forem ligados pela primeira vez. Para desligar: `select private.set_billing_enforcement(false);`.
+
+Com os limites ligados, quem já está na equipe continua. Só não entra gente nova (pelo código ou pelo cadastro do líder) acima do plano.
+
+### 8.7 Passar do teste para o real
+
+1. No modo real, crie de novo os produtos, o webhook e o portal, e troque as cinco variáveis que mudarem (as quatro `STRIPE_*`).
+2. Apague as assinaturas de teste do banco: `delete from private.billing_accounts; delete from private.billing_jobs;`
+3. Ligue os limites (8.6) só quando quiser cobrar de verdade.
+
+### Cancelamentos automáticos
+
+- **Igreja apagada:** a assinatura é cancelada na hora em que o servidor processa a fila (no aviso seguinte do Stripe, ao subir ou de hora em hora).
+- **Conta de quem pagou excluída:** a renovação é cancelada no fim do período já pago.
+- Nenhum valor é devolvido sozinho: estornos são feitos no painel do Stripe.
+- Para ver o que está na fila: `select * from private.billing_jobs;`
+
 ## Testes (para quem desenvolve)
 
 Precisa do Docker ligado. Roda tudo no computador, sem tocar na nuvem:
@@ -151,5 +254,6 @@ npx supabase start
 npx supabase db reset
 node --test supabase/tests/*.test.mjs
 npx tsx --test supabase/tests/servidor.test.ts
+npx tsx --test supabase/tests/pagamento.test.ts
 npx supabase stop
 ```
