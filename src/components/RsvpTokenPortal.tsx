@@ -132,6 +132,9 @@ export const RsvpTokenPortal: React.FC<RsvpTokenPortalProps> = ({
                 <p className="text-xs opacity-90 mt-0.5">
                   Função designada: <strong>{member.instrument}</strong>
                 </p>
+                {member.status === 'DECLINED' && member.declineReason && (
+                  <p className="mt-0.5 break-words text-xs">Motivo da recusa: {member.declineReason}</p>
+                )}
               </div>
             </div>
 

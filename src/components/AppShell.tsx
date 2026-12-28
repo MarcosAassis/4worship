@@ -299,6 +299,7 @@ export const AppShell: React.FC<AppShellProps> = ({
             </button>
             <button
               onClick={onOpenSettings}
+              aria-label="Configurações"
               className="rounded-xl border border-slate-200 bg-white p-2 text-slate-600 shadow-xs"
             >
               <Settings className="h-4 w-4" />

@@ -441,7 +441,7 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
                         const conflict = checkUserConflict(user.id, currentEvent.id, currentEvent.date, currentEvent.time);
                         return (
                           <option key={user.id} value={user.id}>
-                            {user.name} ({user.instruments.join(', ')}) {conflict ? '⚠️ [Indisponível/Conflito]' : ''}
+                            {user.name}{user.instruments.length > 0 ? ` (${user.instruments.join(', ')})` : ''} {conflict ? '⚠️ [Indisponível/Conflito]' : ''}
                           </option>
                         );
                       })}
@@ -528,6 +528,12 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
                                   <div className="text-[11px] text-slate-500">{member.user.email}</div>
                                 </div>
                               </div>
+                              {member.status === 'DECLINED' && member.declineReason &&
+                                (!readOnly || member.userId === currentUserId) && (
+                                  <p className="mt-1 max-w-[220px] break-words text-[11px] font-medium text-rose-700">
+                                    Motivo: {member.declineReason}
+                                  </p>
+                                )}
                               {conflict && (
                                 <span className="inline-block mt-1 text-[10px] text-amber-800 bg-amber-50 border border-amber-200 px-1.5 py-0.2 rounded">
                                   ⚠️ Conflito de agenda

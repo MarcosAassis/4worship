@@ -85,6 +85,10 @@ html.dark .text-rose-700,
 html.dark .text-rose-800 { color: #fda4af; }
 html.dark .border-rose-200 { border-color: rgb(244 63 94 / 0.3); }
 
+/* Cartão do código do ministério (degradê claro) e número do dia na escala. */
+html.dark .from-indigo-50\/80.to-white { background-image: none; background-color: #1c2438; }
+html.dark .text-indigo-950 { color: #eef2ff; }
+
 html.dark .bg-violet-50 { background-color: rgb(139 92 246 / 0.14); }
 html.dark .text-violet-700 { color: #c4b5fd; }
 html.dark .border-violet-200 { border-color: rgb(139 92 246 / 0.3); }

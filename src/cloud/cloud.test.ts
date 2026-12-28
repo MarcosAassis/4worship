@@ -36,6 +36,17 @@ test('ignora cifra e letra e descarta link fora do Cifra Club', () => {
   assert.ok(!('chords' in plan.songs[0]) && !('lyrics' in plan.songs[0]));
 });
 
+test('pula só a escala com data que não existe e diz qual', () => {
+  const event = { time: '19:00', members: [], setlist: [] };
+  const plan = planImport(
+    { songs: [], events: [{ ...event, title: 'Ruim', date: '2027-02-31' }, { ...event, title: 'Boa', date: '2027-02-28' }] },
+    existing,
+    id,
+  );
+  assert.deepEqual(plan.events.map((e) => e.title), ['Boa']);
+  assert.ok(plan.skipped[0].includes('Ruim'));
+});
+
 test('grava só o que mudou na escala', () => {
   const prev = planImport(seed, existing, id).events[0] as WorshipEvent;
   const changes = diffEvent(prev, { ...prev, title: 'Outro', location: prev.location });

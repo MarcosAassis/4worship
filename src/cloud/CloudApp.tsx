@@ -156,7 +156,8 @@ function Cloud() {
 
   const logout = async () => {
     await store.flushAll();
-    const { error } = await supabase!.auth.signOut();
+    // Só este aparelho: os outros continuam conectados.
+    const { error } = await supabase!.auth.signOut({ scope: 'local' });
     if (error) {
       showToast(`Não foi possível sair. ${errorMessage(error)}`);
       return;
@@ -465,17 +466,32 @@ function Cloud() {
       result.skipped = plan.skipped;
       if (!plan.songs.length && !plan.events.length) return result;
       if (!confirm(`Importar ${plan.songs.length} músicas e ${plan.events.length} escalas para ${org.name}?`)) return null;
-      const ok = await store.commit(async () => {
+      // Um item recusado é anotado e não impede os outros.
+      await store.commit(async () => {
+        const refused = new Set<string>();
         for (const song of plan.songs) {
-          await api.insertSong(song);
-          result.songs += 1;
+          try {
+            await api.insertSong(song);
+            result.songs += 1;
+          } catch (error) {
+            refused.add(song.id);
+            result.skipped.push(`Música "${song.title}": ${errorMessage(error)}`);
+          }
         }
         for (const event of plan.events) {
-          await api.insertEvent(event);
-          result.events += 1;
+          const label = `Escala "${event.title}" (${event.date})`;
+          const setlist = event.setlist.filter((item) => !refused.has(item.songId));
+          if (setlist.length < event.setlist.length) {
+            result.skipped.push(`${label}: entrou sem as músicas recusadas.`);
+          }
+          try {
+            await api.insertEvent({ ...event, setlist });
+            result.events += 1;
+          } catch (error) {
+            result.skipped.push(`${label}: ${errorMessage(error)}`);
+          }
         }
       });
-      if (!ok) result.error = 'A importação parou no meio. Importe de novo para completar: nada será repetido.';
     } catch (error) {
       result.error =
         error instanceof SyntaxError
@@ -585,6 +601,9 @@ function Cloud() {
             onDeleteMusician={async (id) => {
               if (!confirm('Remover este voluntário? Ele sai das escalas. Depois, gere um novo código para que não volte.')) return;
               if (await store.commit(() => api.deleteMember(id))) showToast('Voluntário removido.');
+              else if (users.find((u) => u.id === id)?.role === 'ADMIN') {
+                showToast('Administrador não removido. Mude antes o “Papel no app” dessa pessoa e tente de novo.');
+              }
             }}
             onRegenerateInvite={regenerate}
           />

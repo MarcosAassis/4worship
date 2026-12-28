@@ -25,8 +25,16 @@ const text = (value: unknown, max: number): string | undefined =>
 const KEY = /^[A-G](#|b)?m?$/;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
+/** Recusa datas que não existem, como 31 de fevereiro. */
+function isRealDate(value: unknown): value is string {
+  if (typeof value !== 'string' || !DATE.test(value)) return false;
+  const time = Date.parse(`${value}T00:00:00Z`);
+  return !Number.isNaN(time) && new Date(time).toISOString().startsWith(value) && !value.startsWith('0000');
+}
 const STAMP = (value: unknown) =>
-  typeof value === 'string' && !Number.isNaN(Date.parse(value)) ? value : undefined;
+  typeof value === 'string' && isRealDate(value.slice(0, 10)) && !Number.isNaN(Date.parse(value))
+    ? value
+    : undefined;
 
 /**
  * Decide o que gravar a partir de um dados.json. Só leva campos conhecidos
@@ -110,8 +118,12 @@ export function planImport(
   for (const raw of data.events) {
     const title = text(raw?.title, 200);
     const label = `Escala "${raw?.title ?? 'sem título'}" (${raw?.date ?? 'sem data'})`;
-    if (!title || !DATE.test(raw.date ?? '') || Number.isNaN(Date.parse(raw.date)) || !TIME.test(raw.time ?? '')) {
-      skipped.push(`${label}: título, data ou horário inválido.`);
+    if (title && !isRealDate(raw.date)) {
+      skipped.push(`${label}: a data não existe.`);
+      continue;
+    }
+    if (!title || !TIME.test(raw.time ?? '')) {
+      skipped.push(`${label}: título ou horário inválido.`);
       continue;
     }
     if (knownEvents.has(eventKey(title, raw.date, raw.time))) {

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { newId } from '../services/ids';
+import { todayIso } from '../services/songUpdates';
 import { X, Calendar, Clock, MapPin, UserCheck, Plus } from 'lucide-react';
 import { WorshipEvent, User } from '../types';
 
@@ -11,6 +12,13 @@ interface NewEventModalProps {
   organizationId: string;
 }
 
+/** Próximo domingo depois de hoje, no fuso do aparelho. */
+function nextSunday(): string {
+  const date = new Date();
+  date.setDate(date.getDate() + (7 - date.getDay()));
+  return todayIso(date);
+}
+
 export const NewEventModal: React.FC<NewEventModalProps> = ({
   onClose,
   onSave,
@@ -19,7 +27,7 @@ export const NewEventModal: React.FC<NewEventModalProps> = ({
   organizationId,
 }) => {
   const [title, setTitle] = useState('Culto de Domingo - Noite');
-  const [date, setDate] = useState('2026-09-13');
+  const [date, setDate] = useState(nextSunday);
   const [time, setTime] = useState('19:00');
   const [endTime, setEndTime] = useState('21:00');
   const [location, setLocation] = useState('Nave Principal - Altar Central');
