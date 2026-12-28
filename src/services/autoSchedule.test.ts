@@ -4,6 +4,7 @@ import type { InstrumentType, ScheduleMember, User, WorshipEvent } from '../type
 import {
   applyPicks,
   blockReason,
+  canSuggestFor,
   eventNotes,
   rankCandidates,
   suggestMany,
@@ -187,18 +188,81 @@ test('várias escalas: o rodízio conta as sugestões anteriores', () => {
   assert.deepEqual(both.map((p) => p.picks.length), [1, 0]);
 });
 
-test('funções vêm da escala anterior mais parecida', () => {
-  const ana = user('ana', ['Violão']);
-  const bia = user('bia', ['Violão']);
+test('funções vêm da escala publicada completa mais parecida', () => {
+  const [ana, bia, cida] = ['ana', 'bia', 'cida'].map((id) => user(id, ['Violão']));
+  const full = [line(ana), line(bia), line(cida, 'Baixo'), line(user('d', ['Bateria']), 'Bateria', { status: 'DECLINED' })];
+  const published = { status: 'PUBLISHED' as const };
   const events = [
     target,
-    event('domingo', '2030-03-03', [line(ana), line(bia)]),
-    event('quarta', '2030-03-06', [line(ana, 'Baixo')]),
+    event('domingo', '2030-02-24', full, published),
+    // Mais novos, mas não servem de modelo: incompleto, só recusado e rascunho.
+    event('incompleta', '2030-03-03', [line(ana)], published),
+    event('recusada', '2030-03-04', [line(ana, 'Violão', { status: 'DECLINED' })], published),
+    event('rascunho', '2030-03-03', [line(ana, 'Baixo'), line(bia, 'Baixo'), line(cida, 'Baixo')]),
   ];
   const { positions, source } = suggestPositions(target, events);
-  assert.deepEqual(positions, [{ instrument: 'Violão', quantity: 2 }]);
-  assert.match(source, /"domingo" \(03\/03\)/);
-  assert.equal(suggestPositions(target, [target]).positions.length, 5);
+  assert.deepEqual(positions, [
+    { instrument: 'Violão', quantity: 2 },
+    { instrument: 'Baixo', quantity: 1 },
+  ]);
+  assert.match(source, /escala publicada "domingo" \(24\/02\)/);
+  assert.match(source, /Só houve recusa em Bateria/);
+
+  assert.match(suggestPositions(target, [target, events[4]]).source, /do rascunho "rascunho"/);
+  const basic = suggestPositions(target, [target, events[2], events[4]]);
+  assert.equal(basic.positions.length, 5);
+  assert.match(basic.source, /funções básicas/);
+});
+
+test('rascunho que já começou não recebe sugestão', () => {
+  const now = new Date('2030-03-10T20:00:00Z');
+  assert.equal(canSuggestFor(event('x', '2030-03-10', [], { time: '19:00' }), 'UTC', now), false);
+  assert.equal(canSuggestFor(event('x', '2030-03-10', [], { time: '21:00' }), 'UTC', now), true);
+  assert.equal(canSuggestFor(event('x', '2030-03-11', [], { status: 'PUBLISHED' }), 'UTC', now), false);
+});
+
+test('conflito: duração padrão de 2h e fim depois da meia-noite', () => {
+  const ana = user('ana', ['Baixo']);
+  const busy = (date: string, time: string, endTime?: string) => event('outro', date, [line(ana)], { time, endTime });
+  const at = (time: string, date = '2030-03-10') => event('alvo', date, [], { time });
+  assert.match(blockReason(ana, at('20:00'), [busy('2030-03-10', '19:00')])!, /mesmo horário/);
+  assert.match(blockReason(ana, at('18:00'), [busy('2030-03-10', '19:00')])!, /mesmo horário/);
+  assert.equal(blockReason(ana, at('21:00'), [busy('2030-03-10', '19:00')]), null);
+  assert.match(blockReason(ana, at('23:30'), [busy('2030-03-10', '22:00', '01:00')])!, /mesmo horário/);
+  assert.match(blockReason(ana, at('00:30', '2030-03-11'), [busy('2030-03-10', '22:00', '01:00')])!, /mesmo horário/);
+});
+
+test('o motivo do conflito não depende da ordem dos dados', () => {
+  const ana = user('ana', ['Baixo']);
+  const events = [
+    event('b', '2030-03-10', [line(ana)]),
+    event('recusado', '2030-03-10', [line(ana, 'Baixo', { status: 'DECLINED' })]),
+    event('a', '2030-03-10', [line(ana)]),
+  ];
+  const reason = blockReason(ana, target, events);
+  assert.equal(reason, 'já está em "a" no mesmo horário');
+  assert.equal(blockReason(ana, target, [...events].reverse()), reason);
+});
+
+test('falta sem aviso não ganha o desempate por nunca ter servido', () => {
+  const [ana, bia] = ['ana', 'bia'].map((id) => user(id, ['Bateria']));
+  const events = [
+    target,
+    event('falta', '2030-03-03', [line(ana, 'Bateria', { noShowAt: 'x' })]),
+    event('e1', '2030-02-24', [line(bia)]),
+    event('e2', '2030-02-17', [line(bia)]),
+  ];
+  const ranked = rankCandidates('Bateria', target, events, [ana, bia]).eligible;
+  assert.deepEqual(ranked.map((c) => c.userId), ['bia', 'ana']);
+});
+
+test('rascunho que já passou não conta como serviço', () => {
+  const [ana, bia] = ['ana', 'bia'].map((id) => user(id, ['Bateria']));
+  const events = [target, event('velho', '2030-03-03', [line(ana)])];
+  const rank = (now: string) => rankCandidates('Bateria', target, events, [ana, bia], now).eligible;
+  assert.equal(rank('2030-03-01 00:00')[0].userId, 'bia');
+  assert.equal(rank('2030-03-05 00:00')[0].userId, 'ana');
+  assert.match(rank('2030-03-05 00:00')[0].reason, /sem escala anterior/);
 });
 
 test('aplicar mantém a equipe, confere de novo e não publica', () => {
@@ -223,7 +287,11 @@ test('avisa sobre período aberto e quem está na escala sem poder', () => {
   const ana = user('ana', ['Violão'], { blockedDates: ['2030-03-10'] });
   const draft = event('alvo', '2030-03-10', [line(ana)]);
   const periods = [{ id: 'p', title: '', startsOn: '2030-03-01', endsOn: '2030-03-31' }];
-  const notes = eventNotes(draft, [draft], periods, 0);
-  assert.equal(notes.length, 2);
-  assert.match(notes[1], /ana continua na escala/);
+  // A linha guarda a cópia antiga, sem o bloqueio: vale o cadastro atual.
+  const stale = event('alvo', '2030-03-10', [line({ ...ana, blockedDates: [] })]);
+  for (const e of [draft, stale]) {
+    const notes = eventNotes(e, [e], [ana], periods, 0);
+    assert.equal(notes.length, 2);
+    assert.match(notes[1], /ana continua na escala/);
+  }
 });

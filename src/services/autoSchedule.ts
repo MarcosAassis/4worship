@@ -1,9 +1,14 @@
 // Escala automática por regras: sem IA e sem serviços externos.
 // Funções puras e determinísticas. As explicações nunca citam motivo de ausência.
 import type { AvailabilityPeriod, DayOfWeek, InstrumentType, ScheduleMember, User, WorshipEvent } from '../types';
+import { hasStarted } from './dates';
 
 /** Dias, antes e depois do culto, em que as escalas contam para o rodízio. */
 export const WINDOW_DAYS = 60;
+/** Duração suposta de um culto sem hora final. */
+const DEFAULT_MINUTES = 120;
+/** Menos pessoas que isto não é uma escala completa para servir de modelo. */
+const MIN_TEAM = 3;
 
 export const INSTRUMENTS: InstrumentType[] = [
   'Vocal Líder',
@@ -76,34 +81,52 @@ const WEEK_LABELS: Record<DayOfWeek, string> = {
   SABADO: 'aos sábados',
 };
 
-/** Mesmo dia e horário igual, ou um começa antes de o outro terminar. */
+/** Só rascunho que ainda não começou recebe sugestão. */
+export const canSuggestFor = (event: WorshipEvent, timeZone?: string, now?: Date) =>
+  event.status === 'DRAFT' && !hasStarted(event, timeZone, now);
+
+function interval(e: WorshipEvent): [number, number] {
+  const start = dayNumber(e.date) * 1440 + minutes(e.time);
+  // Fim antes do início é no dia seguinte; sem fim, vale a duração padrão.
+  const length = e.endTime ? (minutes(e.endTime) - minutes(e.time) + 1440) % 1440 : 0;
+  return [start, start + (length || DEFAULT_MINUTES)];
+}
+
+/** Os horários se cruzam, inclusive passando da meia-noite. */
 export function sameTime(a: WorshipEvent, b: WorshipEvent): boolean {
-  if (a.date !== b.date) return false;
-  if (a.time === b.time) return true;
-  const [first, second] = a.time < b.time ? [a, b] : [b, a];
-  return Boolean(first.endTime) && minutes(second.time) < minutes(first.endTime!);
+  const [startA, endA] = interval(a);
+  const [startB, endB] = interval(b);
+  return startA < endB && startB < endA;
 }
 
 /** Por que a pessoa não pode entrar neste culto, ou null se pode. */
 export function blockReason(user: User, event: WorshipEvent, events: WorshipEvent[]): string | null {
-  const own = event.members.find((m) => m.userId === user.id);
-  if (own) return own.status === 'DECLINED' ? 'recusou esta escala' : 'já está nesta escala';
+  const active = (m: ScheduleMember) => m.userId === user.id && m.status !== 'DECLINED';
+  if (event.members.some((m) => m.userId === user.id)) {
+    return event.members.some(active) ? 'já está nesta escala' : 'recusou esta escala';
+  }
   if (user.blockedDates.includes(event.date)) return 'marcou que não pode nesta data';
   const key = weekDayKey(event.date, event.time);
   if (key && user.weeklyAvailability.some((slot) => slot.day === key && !slot.available)) {
     return `não pode ${WEEK_LABELS[key]}`;
   }
-  const other = events.find(
-    (e) => e.id !== event.id && sameTime(e, event) && e.members.some((m) => m.userId === user.id),
-  );
+  // Escolha fixa do culto citado: primeiro onde a pessoa não recusou, depois por data e nome.
+  const other = events
+    .filter((e) => e.id !== event.id && sameTime(e, event) && e.members.some((m) => m.userId === user.id))
+    .sort(
+      (a, b) =>
+        Number(b.members.some(active)) - Number(a.members.some(active)) ||
+        compare(when(a), when(b)) ||
+        compare(a.title, b.title) ||
+        compare(a.id, b.id),
+    )[0];
   if (!other) return null;
-  const declined = other.members.every((m) => m.userId !== user.id || m.status === 'DECLINED');
-  return declined
-    ? `recusou "${other.title}", no mesmo horário`
-    : `já está em "${other.title}" no mesmo horário`;
+  return other.members.some(active)
+    ? `já está em "${other.title}" no mesmo horário`
+    : `recusou "${other.title}", no mesmo horário`;
 }
 
-function history(userId: string, event: WorshipEvent, events: WorshipEvent[]) {
+function history(userId: string, event: WorshipEvent, events: WorshipEvent[], now: string) {
   const target = dayNumber(event.date);
   let served = 0;
   let noShows = 0;
@@ -111,6 +134,8 @@ function history(userId: string, event: WorshipEvent, events: WorshipEvent[]) {
   let last: string | null = null;
   for (const other of events) {
     if (other.id === event.id) continue;
+    // Rascunho que já passou nunca foi publicado: ninguém serviu nele.
+    if (other.status === 'DRAFT' && when(other) <= now) continue;
     const lines = other.members.filter((m) => m.userId === userId);
     if (!lines.length) continue;
     const inWindow = Math.abs(dayNumber(other.date) - target) <= WINDOW_DAYS;
@@ -144,15 +169,19 @@ function explain(h: ReturnType<typeof history>, date: string): string {
   return `${parts.join(' · ')}.`;
 }
 
-/** Quem pode entrar nesta função, do primeiro ao último do rodízio. */
+/**
+ * Quem pode entrar nesta função, do primeiro ao último do rodízio.
+ * `now` ("AAAA-MM-DD HH:MM") serve para ignorar rascunhos que já passaram.
+ */
 export function rankCandidates(
   instrument: InstrumentType,
   event: WorshipEvent,
   events: WorshipEvent[],
   users: User[],
+  now = '',
 ): { eligible: Candidate[]; excluded: Candidate[] } {
   const players = users.filter((u) => u.instruments.includes(instrument));
-  const eligible: (Candidate & { load: number; last: string })[] = [];
+  const eligible: (Candidate & { load: number; noShows: number; last: string })[] = [];
   const excluded: Candidate[] = [];
   for (const user of players) {
     const blocked = blockReason(user, event, events);
@@ -160,12 +189,14 @@ export function rankCandidates(
       excluded.push({ userId: user.id, name: user.name, reason: blocked });
       continue;
     }
-    const h = history(user.id, event, events);
-    eligible.push({ userId: user.id, name: user.name, reason: explain(h, event.date), load: h.load, last: h.last ?? '' });
+    const h = history(user.id, event, events, now);
+    const reason = explain(h, event.date);
+    eligible.push({ userId: user.id, name: user.name, reason, load: h.load, noShows: h.noShows, last: h.last ?? '' });
   }
   const byName = (a: Candidate, b: Candidate) =>
     a.name.localeCompare(b.name, 'pt-BR') || compare(a.userId, b.userId);
-  eligible.sort((a, b) => a.load - b.load || compare(a.last, b.last) || byName(a, b));
+  // No empate, quem faltou sem avisar fica atrás, mesmo que nunca tenha servido.
+  eligible.sort((a, b) => a.load - b.load || a.noShows - b.noShows || compare(a.last, b.last) || byName(a, b));
   excluded.sort(byName);
   return { eligible: eligible.map(({ userId, name, reason }) => ({ userId, name, reason })), excluded };
 }
@@ -178,28 +209,37 @@ export function suggestPositions(
   const likeness = (e: WorshipEvent) =>
     (weekDayKey(e.date, e.time) === weekDayKey(event.date, event.time) && weekday(e.date) === weekday(event.date) ? 2 : 0) +
     (e.title.trim().toLowerCase() === event.title.trim().toLowerCase() ? 1 : 0);
-  const previous = events
-    .filter((e) => e.id !== event.id && e.members.length > 0 && when(e) < when(event))
-    .sort((a, b) => likeness(b) - likeness(a) || compare(when(b), when(a)) || compare(a.id, b.id))[0];
+  // Modelo: escala completa já publicada; rascunho só quando não há nenhuma publicada.
+  const active = (e: WorshipEvent) => e.members.filter((m) => m.status !== 'DECLINED');
+  // Funções em que só houve recusa: a escala ficou com um buraco.
+  const uncovered = (e: WorshipEvent) =>
+    INSTRUMENTS.filter(
+      (i) => e.members.some((m) => m.instrument === i) && !active(e).some((m) => m.instrument === i),
+    );
+  const prior = events.filter((e) => e.id !== event.id && when(e) < when(event));
+  const published = prior.filter((e) => e.status !== 'DRAFT');
+  const previous = (published.length ? published : prior)
+    .filter((e) => active(e).length >= MIN_TEAM)
+    .sort((a, b) => uncovered(a).length - uncovered(b).length || likeness(b) - likeness(a) || compare(when(b), when(a)) || compare(a.id, b.id))[0];
 
-  const count = (members: ScheduleMember[], instrument: InstrumentType) => {
-    const lines = members.filter((m) => m.instrument === instrument);
-    const active = lines.filter((m) => m.status !== 'DECLINED').length;
-    return active || Math.min(lines.length, 1);
-  };
+  const count = (members: ScheduleMember[], instrument: InstrumentType) =>
+    members.filter((m) => m.instrument === instrument && m.status !== 'DECLINED').length;
   const positions = INSTRUMENTS.map((instrument) => ({
     instrument,
     quantity: Math.max(
       previous ? count(previous.members, instrument) : Number(DEFAULT_POSITIONS.includes(instrument)),
-      event.members.filter((m) => m.instrument === instrument && m.status !== 'DECLINED').length,
+      count(event.members, instrument),
     ),
   })).filter((p) => p.quantity > 0);
 
+  if (!previous) return { positions, source: 'Nenhuma escala anterior completa para copiar: funções básicas.' };
+  const from = previous.status === 'DRAFT' ? 'do rascunho' : 'da escala publicada';
+  const left = uncovered(previous).filter((i) => !positions.some((p) => p.instrument === i));
   return {
     positions,
-    source: previous
-      ? `Funções copiadas de "${previous.title}" (${shortDate(previous.date)}).`
-      : 'Sem escala anterior: funções básicas.',
+    source:
+      `Funções copiadas ${from} "${previous.title}" (${shortDate(previous.date)}).` +
+      (left.length ? ` Só houve recusa em ${left.join(', ')}: adicione se precisar.` : ''),
   };
 }
 
@@ -221,9 +261,10 @@ export function suggestRoster(
   positions: Position[],
   events: WorshipEvent[],
   users: User[],
+  now = '',
 ): Plan {
   const open = openSlots(event, positions);
-  const ranked = new Map(open.map((p) => [p.instrument, rankCandidates(p.instrument, event, events, users)]));
+  const ranked = new Map(open.map((p) => [p.instrument, rankCandidates(p.instrument, event, events, users, now)]));
   // Primeiro as funções com menos folga, para não gastar quem só ela tem.
   const slack = (p: Position) => ranked.get(p.instrument)!.eligible.length - p.quantity;
   const slots = [...open]
@@ -301,6 +342,7 @@ export function suggestMany(
   requests: { eventId: string; positions: Position[] }[],
   events: WorshipEvent[],
   users: User[],
+  now = '',
 ): Plan[] {
   let current = events;
   return requests
@@ -309,7 +351,7 @@ export function suggestMany(
     .sort((a, b) => compare(when(a.event), when(b.event)) || compare(a.eventId, b.eventId))
     .map(({ eventId, positions }) => {
       const event = current.find((e) => e.id === eventId)!;
-      const plan = suggestRoster(event, positions, current, users);
+      const plan = suggestRoster(event, positions, current, users, now);
       current = current.map((e) => (e.id === eventId ? withPicks(e, plan.picks, users) : e));
       return plan;
     });
@@ -319,6 +361,7 @@ export function suggestMany(
 export function eventNotes(
   event: WorshipEvent,
   events: WorshipEvent[],
+  users: User[],
   periods: AvailabilityPeriod[] = [],
   now: number = Date.now(),
 ): string[] {
@@ -333,8 +376,14 @@ export function eventNotes(
   if (open) notes.push('O período de restrições desta data ainda está aberto: a equipe ainda pode marcar que não pode.');
   for (const member of event.members) {
     if (member.status === 'DECLINED') continue;
-    const reason = blockReason(member.user, { ...event, members: [] }, events);
-    if (reason) notes.push(`${member.user.name} continua na escala, mas ${reason}.`);
+    // A linha da escala guarda uma cópia: datas e nome vêm do cadastro atual.
+    const user = users.find((u) => u.id === member.userId);
+    if (!user) {
+      notes.push(`${member.user.name} continua na escala, mas não está mais na equipe.`);
+      continue;
+    }
+    const reason = blockReason(user, { ...event, members: [] }, events);
+    if (reason) notes.push(`${user.name} continua na escala, mas ${reason}.`);
   }
   return notes;
 }

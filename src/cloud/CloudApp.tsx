@@ -13,6 +13,7 @@ import type {
 import { AppShell } from '../components/AppShell';
 import { AuthOnboarding, type RemoteAuth } from '../components/AuthOnboarding';
 import { AutoScheduleModal } from '../components/AutoScheduleModal';
+import { canSuggestFor } from '../services/autoSchedule';
 import { DashboardOverview } from '../components/DashboardOverview';
 import { SchedulesView } from '../components/SchedulesView';
 import { ScheduleDetailModal } from '../components/ScheduleDetailModal';
@@ -398,7 +399,7 @@ function Cloud() {
   const pendingCount = events.reduce((n, e) => n + e.members.filter((m) => m.status === 'PENDING').length, 0);
 
   const today = todayIn(org.timeZone);
-  const upcomingDrafts = events.filter((e) => e.status === 'DRAFT' && e.date >= today);
+  const upcomingDrafts = events.filter((e) => canSuggestFor(e, org.timeZone));
 
   const respond = async (event: WorshipEvent, eventMemberId: string, status: 'CONFIRMED' | 'DECLINED', reason?: string) => {
     await store.flushEvent(event.id);
@@ -797,6 +798,7 @@ function Cloud() {
           today={today}
           started={hasStarted(detail, org.timeZone)}
           periods={data.periods}
+          timeZone={org.timeZone}
         />
       )}
 
@@ -806,6 +808,7 @@ function Cloud() {
           events={events}
           users={users}
           periods={data.periods}
+          timeZone={org.timeZone}
           onApply={(updated) => {
             updated.forEach(store.saveEvent);
             void store.flushAll();

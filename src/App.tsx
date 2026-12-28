@@ -40,6 +40,8 @@ import { SessionStore } from './services/sessionStore';
 import { loadDataFile, saveDataFile } from './services/dataFile';
 import { generateInviteCode } from './services/inviteCode';
 import { applySongToEvents, todayIso } from './services/songUpdates';
+import { canSuggestFor } from './services/autoSchedule';
+import { hasStarted } from './services/dates';
 import { describePublishResult } from './services/publishResult';
 import { AppTheme, applyTheme } from './theme';
 
@@ -402,7 +404,9 @@ export default function App() {
     0
   );
 
-  const upcomingDrafts = orgEvents.filter((e) => e.status === 'DRAFT' && e.date >= todayIso());
+  // No modo local, o horário do culto é o do aparelho.
+  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const upcomingDrafts = orgEvents.filter((e) => canSuggestFor(e, timeZone));
 
   if (dataSource === 'loading') return null;
 
@@ -471,6 +475,7 @@ export default function App() {
         {currentTab === 'schedules' && (
           <SchedulesView
             events={orgEvents}
+            readOnly={!canManage}
             onSelectEvent={(evt) => setSelectedDetailEvent(evt)}
             onOpenNewEvent={() => setIsNewEventOpen(true)}
             onPublishAndSendEmails={handlePublishAndSendEmails}
@@ -528,6 +533,13 @@ export default function App() {
           onPublishAndSendEmails={handlePublishAndSendEmails}
           onPreviewEmail={(evt) => setPreviewEmailEvent(evt)}
           onSimulateRsvp={(evt, token) => handleOpenRsvp(evt, token)}
+          readOnly={!canManage}
+          currentUserId={currentUser.id}
+          onRespond={(memberId, status, reason) =>
+            void handleUpdateRsvpStatus(selectedDetailEvent.id, memberId, status, reason)
+          }
+          started={hasStarted(selectedDetailEvent, timeZone)}
+          timeZone={timeZone}
         />
       )}
 
@@ -536,6 +548,7 @@ export default function App() {
           targets={upcomingDrafts}
           events={orgEvents}
           users={orgUsers}
+          timeZone={timeZone}
           onApply={(updated) => {
             updated.forEach(handleSaveEvent);
             if (updated.length) showToast('Equipe sugerida aplicada ao rascunho.');

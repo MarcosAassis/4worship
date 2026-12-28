@@ -3,6 +3,7 @@ import { Minus, Plus, Sparkles, Trash2, X } from 'lucide-react';
 import type { AvailabilityPeriod, InstrumentType, User, WorshipEvent } from '../types';
 import {
   applyPicks,
+  canSuggestFor,
   eventNotes,
   INSTRUMENTS,
   openSlots,
@@ -13,7 +14,7 @@ import {
   type Plan,
   type Position,
 } from '../services/autoSchedule';
-import { formatDate } from '../services/dates';
+import { formatDate, nowIn } from '../services/dates';
 import { newId } from '../services/ids';
 
 interface AutoScheduleModalProps {
@@ -22,6 +23,8 @@ interface AutoScheduleModalProps {
   events: WorshipEvent[];
   users: User[];
   periods?: AvailabilityPeriod[];
+  /** Fuso em que o culto começa (igreja na nuvem, aparelho no modo local). */
+  timeZone?: string;
   onApply: (updated: WorshipEvent[]) => void;
   onClose: () => void;
 }
@@ -31,7 +34,7 @@ const card = 'space-y-3 rounded-xl border border-slate-200 p-3';
 const stepper = 'flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 disabled:opacity-40';
 const select = 'w-full min-w-0 rounded-lg border border-slate-200 bg-white px-2 py-2 text-xs text-slate-900';
 
-export function AutoScheduleModal({ targets, events, users, periods, onApply, onClose }: AutoScheduleModalProps) {
+export function AutoScheduleModal({ targets, events, users, periods, timeZone, onApply, onClose }: AutoScheduleModalProps) {
   const sorted = [...targets].sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
   const several = sorted.length > 1;
   const [selected, setSelected] = useState<string[]>(() => sorted.slice(0, 4).map((e) => e.id));
@@ -51,7 +54,7 @@ export function AutoScheduleModal({ targets, events, users, periods, onApply, on
 
   const generate = () => {
     setSkipped(null);
-    setPlans(suggestMany(chosen.map((e) => ({ eventId: e.id, positions: positionsOf(e) })), events, users));
+    setPlans(suggestMany(chosen.map((e) => ({ eventId: e.id, positions: positionsOf(e) })), events, users, nowIn(timeZone)));
   };
 
   /** Dados atuais somados à prévia: é contra eles que se escolhe outra pessoa. */
@@ -72,6 +75,10 @@ export function AutoScheduleModal({ targets, events, users, periods, onApply, on
       const event = current.find((e) => e.id === plan.eventId);
       if (!event) {
         refused.push('Uma das escalas foi excluída.');
+        continue;
+      }
+      if (plan.picks.length && event.status === 'DRAFT' && !canSuggestFor(event, timeZone)) {
+        refused.push(`${event.title}: o culto já começou.`);
         continue;
       }
       const result = applyPicks(event, plan.picks, current, users, memberIds);
@@ -197,6 +204,7 @@ export function AutoScheduleModal({ targets, events, users, periods, onApply, on
                   { ...shown, members: shown.members.filter((m) => !replacing || m.userId !== replacing) },
                   preview,
                   users,
+                  nowIn(timeZone),
                 ).eligible;
               const missing = openSlots(shown, positionsOf(event));
               return (
@@ -207,7 +215,7 @@ export function AutoScheduleModal({ targets, events, users, periods, onApply, on
                       {formatDate(event.date)} às {event.time}
                     </span>
                   </div>
-                  {eventNotes(event, preview, periods).map((note) => (
+                  {eventNotes(event, preview, users, periods).map((note) => (
                     <p key={note} className="rounded-lg border border-amber-200 bg-amber-50 p-2 text-amber-900">
                       {note}
                     </p>

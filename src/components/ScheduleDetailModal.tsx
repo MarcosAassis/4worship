@@ -29,7 +29,7 @@ import { KeyOptions } from './KeyOptions';
 import { safeHttpUrl } from '../services/cifraClub';
 import { CifraClubButton } from './CifraClubButton';
 import { AutoScheduleModal } from './AutoScheduleModal';
-import { todayIso } from '../services/songUpdates';
+import { canSuggestFor } from '../services/autoSchedule';
 
 interface ScheduleDetailModalProps {
   event: WorshipEvent;
@@ -56,6 +56,8 @@ interface ScheduleDetailModalProps {
   started?: boolean;
   /** Na nuvem: avisa na sugestão quando o período de restrições ainda está aberto. */
   periods?: AvailabilityPeriod[];
+  /** Fuso em que o culto começa. */
+  timeZone?: string;
 }
 
 const AVAILABLE_INSTRUMENTS: InstrumentType[] = [
@@ -92,6 +94,7 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
   today,
   started = false,
   periods,
+  timeZone,
 }) => {
   const [activeTab, setActiveTab] = useState<'members' | 'setlist' | 'info'>('members');
   
@@ -114,8 +117,8 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
   const [songCustomNote, setSongCustomNote] = useState<string>('');
 
   const [suggesting, setSuggesting] = useState(false);
-  // Sugestão só para rascunho que ainda não passou.
-  const canSuggest = !readOnly && currentEvent.status === 'DRAFT' && currentEvent.date >= (today ?? todayIso());
+  // Sugestão só para rascunho que ainda não começou.
+  const canSuggest = !readOnly && canSuggestFor(currentEvent, timeZone);
 
   // Conflict Validator Helper
   const checkUserConflict = (userId: string, currentEventId: string, eventDate: string, eventTime: string) => {
@@ -951,6 +954,7 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
           events={allEvents}
           users={allUsers}
           periods={periods}
+          timeZone={timeZone}
           onApply={(updated) => updated.forEach(onSaveEvent)}
           onClose={() => setSuggesting(false)}
         />
