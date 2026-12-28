@@ -94,6 +94,24 @@ Hoje só há tons maiores na lista. Incluir os menores e mostrar a relativa de c
 
 **Pronto quando:** toda música puder ser registrada em tom menor e a relativa aparecer no repertório e na escala.
 
+### Fase 0.7: nova logo (aprovada, ainda não aplicada)
+
+Um 4 branco cuja haste termina em uma nota âmbar, sobre fundo em degradê índigo e violeta. Nome em Plus Jakarta Sans 800 (licença OFL).
+
+| Arquivo | Uso |
+|---|---|
+| `4worship-icone.svg` e `4worship-icone-1024.png` | ícone do app e da aba do navegador |
+| `4worship-horizontal-clara.svg` | logo com nome, em fundo claro |
+| `4worship-horizontal-escura.svg` | logo com nome, em fundo escuro |
+| `4worship-simbolo-uma-cor.svg` | impressos e estampas |
+
+1. Trocar o ícone de nota musical genérico pela logo no login, no menu lateral e nos e-mails.
+2. Criar o ícone da aba e do app instalado.
+3. Manter a imagem própria de cada ministério onde ela já aparece.
+4. Pesquisar o nome e o desenho no INPI antes de vender.
+
+**Pronto quando:** a marca 4worship aparecer igual em todas as telas e no ícone instalado.
+
 ### Fase 1: base real
 
 1. Tabelas: organizações, membros, cultos, escala, músicas, setlist, indisponibilidades.
