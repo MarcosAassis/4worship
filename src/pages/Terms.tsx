@@ -45,14 +45,26 @@ export const Terms: React.FC = () => (
 
     <Section title="5. Planos e pagamento">
       <p>
-        <strong>Os planos pagos ainda não estão sendo cobrados.</strong> Os valores anunciados são preço promocional
-        de lançamento:
+        Os planos valem por igreja e contam as pessoas cadastradas na equipe. Os valores abaixo são preço promocional
+        de lançamento e podem mudar, com aviso antes de qualquer novo valor ser cobrado:
       </p>
       <List items={PLANS.map((plan) => `${plan.name} (${plan.people}): ${plan.price} por mês.`)} />
-      <p>
-        Os planos pagos têm {TRIAL_DAYS} dias de teste grátis, que valem quando a cobrança começar. Antes disso,
-        avisaremos e informaremos as condições de pagamento e cancelamento. Nada é cobrado sem a sua contratação.
-      </p>
+      <p>Nada é cobrado sem a sua contratação. Enquanto a opção de assinar não aparecer no app, nada é cobrado.</p>
+      <List
+        items={[
+          'Quem contrata e paga é o administrador da igreja. Quem entra por convite não paga nada, a não ser que passe a ser administrador e decida assinar.',
+          'O pagamento é processado pelo Stripe; os dados do cartão são informados a ele e não ficam no 4worship.',
+          'A assinatura é mensal e renova automaticamente até ser cancelada.',
+          `Há ${TRIAL_DAYS} dias de teste grátis, uma vez por igreja. A forma de pagamento pode ser pedida na contratação e, sem cancelamento até o fim do teste, a cobrança mensal começa.`,
+          'Para cancelar, trocar de plano ou de cartão, quem paga usa Configurações → Plano → Gerenciar assinatura. O cancelamento interrompe a renovação, e o plano vale até o fim do período já pago.',
+          'Direito de arrependimento (art. 49 do Código de Defesa do Consumidor): até 7 dias depois da contratação, você pode desistir e receber de volta o que pagou. Peça pelo e-mail de contato.',
+          'Fora desse prazo, não há devolução proporcional de um período já iniciado, salvo quando a lei exigir.',
+          'Pagamento atrasado não tira o plano enquanto o Stripe ainda tenta cobrar. Se as tentativas acabarem sem pagamento, a igreja volta ao plano grátis.',
+          'No limite do plano, quem já está na equipe continua; apenas não é possível incluir gente nova.',
+          'Apagar a igreja cancela a assinatura.',
+          'Se quem paga deixar de ser administrador (sair, for removido, mudar de papel ou excluir a conta), a renovação é cancelada no fim do período já pago, e o plano vale até lá. Outro administrador pode assinar com o próprio cartão; a primeira cobrança dele fica para o fim desse período (se faltarem menos de dois dias, é na hora).',
+        ]}
+      />
     </Section>
 
     <Section title="6. Disponibilidade">

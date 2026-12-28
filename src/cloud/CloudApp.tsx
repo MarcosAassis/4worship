@@ -32,6 +32,8 @@ import { hasStarted, todayIn } from '../services/dates';
 import { uuid } from '../services/ids';
 import { AppTheme, applyTheme } from '../theme';
 import * as api from './db';
+import { loadBilling, renews, RENEWAL_WARNING, syncBilling, takeBillingReturn } from './billing';
+import { PlanSection } from './PlanSection';
 import { TERMS_VERSION } from '../config/legal';
 import { setErrorReportToken } from '../services/errorReport';
 import { DeleteAccountDialog } from './DeleteAccount';
@@ -52,7 +54,7 @@ import {
 } from './Substitutions';
 import { planImport } from './importData';
 import { ImportSection, type ImportResult } from './ImportSection';
-import { endIfDeleted, errorMessage, hasStoredSession, linkError, onAuth, openedFromRecovery, supabase } from './supabase';
+import { endIfDeleted, errorMessage, planLimit, hasStoredSession, linkError, onAuth, openedFromRecovery, supabase } from './supabase';
 import { useOrgData } from './useOrgData';
 
 const ORG_KEY = '4worship_org';
@@ -61,6 +63,9 @@ const CODE_KEY = '4worship_codigo';
 // O código do convite precisa sobreviver à confirmação do e-mail.
 const urlCode = normalizeInviteCode(new URLSearchParams(window.location.search).get('codigo') || '');
 if (urlCode) localStorage.setItem(CODE_KEY, urlCode);
+
+// Volta do pagamento ou do portal do Stripe.
+const urlBilling = takeBillingReturn();
 
 function forgetCode() {
   localStorage.removeItem(CODE_KEY);
@@ -172,6 +177,7 @@ function Cloud() {
   const [editingSong, setEditingSong] = useState<Song | null>(null);
   const [isNewMusicianOpen, setIsNewMusicianOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [billingReturn, setBillingReturn] = useState(urlBilling);
   const [suggesting, setSuggesting] = useState(false);
   const [emailLogs, setEmailLogs] = useState<EmailNotificationLog[]>([]);
   const [theme, setTheme] = useState<AppTheme>(() => SessionStore.getTheme());
@@ -211,6 +217,12 @@ function Cloud() {
     setLinkedEvent(null);
     window.history.replaceState({}, '', window.location.pathname);
   }, [linkedEvent, data]);
+
+  // Voltando do Stripe, as Configurações abrem na seção Plano.
+  const loadedOrg = data?.org.id;
+  useEffect(() => {
+    if (billingReturn && loadedOrg) setIsSettingsOpen(true);
+  }, [billingReturn, loadedOrg]);
 
   const songs = useMemo(() => data?.songs.filter((s) => !s.archivedAt) ?? [], [data]);
 
@@ -342,6 +354,10 @@ function Cloud() {
         await enterMinistry(result.organization_id!);
         return null;
       } catch (error) {
+        const full = planLimit(error);
+        if (full) {
+          return `Esta equipe está completa: ${full.people} de ${full.limit} pessoas do plano da igreja. Peça ao administrador para mudar de plano e tente de novo.`;
+        }
         return errorMessage(error);
       }
     },
@@ -353,9 +369,12 @@ function Cloud() {
     },
     leaveMinistry: async (id) => {
       const name = memberships?.find((m) => m.organizationId === id)?.organizationName;
-      if (!confirm(`Sair de ${name}? Você deixa de ver as escalas e precisará do código para voltar.`)) return;
+      const billing = await loadBilling(id);
+      const warning = billing?.is_payer && renews(billing) ? `\n\n${RENEWAL_WARNING}` : '';
+      if (!confirm(`Sair de ${name}? Você deixa de ver as escalas e precisará do código para voltar.${warning}`)) return;
       try {
         await api.leaveOrganization(id);
+        syncBilling();
         setChooserNotice(null);
         if (id === orgId) {
           localStorage.removeItem(ORG_KEY);
@@ -460,6 +479,15 @@ function Cloud() {
 
   const today = todayIn(org.timeZone);
   const upcomingDrafts = events.filter((e) => canSuggestFor(e, org.timeZone));
+
+  /** Aviso para juntar à confirmação quando a mudança atinge quem paga a assinatura. */
+  const payerWarning = async (member: User) => {
+    if (member.role !== 'ADMIN') return '';
+    const billing = await loadBilling(org.id);
+    // O banco só diz o nome de quem paga quando não é quem está usando.
+    const pays = member.id === me.id ? billing?.is_payer : billing?.payer_name === member.name;
+    return pays && renews(billing) ? `\n\n${RENEWAL_WARNING}` : '';
+  };
 
   const respond = async (event: WorshipEvent, eventMemberId: string, status: 'CONFIRMED' | 'DECLINED', reason?: string) => {
     await store.flushEvent(event.id);
@@ -802,8 +830,14 @@ function Cloud() {
             onChangeRole={
               me.role === 'ADMIN'
                 ? async (member, role: UserRole) => {
-                    if (member.id === me.id && !confirm('Mudar o seu próprio papel? Você pode perder o acesso de administrador.')) return;
+                    const warning = role === 'ADMIN' ? '' : await payerWarning(member);
+                    const question =
+                      member.id === me.id
+                        ? 'Mudar o seu próprio papel? Você pode perder o acesso de administrador.'
+                        : warning && `Mudar o papel de ${member.name}?`;
+                    if (question && !confirm(question + warning)) return;
                     if (await store.commit(() => api.setRole(member.id, role))) {
+                      syncBilling();
                       showToast('Papel alterado.');
                       await loadMemberships(org.id);
                     }
@@ -811,8 +845,13 @@ function Cloud() {
                 : undefined
             }
             onDeleteMusician={async (id) => {
-              if (!confirm('Remover este voluntário? Ele sai das escalas. Depois, gere um novo código para que não volte.')) return;
-              if (await store.commit(() => api.deleteMember(id))) showToast('Voluntário removido.');
+              const member = team.find((u) => u.id === id);
+              const warning = member ? await payerWarning(member) : '';
+              if (!confirm(`Remover este voluntário? Ele sai das escalas. Depois, gere um novo código para que não volte.${warning}`)) return;
+              if (await store.commit(() => api.deleteMember(id))) {
+                syncBilling();
+                showToast('Voluntário removido.');
+              }
               else if (users.find((u) => u.id === id)?.role === 'ADMIN') {
                 showToast('Administrador não removido. Mude antes o “Papel no app” dessa pessoa e tente de novo.');
               }
@@ -954,7 +993,10 @@ function Cloud() {
 
       {isSettingsOpen && (
         <SettingsModal
-          onClose={() => setIsSettingsOpen(false)}
+          onClose={() => {
+            setIsSettingsOpen(false);
+            setBillingReturn(null);
+          }}
           activeOrg={org}
           canManageInvite={canManage}
           theme={theme}
@@ -965,6 +1007,13 @@ function Cloud() {
           onLogout={logout}
           cloud
         >
+          <PlanSection
+            key={org.id}
+            organizationId={org.id}
+            teamSize={team.length}
+            returned={billingReturn}
+            flush={store.flushAll}
+          />
           <DeviceSettings
             timeZone={org.timeZone}
             onChangeTimeZone={

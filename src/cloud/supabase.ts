@@ -26,6 +26,19 @@ export const hasStoredSession = () => Object.keys(localStorage).some((name) => /
 interface ApiError {
   code?: string;
   message?: string;
+  details?: string;
+}
+
+/** Recusa por limite de pessoas do plano, com os números que o banco manda. */
+export function planLimit(error: unknown): { limit: number; people: number } | null {
+  const { message, details } = (error ?? {}) as ApiError;
+  if (message !== 'plan_limit_reached') return null;
+  try {
+    const { limit, people } = JSON.parse(details ?? '');
+    return { limit, people };
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -56,6 +69,11 @@ export function errorMessage(error: unknown): string {
     over_request_rate_limit: 'Muitas tentativas. Espere alguns minutos.',
   };
   if (known[code]) return known[code];
+  if (message === 'plan_limit_reached') {
+    const full = planLimit(error);
+    const count = full ? ` (${full.people} de ${full.limit} pessoas)` : '';
+    return `Limite do plano atingido${count}. O administrador pode mudar de plano em Configurações → Plano.`;
+  }
   // Recusas das funções do banco (supabase/migrations).
   const refused: Record<string, string> = {
     past_date: 'A data já passou.',

@@ -1,9 +1,10 @@
 // Excluir a própria conta (LGPD). Fica no topo do app: apagar uma igreja no meio do caminho
 // troca a tela de baixo e não pode fechar esta janela.
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { CONTACT_EMAIL } from '../config/legal';
+import { loadBilling, renews, RENEWAL_WARNING, syncBilling } from './billing';
 import { isMissing } from './TermsGate';
 import { errorMessage, supabase } from './supabase';
 
@@ -38,8 +39,9 @@ const ChurchChoice: React.FC<{ church: Church; onSolved: () => void }> = ({ chur
     setError(null);
     const { error: failure } = await supabase!.rpc(name, args);
     setBusy(false);
-    if (failure) setError(errorMessage(failure));
-    else onSolved();
+    if (failure) return setError(errorMessage(failure));
+    if (name === 'delete_organization') syncBilling();
+    onSolved();
   };
 
   return (
@@ -72,7 +74,7 @@ const ChurchChoice: React.FC<{ church: Church; onSolved: () => void }> = ({ chur
         <summary className="cursor-pointer text-xs font-bold text-rose-700">Apagar a igreja</summary>
         <div className="mt-2 space-y-2">
           <p className="text-xs text-slate-500">
-            Apaga a equipe, as músicas e as escalas para todo mundo. Não dá para desfazer. Digite o nome da igreja
+            Apaga a equipe, as músicas e as escalas para todo mundo, e cancela a assinatura, se houver. Não dá para desfazer. Digite o nome da igreja
             exatamente como está: <strong>{church.name}</strong>
           </p>
           <input value={typed} onChange={(e) => setTyped(e.target.value)} aria-label={`Nome de ${church.name}`} className={field} />
@@ -113,6 +115,16 @@ export function DeleteAccountDialog({
   const [error, setError] = useState<string | null>(null);
   const [churches, setChurches] = useState<Church[]>([]);
   const [solved, setSolved] = useState(false);
+  const [pays, setPays] = useState(false);
+
+  // Quem paga a assinatura de alguma igreja é avisado antes.
+  useEffect(() => {
+    void (async () => {
+      const { data } = await supabase!.from('members').select('organization_id').eq('user_id', userId).eq('role', 'ADMIN');
+      const all = await Promise.all((data ?? []).map((row) => loadBilling(row.organization_id as string)));
+      setPays(all.some((billing) => billing?.is_payer && renews(billing)));
+    })();
+  }, [userId]);
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -129,7 +141,10 @@ export function DeleteAccountDialog({
       }
       await flush();
       const { error: failure } = await supabase!.rpc('delete_my_account', { p_confirm_email: typed });
-      if (!failure) return await onDeleted();
+      if (!failure) {
+        syncBilling();
+        return await onDeleted();
+      }
       if (failure.message === 'not_authenticated') return await onDeleted();
       // O servidor só exclui com um login por senha feito há menos de 5 minutos (o de agora há pouco).
       if (failure.message === 'reauth_required') {
@@ -197,6 +212,11 @@ export function DeleteAccountDialog({
               Nos cultos que já aconteceram, fica apenas “Conta excluída”.{' '}
               <a className="font-bold underline" href="/privacidade" target="_blank" rel="noreferrer">Saiba mais</a>
             </p>
+            {pays && (
+              <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800">
+                {RENEWAL_WARNING}
+              </p>
+            )}
             <label className="block text-xs font-bold text-slate-700">
               Sua senha
               <input type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className={`${field} mt-1`} />

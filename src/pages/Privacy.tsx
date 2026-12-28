@@ -28,6 +28,7 @@ export const Privacy: React.FC = () => (
           'Notificações: o endereço e as chaves do seu navegador, se você ativar.',
           'E-mails enviados: um resumo (hash) do destinatário, por até cerca de 2 dias, para limitar abusos.',
           'Aceite dos termos: a versão e a data.',
+          'Assinatura, se a igreja contratar um plano pago: códigos do cliente e da assinatura no Stripe, plano, situação, datas e a conta de quem pagou.',
           'Erros do app: mensagem, trecho técnico, caminho da página e versão do app, por cerca de 30 dias. O identificador da conta não é gravado junto do erro. Textos que pareçam e-mail, número ou código são retirados, mas nomes podem não ser reconhecidos.',
         ]}
       />
@@ -35,7 +36,10 @@ export const Privacy: React.FC = () => (
         Participar de um ministério de louvor revela convicção religiosa, que a LGPD trata como dado sensível. Usamos
         essa informação só para o funcionamento da equipe, com o seu consentimento.
       </p>
-      <p>O app não pede dados de pagamento, não mostra anúncios e não usa ferramentas de rastreamento de audiência.</p>
+      <p>
+        Os dados do cartão são informados direto ao Stripe, na página dele: o 4worship não os recebe nem guarda. O app
+        não mostra anúncios e não usa ferramentas de rastreamento de audiência.
+      </p>
     </Section>
 
     <Section title="3. Quem vê">
@@ -62,6 +66,7 @@ export const Privacy: React.FC = () => (
           'Vercel: hospedagem do site.',
           'Render: servidor que envia convites e notificações e faz a busca de músicas (nos Estados Unidos).',
           'Resend: envio de e-mails (recebe o endereço e o conteúdo da mensagem).',
+          'Stripe, só para quem assina: processa o pagamento (recebe o nome do ministério, o e-mail de quem contrata, códigos internos da igreja e da conta e os dados de pagamento informados na página dele).',
           'Serviços de notificação do navegador (Google, Apple, Mozilla ou Microsoft), se você ativar os avisos.',
           'Google Fonts: ao abrir o app, o navegador baixa as letras e informa o seu endereço IP ao Google.',
           'Spotify e YouTube: recebem o texto da busca de músicas; ao tocar um vídeo ou abrir um link (inclusive Cifra Club e WhatsApp), vale a política de cada um.',
@@ -91,6 +96,7 @@ export const Privacy: React.FC = () => (
           'Mantidos sem o seu nome: presença, liderança e voz principal em cultos que já aconteceram, como “Conta excluída”.',
           'Não são alterados: textos livres (observações e descrições), inclusive nomes digitados neles, nem cadastros sem conta feitos por outra igreja.',
           'O resumo (hash) do e-mail usado no limite de envio dura até cerca de 2 dias.',
+          'Assinatura: apagar a igreja a cancela. Se quem paga deixar de ser administrador ou excluir a conta, a renovação é cancelada e pedimos ao Stripe a retirada do cartão e do e-mail. O Stripe mantém os registros de pagamento pelo prazo exigido por lei e pelas regras dele.',
           'O registro de erros dura cerca de 30 dias, sem identificar a conta; a limpeza automática dos textos pode não reconhecer nomes.',
           'Fora do apagamento imediato: registros e cópias de segurança dos provedores (onde o seu e-mail pode permanecer) e os e-mails já enviados, com o histórico no Resend.',
         ]}

@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { CONTACT_EMAIL, PLANS, TRIAL_DAYS } from '../config/legal';
+import { fetchApiHealth } from '../services/musicSearchApi';
 import { List, Section, Title } from './parts';
 
 const FEATURES: [string, string[]][] = [
@@ -39,7 +40,18 @@ const FEATURES: [string, string[]][] = [
   ],
 ];
 
-export const Plans: React.FC = () => (
+/** null enquanto o servidor não responde: aí a página não afirma nem uma coisa nem outra. */
+function usePayments() {
+  const [payments, setPayments] = useState<boolean | null>(null);
+  useEffect(() => {
+    void fetchApiHealth().then((health) => health.ok && setPayments(Boolean(health.billing)));
+  }, []);
+  return payments;
+}
+
+export const Plans: React.FC = () => {
+  const payments = usePayments();
+  return (
   <div className="space-y-6">
     <div className="space-y-2">
       <Title>Escalas e repertório do ministério de louvor</Title>
@@ -50,9 +62,11 @@ export const Plans: React.FC = () => (
 
     <section className="space-y-3" aria-labelledby="planos">
       <h2 id="planos" className="text-base font-bold text-slate-900">Planos</h2>
-      <p className="rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2.5 text-xs font-semibold text-indigo-800">
-        Os planos pagos ainda não estão sendo cobrados. Hoje nada é cobrado e o app não pede dados de pagamento.
-      </p>
+      {payments === false && (
+        <p className="rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2.5 text-xs font-semibold text-indigo-800">
+          Os planos pagos ainda não estão sendo cobrados. Hoje nada é cobrado e o app não pede dados de pagamento.
+        </p>
+      )}
       <div className="grid gap-3 sm:grid-cols-3">
         {PLANS.map((plan) => (
           <div key={plan.name} className="flex flex-col rounded-2xl border border-slate-200 bg-white p-4">
@@ -68,7 +82,7 @@ export const Plans: React.FC = () => (
                   Preço promocional de lançamento
                 </p>
                 <p className="mt-2 text-xs text-slate-600">
-                  {TRIAL_DAYS} dias de teste grátis, quando a cobrança começar.
+                  {TRIAL_DAYS} dias de teste grátis{payments === false && ', quando a cobrança começar'}.
                 </p>
               </>
             )}
@@ -76,7 +90,11 @@ export const Plans: React.FC = () => (
         ))}
       </div>
       <p className="text-xs text-slate-500">
-        Antes de começar a cobrar, avisaremos. Nenhum plano pago é contratado sem a sua confirmação.
+        {payments
+          ? 'O administrador da igreja assina em Configurações, na seção Plano, quando a opção estiver disponível. Pagamento mensal pelo Stripe, com cancelamento quando quiser. '
+          : 'Antes de começar a cobrar, avisaremos. '}
+        Nenhum plano pago é contratado sem a sua confirmação. Só o administrador paga: quem entra por convite não paga
+        nada.
       </p>
     </section>
 
@@ -99,3 +117,4 @@ export const Plans: React.FC = () => (
     </Section>
   </div>
 );
+};

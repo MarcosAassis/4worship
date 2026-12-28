@@ -47,6 +47,8 @@ export interface MusicSearchHealth {
   ok?: boolean;
   spotify: boolean;
   youtube: boolean;
+  /** Pagamento configurado no servidor. */
+  billing?: boolean;
   resend?: boolean;
   /** live: envia de verdade; simulated: nada sai; disabled: o servidor recusa o envio. */
   emailSending?: 'live' | 'simulated' | 'disabled';
