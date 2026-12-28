@@ -153,3 +153,18 @@ Publicar na App Store e no Google Play (o Capacitor reaproveita o código web), 
 - Cifras e letras têm direitos autorais: o app só oferece o link, sem copiar o conteúdo.
 - Confira os termos das APIs do Spotify e do YouTube para uso comercial.
 - Dados ligados à religião são sensíveis pela LGPD.
+
+## 5. Time de agentes
+
+As funções estão em `.claude/agents/`.
+
+| Ordem | Agente | Faz |
+|---|---|---|
+| 1 | `coordenador` | divide a fase em tarefas |
+| 2 | `backend` e `frontend` | constroem |
+| 3 | `seguranca` e `qa` | revisam e testam |
+| 4 | `coordenador` | aprova ou devolve |
+| 5 | `pmo` | explica o que foi feito |
+| 6 | você | confere e aprova |
+
+Nada vai para o `main` sem a sua aprovação.
