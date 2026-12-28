@@ -157,6 +157,16 @@ Primeiro por regras (função, indisponibilidade, conflito, rodízio justo). IA 
 2. Termos, privacidade (LGPD), exclusão de conta e página de vendas.
 3. Hospedagem paga, backup e monitoramento de erros. O `render.yaml` usa o plano gratuito, que hiberna.
 
+Planos definidos, anunciados como preço promocional de lançamento:
+
+| Plano | Pessoas na equipe | Por mês |
+|---|---|---|
+| Grátis | até 10 | R$ 0 |
+| Até 25 | até 25 | R$ 19,90 |
+| Ilimitado | sem limite | R$ 40,00 |
+
+Etapas: A (privacidade, termos, exclusão de conta, página de vendas, registro de erros), B (pagamento e limites no servidor) e C (hospedagem paga e backup).
+
 Referência do Louve: de R$ 9,99 a R$ 97,99 por mês. Defina o seu preço depois do piloto.
 
 ### Fase 5: lojas e extras
