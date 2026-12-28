@@ -8,6 +8,8 @@ interface ResendEmailPreviewModalProps {
   activeOrg: Organization;
   onClose: () => void;
   onSendRealEmail?: (to: string, subject: string, html: string) => Promise<void>;
+  /** Na nuvem: só mostra o convite. */
+  previewOnly?: boolean;
 }
 
 export const ResendEmailPreviewModal: React.FC<ResendEmailPreviewModalProps> = ({
@@ -15,6 +17,7 @@ export const ResendEmailPreviewModal: React.FC<ResendEmailPreviewModalProps> = (
   activeOrg,
   onClose,
   onSendRealEmail,
+  previewOnly = false,
 }) => {
   const [selectedMemberIndex, setSelectedMemberIndex] = useState(0);
   const [templateType, setTemplateType] = useState<'INVITE' | 'ALERT'>('INVITE');
@@ -84,7 +87,7 @@ export const ResendEmailPreviewModal: React.FC<ResendEmailPreviewModalProps> = (
             <div>
               <h3 className="font-bold text-slate-900 text-sm">Prévia do convite</h3>
               <p className="text-xs text-slate-500">
-                Como o voluntário verá o e-mail da escala.
+                {previewOnly ? 'Prévia aproximada. O link de confirmação é criado no envio.' : 'Como o voluntário verá o e-mail da escala.'}
               </p>
             </div>
           </div>
@@ -101,7 +104,7 @@ export const ResendEmailPreviewModal: React.FC<ResendEmailPreviewModalProps> = (
         <div className="bg-white px-5 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs">
           
           {/* Template Type Switcher */}
-          <div className="flex items-center space-x-2">
+          <div hidden={previewOnly} className={previewOnly ? 'hidden' : 'flex items-center space-x-2'}>
             <span className="text-slate-600 font-bold text-xs">Tipo:</span>
             <div className="bg-slate-100 border border-slate-200 rounded-xl p-1 flex">
               <button
@@ -145,7 +148,7 @@ export const ResendEmailPreviewModal: React.FC<ResendEmailPreviewModalProps> = (
           </div>
 
           {/* View Mode & Test Button */}
-          <div className="flex items-center space-x-2">
+          <div className={previewOnly ? 'hidden' : 'flex items-center space-x-2'}>
             <button
               onClick={handleSendTest}
               disabled={isSending}

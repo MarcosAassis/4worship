@@ -18,6 +18,8 @@ interface SettingsModalProps {
   onLeaveMinistry: () => void;
   onLogout: () => void;
   children?: React.ReactNode;
+  /** Na nuvem: o estado mostrado é o dos convites enviados com login. */
+  cloud?: boolean;
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
@@ -31,6 +33,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onLeaveMinistry,
   onLogout,
   children,
+  cloud = false,
 }) => {
   const [logoError, setLogoError] = useState<string | null>(null);
   const [logoBusy, setLogoBusy] = useState(false);
@@ -254,9 +257,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <p className="mt-0.5 text-xs text-slate-500 leading-relaxed">
                   Os convites saem pelo servidor, e a chave fica somente nele.
                 </p>
-                <p className={`mt-2 text-xs font-bold ${mailHealth?.resend ? 'text-emerald-700' : 'text-amber-700'}`}>
+                <p className={`mt-2 text-xs font-bold ${cloud ? (mailHealth?.inviteEmail === 'live' ? 'text-emerald-700' : 'text-amber-700') : mailHealth?.resend ? 'text-emerald-700' : 'text-amber-700'}`}>
                   {!mailHealth
                     ? 'Verificando…'
+                    : cloud
+                    ? mailHealth.inviteEmail === 'live'
+                      ? `Ativo · ${mailHealth.fromEmail}`
+                      : mailHealth.inviteEmail === 'simulated'
+                        ? 'Modo teste: os envios são simulados e nada sai.'
+                        : 'Desativado: nenhum convite é enviado por este servidor.'
                     : mailHealth.resend
                     ? `Ativo · ${mailHealth.fromEmail}`
                     : mailHealth.emailSending === 'disabled'

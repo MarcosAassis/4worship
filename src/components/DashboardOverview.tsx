@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { WorshipEvent, Song, User, Organization, AppTab } from '../types';
 import { UnavailabilityEditor } from './UnavailabilityEditor';
+import { todayIso } from '../services/songUpdates';
 
 interface DashboardOverviewProps {
   events: WorshipEvent[];
@@ -30,6 +31,11 @@ interface DashboardOverviewProps {
   onSelectEvent: (event: WorshipEvent) => void;
   onNavigateToTab: (tab: AppTab) => void;
   onUpdateMusician: (user: User) => void;
+  /** Na nuvem: substituições e período de restrições. */
+  extra?: React.ReactNode;
+  unavailability?: { withReason?: boolean; isLocked?: (date: string) => boolean };
+  /** Data de hoje no fuso da igreja. */
+  today?: string;
 }
 
 export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
@@ -46,6 +52,9 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
   onSelectEvent,
   onNavigateToTab,
   onUpdateMusician,
+  extra,
+  unavailability,
+  today = todayIso(),
 }) => {
   let totalPositions = 0;
   let confirmedPositions = 0;
@@ -65,12 +74,12 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
     totalPositions > 0 ? Math.round((confirmedPositions / totalPositions) * 100) : 0;
 
   const upcoming = events
-    .filter((e) => e.status !== 'COMPLETED')
+    .filter((e) => e.status !== 'COMPLETED' && e.date >= today)
     .sort((a, b) => a.date.localeCompare(b.date))
     .slice(0, 4);
 
   const attentionEvents = events.filter((e) =>
-    e.members.some((m) => m.status === 'DECLINED' || m.status === 'PENDING')
+    e.date >= today && e.members.some((m) => m.status === 'DECLINED' || m.status === 'PENDING')
   );
 
   const hour = new Date().getHours();
@@ -205,6 +214,8 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
         </button>
       </div>
 
+      {extra}
+
       <section className="rounded-2xl border border-amber-200/80 bg-white p-5 shadow-xs">
         <div className="mb-3 flex items-start justify-between gap-3">
           <div>
@@ -224,7 +235,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
             Ver equipe <ChevronRight className="h-3.5 w-3.5" />
           </button>
         </div>
-        <UnavailabilityEditor user={currentUser} onUpdate={onUpdateMusician} compact />
+        <UnavailabilityEditor user={currentUser} onUpdate={onUpdateMusician} compact {...unavailability} />
       </section>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
@@ -269,12 +280,12 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
                   <div className="shrink-0 text-right">
                     <span
                       className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                        evt.status === 'PUBLISHED'
+                        evt.status !== 'DRAFT'
                           ? 'bg-emerald-50 text-emerald-700'
                           : 'bg-amber-50 text-amber-700'
                       }`}
                     >
-                      {evt.status === 'PUBLISHED' ? 'Publicada' : 'Rascunho'}
+                      {evt.status === 'PUBLISHED' ? 'Publicada' : evt.status === 'COMPLETED' ? 'Concluída' : 'Rascunho'}
                     </span>
                     <p className="mt-1 text-[11px] text-slate-400">
                       {confirmed}/{evt.members.length} ok

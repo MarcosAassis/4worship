@@ -33,6 +33,8 @@ interface SchedulesViewProps {
   onDeleteEvent: (eventId: string) => void;
   /** Músico na nuvem: só consulta. */
   readOnly?: boolean;
+  /** Na nuvem: antes desta data não há o que publicar nem convidar. */
+  today?: string;
 }
 
 export const SchedulesView: React.FC<SchedulesViewProps> = ({
@@ -43,6 +45,7 @@ export const SchedulesView: React.FC<SchedulesViewProps> = ({
   onPreviewEmail,
   onDeleteEvent,
   readOnly = false,
+  today,
 }) => {
   const [filter, setFilter] = useState<'ALL' | 'PUBLISHED' | 'DRAFT'>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
@@ -233,11 +236,11 @@ export const SchedulesView: React.FC<SchedulesViewProps> = ({
                       </h3>
                       
                       <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
-                        evt.status === 'PUBLISHED'
+                        evt.status !== 'DRAFT'
                           ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                           : 'bg-amber-50 text-amber-700 border-amber-200'
                       }`}>
-                        {evt.status === 'PUBLISHED' ? 'Publicada' : 'Rascunho'}
+                        {evt.status === 'PUBLISHED' ? 'Publicada' : evt.status === 'COMPLETED' ? 'Concluída' : 'Rascunho'}
                       </span>
 
                       {isAllConfirmed ? (
@@ -333,7 +336,7 @@ export const SchedulesView: React.FC<SchedulesViewProps> = ({
                   {/* Secondary Tools Row */}
                   <div className="flex items-center space-x-1.5 w-full sm:w-auto justify-end">
                     
-                    {!readOnly && <button
+                    {!readOnly && !(today && evt.date < today) && <button
                       onClick={() => onPublishAndSendEmails(evt)}
                       className="flex-1 sm:flex-initial flex items-center justify-center space-x-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition touch-manipulation"
                       title="Enviar convites por e-mail para a equipe"

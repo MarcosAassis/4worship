@@ -1,6 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
-import type { AppTab, EmailNotificationLog, Organization, Song, User, UserRole, WorshipEvent } from '../types';
+import type {
+  AppTab,
+  EmailNotificationLog,
+  Organization,
+  ScheduleMember,
+  Song,
+  User,
+  UserRole,
+  WorshipEvent,
+} from '../types';
 import { AppShell } from '../components/AppShell';
 import { AuthOnboarding, type RemoteAuth } from '../components/AuthOnboarding';
 import { DashboardOverview } from '../components/DashboardOverview';
@@ -15,13 +24,26 @@ import { NewEventModal } from '../components/NewEventModal';
 import { NewSongModal } from '../components/NewSongModal';
 import { NewMusicianModal } from '../components/NewMusicianModal';
 import { SettingsModal } from '../components/SettingsModal';
-import { ResendEmailService } from '../services/resendService';
 import { SessionStore } from '../services/sessionStore';
 import { normalizeInviteCode } from '../services/inviteCode';
-import { describePublishResult } from '../services/publishResult';
+import { hasStarted, todayIn } from '../services/dates';
 import { uuid } from '../services/ids';
 import { AppTheme, applyTheme } from '../theme';
 import * as api from './db';
+import { DeviceSettings } from './DeviceSettings';
+import { InviteReport, inviteSummary } from './InviteReport';
+import { dateLocked, Periods } from './Periods';
+import { disablePush } from './push';
+import { RosterExtras } from './RosterExtras';
+import { notify, sendInvites, sendTestEmail, type InviteOutcome } from './server';
+import {
+  isOpen,
+  relevantSubstitutions,
+  SubstitutionCard,
+  SubstitutionList,
+  SubstitutionRequest,
+  type SubstitutionActions,
+} from './Substitutions';
 import { planImport } from './importData';
 import { ImportSection, type ImportResult } from './ImportSection';
 import { errorMessage, linkError, onAuth, openedFromRecovery, supabase } from './supabase';
@@ -120,6 +142,8 @@ function Cloud() {
   const { data } = store;
 
   const [currentTab, setCurrentTab] = useState<AppTab>('home');
+  const [report, setReport] = useState<{ event: WorshipEvent; outcome: InviteOutcome } | null>(null);
+  const publishing = useRef(false);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [preview, setPreview] = useState<WorshipEvent | null>(null);
   const [rsvp, setRsvp] = useState<{ eventId: string; token: string } | null>(null);
@@ -145,7 +169,26 @@ function Cloud() {
     setIsNewMusicianOpen(false);
     setIsSettingsOpen(false);
     setEmailLogs([]);
+    setReport(null);
   }, [userId, orgId]);
+
+  // Toque na notificação: abre a escala de /?eventId=.
+  const [linkedEvent, setLinkedEvent] = useState(() => new URLSearchParams(window.location.search).get('eventId'));
+  useEffect(() => {
+    const onMessage = (message: MessageEvent) => {
+      if (message.data?.type !== 'open') return;
+      setLinkedEvent(new URL(message.data.url).searchParams.get('eventId'));
+      void store.reload();
+    };
+    navigator.serviceWorker?.addEventListener('message', onMessage);
+    return () => navigator.serviceWorker?.removeEventListener('message', onMessage);
+  }, [store.reload]);
+  useEffect(() => {
+    if (!linkedEvent || !data?.events.some((e) => e.id === linkedEvent)) return;
+    setDetailId(linkedEvent);
+    setLinkedEvent(null);
+    window.history.replaceState({}, '', window.location.pathname);
+  }, [linkedEvent, data]);
 
   const songs = useMemo(() => data?.songs.filter((s) => !s.archivedAt) ?? [], [data]);
 
@@ -156,6 +199,8 @@ function Cloud() {
 
   const logout = async () => {
     await store.flushAll();
+    // A conta que sai não continua recebendo aviso neste aparelho.
+    await disablePush().catch(() => undefined);
     // Só este aparelho: os outros continuam conectados.
     const { error } = await supabase!.auth.signOut({ scope: 'local' });
     if (error) {
@@ -343,109 +388,200 @@ function Cloud() {
   const rsvpMember = rsvpEvent?.members.find((m) => m.token === rsvp?.token) ?? rsvpEvent?.members[0];
   const pendingCount = events.reduce((n, e) => n + e.members.filter((m) => m.status === 'PENDING').length, 0);
 
-  const alertLeader = async (event: WorshipEvent, eventMemberId: string, reason?: string) => {
-    const member = event.members.find((m) => m.id === eventMemberId);
-    const leader = users.find((u) => u.id === event.leaderId);
-    if (!member || !leader?.email) {
-      showToast('Recusa registrada. Avise o líder.');
-      return;
-    }
-    const subject = `Recusa na escala: ${member.user.name} (${member.instrument})`;
-    const res = await ResendEmailService.sendEmail({
-      to: leader.email,
-      subject,
-      html: ResendEmailService.generateSubstitutionAlertHtml({
-        leaderName: leader.name,
-        musicianName: member.user.name,
-        instrument: member.instrument,
-        event,
-        declineReason: reason,
-        appBaseUrl: window.location.origin,
-      }),
-    });
-    setEmailLogs((prev) => [
-      {
-        id: uuid(),
-        eventId: event.id,
-        eventTitle: event.title,
-        recipientEmail: leader.email,
-        recipientName: `${leader.name} (Líder)`,
-        type: 'SUBSTITUTION_ALERT',
-        status: res.status,
-        sentAt: new Date().toISOString(),
-        resendId: res.messageId,
-        subject,
-        htmlPreview: `Voluntário recusou: "${reason || 'Sem justificativa'}"`,
-      },
-      ...prev,
-    ]);
-    showToast(
-      res.status === 'SENT'
-        ? 'Recusa registrada. O líder foi avisado por e-mail.'
-        : 'Recusa registrada, mas nenhum e-mail saiu. Avise o líder por outro meio.',
-    );
-  };
+  const today = todayIn(org.timeZone);
 
   const respond = async (event: WorshipEvent, eventMemberId: string, status: 'CONFIRMED' | 'DECLINED', reason?: string) => {
     await store.flushEvent(event.id);
     const ok = await store.commit(() => api.respond(eventMemberId, status, reason));
     if (!ok) return false;
-    if (status === 'DECLINED') await alertLeader(event, eventMemberId, reason);
-    else showToast('Presença confirmada.');
+    if (status === 'CONFIRMED') showToast('Presença confirmada.');
+    else {
+      const sent = await notify('rsvp_declined', eventMemberId);
+      showToast(
+        sent > 0
+          ? 'Recusa registrada. A liderança recebeu uma notificação.'
+          : 'Recusa registrada. Se for em cima da hora, avise a liderança.',
+      );
+    }
     return true;
   };
 
   const publish = async (event: WorshipEvent) => {
-    if (!canManage) return;
-    await store.flushEvent(event.id);
-    const current = store.dataRef.current?.events.find((e) => e.id === event.id);
-    if (!current) return;
-    const published: WorshipEvent = { ...current, status: 'PUBLISHED' };
-    store.saveEvent(published);
-    if (!(await store.flushEvent(event.id))) return;
-
-    const logs: EmailNotificationLog[] = [];
-    const sent = new Set<string>();
-    for (const member of published.members) {
-      const subject = `Nova escala: ${published.title} (${published.date})`;
-      const res = member.user.email
-        ? await ResendEmailService.sendEmail({
-            to: member.user.email,
-            subject,
-            html: ResendEmailService.generateScheduleInviteHtml({
-              musicianName: member.user.name,
-              instrument: member.instrument,
-              event: published,
-              token: member.token,
-              organizationName: org.name,
-              churchName: org.churchName,
-              appBaseUrl: window.location.origin,
-            }),
-          })
-        : { status: 'FAILED' as const, messageId: undefined };
-      if (res.status === 'SENT') sent.add(member.id);
-      logs.push({
-        id: uuid(),
-        eventId: published.id,
-        eventTitle: published.title,
-        recipientEmail: member.user.email,
-        recipientName: member.user.name,
-        type: 'SCHEDULE_INVITE',
-        status: res.status,
-        sentAt: new Date().toISOString(),
-        resendId: res.messageId,
-        subject,
-        htmlPreview: 'Convite com setlist e confirmação.',
-      });
+    if (!canManage || publishing.current) return;
+    publishing.current = true;
+    try {
+      await store.flushEvent(event.id);
+      let current = store.dataRef.current?.events.find((e) => e.id === event.id);
+      if (!current) return;
+      if (current.date < today) return showToast('A data já passou: a escala não pode ser publicada.');
+      if (current.status === 'PUBLISHED') {
+        if (!confirm('A escala já está publicada. Enviar os convites de novo para toda a equipe?')) return;
+      } else {
+        current = { ...current, status: 'PUBLISHED' };
+        store.saveEvent(current);
+        if (!(await store.flushEvent(event.id))) return;
+      }
+      showToast('Escala publicada. Enviando convites…');
+      const outcome = await sendInvites(current.id, current.members.map((m) => m.id));
+      // O servidor marca quem foi avisado.
+      await store.reload();
+      void notify('event_published', current.id);
+      setReport({ event: current, outcome });
+      showToast(`Escala publicada. ${inviteSummary(outcome)}`);
+      if (outcome.ok) {
+        const published = current;
+        setEmailLogs((prev) => [
+          ...outcome.results.map((result): EmailNotificationLog => {
+            const member = published.members.find((m) => m.id === result.eventMemberId);
+            return {
+              id: uuid(),
+              eventId: published.id,
+              eventTitle: published.title,
+              recipientEmail: member?.user.email ?? '',
+              recipientName: member?.user.name ?? '',
+              type: 'SCHEDULE_INVITE',
+              status: result.status === 'SKIPPED' ? 'DISABLED' : result.status,
+              sentAt: new Date().toISOString(),
+              subject: `Convite: ${published.title} (${published.date})`,
+              htmlPreview: 'Convite com setlist e confirmação.',
+            };
+          }),
+          ...prev,
+        ]);
+      }
+    } finally {
+      publishing.current = false;
     }
-    const latest = store.dataRef.current?.events.find((e) => e.id === event.id);
-    if (sent.size && latest) {
-      const notifiedAt = new Date().toISOString();
-      store.saveEvent({ ...latest, members: latest.members.map((m) => (sent.has(m.id) ? { ...m, notifiedAt } : m)) });
-    }
-    setEmailLogs((prev) => [...logs, ...prev]);
-    showToast(describePublishResult(logs.map((l) => l.status)));
   };
+
+  const unpublish = async (event: WorshipEvent) => {
+    if (!confirm('Voltar para rascunho? Os links de confirmação param de funcionar até publicar de novo.')) return;
+    await store.flushEvent(event.id);
+    if (await store.commit(() => api.unpublishEvent(event.id))) showToast('A escala voltou para rascunho.');
+  };
+
+  const substitutionActions: SubstitutionActions = {
+    respond: async (item, accept) => {
+      if (!(await store.commit(() => api.respondSubstitution(item.id, accept)))) return;
+      if (accept) void notify('substitution_accepted', item.id);
+      showToast(accept ? 'Aceite registrado. Falta a liderança aprovar.' : 'Resposta registrada.');
+    },
+    decide: async (item, approve) => {
+      await store.flushEvent(item.eventId);
+      if (!(await store.commit(() => api.decideSubstitution(item.id, approve)))) return;
+      void notify('substitution_decided', item.id);
+      showToast(approve ? 'Substituição aprovada. A escala foi atualizada.' : 'Substituição recusada.');
+    },
+    cancel: async (item) => {
+      if (!confirm('Cancelar este pedido de substituição?')) return;
+      if (await store.commit(() => api.cancelSubstitution(item.id))) showToast('Pedido cancelado.');
+    },
+  };
+  const substitutionProps = {
+    events,
+    users,
+    me,
+    canManage,
+    timeZone: org.timeZone,
+    ...substitutionActions,
+  };
+  const relevant = relevantSubstitutions(data.substitutions, events, org.timeZone);
+
+  const requestSubstitution = async (eventMemberId: string, substituteId: string, reason: string) => {
+    let id = '';
+    const ok = await store.commit(async () => {
+      id = await api.requestSubstitution(eventMemberId, substituteId, reason);
+    });
+    if (ok) {
+      void notify('substitution_requested', id);
+      showToast('Pedido enviado. Agora o substituto precisa aceitar.');
+    }
+    return ok;
+  };
+
+  const unavailability = {
+    withReason: true,
+    isLocked: canManage ? undefined : (date: string) => dateLocked(data.periods, date),
+  };
+
+  const eventTop = (event: WorshipEvent) => {
+    const open = event.status === 'PUBLISHED' && !hasStarted(event, org.timeZone);
+    const requests = relevant.filter((s) => s.eventId === event.id);
+    const mine = event.members.filter(
+      (m) => open && m.userId === me.id && !data.substitutions.some((s) => s.eventMemberId === m.id && isOpen(s)),
+    );
+    if (!requests.length && !mine.length) return null;
+    return (
+      <div className="space-y-2">
+        {requests.length > 0 && <SubstitutionList items={requests} {...substitutionProps} />}
+        {mine.map((line) => (
+          <SubstitutionRequest
+            key={line.id}
+            instrument={line.instrument}
+            candidates={users.filter(
+              (u) =>
+                u.hasAccount &&
+                u.id !== me.id &&
+                !event.members.some((m) => m.userId === u.id && m.instrument === line.instrument),
+            )}
+            onSend={(substituteId, reason) => requestSubstitution(line.id, substituteId, reason)}
+          />
+        ))}
+      </div>
+    );
+  };
+
+  const memberExtras = (event: WorshipEvent) => (member: ScheduleMember) => (
+    <RosterExtras
+      member={member}
+      canManage={canManage}
+      canLink={event.status === 'PUBLISHED' && !hasStarted(event, org.timeZone)}
+      canMarkNoShow={event.status !== 'DRAFT' && event.date <= today && member.status !== 'DECLINED'}
+      onCreateLink={async () => {
+        await store.flushEvent(event.id);
+        let token = '';
+        const ok = await store.commit(async () => {
+          token = await api.createRsvpLink(member.id);
+        });
+        return ok ? `${window.location.origin}/#rsvp=${token}` : null;
+      }}
+      onRevoke={async () => {
+        if (await store.commit(() => api.revokeRsvpLinks(member.id))) showToast('Links cancelados.');
+      }}
+      onNoShow={async (value) => {
+        await store.flushEvent(event.id);
+        if (await store.commit(() => api.setNoShow(member.id, value))) {
+          showToast(value ? 'Falta registrada.' : 'Falta desfeita.');
+        }
+      }}
+    />
+  );
+
+  const homeExtra = (
+    <>
+      <SubstitutionCard items={relevant} {...substitutionProps} />
+      <Periods
+        periods={data.periods}
+        users={users}
+        me={me}
+        canManage={canManage}
+        today={today}
+        onSaveMember={store.saveMember}
+        onCreate={async (period) => {
+          const ok = await store.commit(() => api.createPeriod(org.id, period));
+          if (ok) showToast('Período aberto.');
+          return ok;
+        }}
+        onClose={(id) => void store.commit(() => api.closePeriod(id))}
+        onReopen={(id) => void store.commit(() => api.reopenPeriod(id))}
+        onDelete={(id) => {
+          if (confirm('Excluir este período? As datas já informadas continuam registradas.')) {
+            void store.commit(() => api.deletePeriod(id));
+          }
+        }}
+      />
+    </>
+  );
 
   const addSong = async (song: Song) => {
     const ok = await store.commit(() => api.insertSong(song));
@@ -539,6 +675,9 @@ function Cloud() {
             onSelectEvent={(evt) => setDetailId(evt.id)}
             onNavigateToTab={setCurrentTab}
             onUpdateMusician={store.saveMember}
+            extra={homeExtra}
+            unavailability={unavailability}
+            today={today}
           />
         )}
 
@@ -546,6 +685,7 @@ function Cloud() {
           <SchedulesView
             events={events}
             readOnly={!canManage}
+            today={today}
             onSelectEvent={(evt) => setDetailId(evt.id)}
             onOpenNewEvent={() => setIsNewEventOpen(true)}
             onPublishAndSendEmails={publish}
@@ -606,6 +746,7 @@ function Cloud() {
               }
             }}
             onRegenerateInvite={regenerate}
+            unavailability={unavailability}
           />
         )}
 
@@ -616,6 +757,7 @@ function Cloud() {
             activeOrg={org}
             onOpenSettings={() => setIsSettingsOpen(true)}
             onPreviewEmail={setPreview}
+            onSendTest={() => sendTestEmail(org.id)}
           />
         )}
       </AppShell>
@@ -638,10 +780,18 @@ function Cloud() {
           onPublishAndSendEmails={publish}
           onPreviewEmail={setPreview}
           onSimulateRsvp={(evt, token) => setRsvp({ eventId: evt.id, token })}
+          topSlot={eventTop(detail)}
+          memberExtras={memberExtras(detail)}
+          onUnpublish={canManage ? () => void unpublish(detail) : undefined}
+          today={today}
         />
       )}
 
-      {preview && <ResendEmailPreviewModal event={preview} activeOrg={org} onClose={() => setPreview(null)} />}
+      {preview && (
+        <ResendEmailPreviewModal event={preview} activeOrg={org} previewOnly onClose={() => setPreview(null)} />
+      )}
+
+      {report && <InviteReport {...report} onClose={() => setReport(null)} />}
 
       {rsvpEvent && rsvpMember && canManage && (
         <RsvpTokenPortal
@@ -723,7 +873,14 @@ function Cloud() {
           onRegenerateInvite={regenerate}
           onLeaveMinistry={() => setChoosing(true)}
           onLogout={logout}
+          cloud
         >
+          <DeviceSettings
+            timeZone={org.timeZone}
+            onChangeTimeZone={
+              canManage ? (zone) => void store.commit(() => api.updateTimeZone(org.id, zone)) : undefined
+            }
+          />
           {canManage && <ImportSection onImport={importFile} />}
         </SettingsModal>
       )}

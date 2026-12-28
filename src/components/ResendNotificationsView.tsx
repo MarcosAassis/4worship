@@ -17,6 +17,8 @@ interface ResendNotificationsViewProps {
   activeOrg: Organization;
   onOpenSettings: () => void;
   onPreviewEmail: (event: WorshipEvent) => void;
+  /** Na nuvem: o teste vai pelo servidor, só para a própria conta. */
+  onSendTest?: () => Promise<string>;
 }
 
 const STATUS_STYLES: Record<EmailNotificationLog['status'], { label: string; className: string }> = {
@@ -33,6 +35,7 @@ export const ResendNotificationsView: React.FC<ResendNotificationsViewProps> = (
   activeOrg,
   onOpenSettings,
   onPreviewEmail,
+  onSendTest,
 }) => {
   const [testEmail, setTestEmail] = useState('');
   const [selectedEventId, setSelectedEventId] = useState(events[0]?.id || '');
@@ -44,18 +47,26 @@ export const ResendNotificationsView: React.FC<ResendNotificationsViewProps> = (
     fetchApiHealth().then(setMailHealth);
   }, []);
 
-  const mailConfigured = Boolean(mailHealth?.resend);
+  const sending = onSendTest ? mailHealth?.inviteEmail : mailHealth?.emailSending;
+  const mailConfigured = onSendTest ? sending === 'live' : Boolean(mailHealth?.resend);
   const mailStatusLabel = !mailHealth
     ? 'Verificando'
     : mailConfigured
     ? 'Ativo'
-    : mailHealth.emailSending === 'disabled'
+    : sending === 'disabled'
     ? 'Desativado'
-    : mailHealth.emailSending === 'simulated'
+    : sending === 'simulated'
     ? 'Modo teste'
     : 'Indisponível';
 
   const handleSendTestScale = async () => {
+    if (onSendTest) {
+      setIsSending(true);
+      const message = await onSendTest();
+      setIsSending(false);
+      setFeedback({ type: message.startsWith('E-mail de teste enviado') ? 'success' : 'warning', message });
+      return;
+    }
     if (!testEmail) {
       alert('Informe o e-mail de destino.');
       return;
@@ -143,11 +154,11 @@ export const ResendNotificationsView: React.FC<ResendNotificationsViewProps> = (
         <div className="lg:col-span-2 bg-white border border-slate-200/90 rounded-2xl p-5 space-y-3.5 shadow-xs">
           <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
             <Send className="w-4 h-4 text-indigo-600" />
-            Enviar um convite de teste
+            {onSendTest ? 'Enviar um e-mail de teste para você' : 'Enviar um convite de teste'}
           </h3>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
+            <div hidden={Boolean(onSendTest)}>
               <label className="block text-xs font-bold text-slate-700 mb-1">E-mail</label>
               <input
                 type="email"

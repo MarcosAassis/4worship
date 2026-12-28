@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { WorshipEvent, User, Song, InstrumentType, AttendanceStatus, SetlistSong, ScheduleMember } from '../types';
 import { formatKey } from '../services/musicKeys';
+import { formatDate } from '../services/dates';
 import { KeyOptions } from './KeyOptions';
 import { safeHttpUrl } from '../services/cifraClub';
 import { CifraClubButton } from './CifraClubButton';
@@ -42,6 +43,13 @@ interface ScheduleDetailModalProps {
   readOnly?: boolean;
   currentUserId?: string;
   onRespond?: (eventMemberId: string, status: 'CONFIRMED' | 'DECLINED', reason?: string) => void;
+  /** Na nuvem: substituição da própria pessoa e pedidos deste culto. */
+  topSlot?: React.ReactNode;
+  /** Na nuvem: link e falta em cada pessoa. */
+  memberExtras?: (member: ScheduleMember) => React.ReactNode;
+  onUnpublish?: () => void;
+  /** Data de hoje no fuso da igreja: publicar antes dela não é possível. */
+  today?: string;
 }
 
 const AVAILABLE_INSTRUMENTS: InstrumentType[] = [
@@ -72,11 +80,18 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
   readOnly = false,
   currentUserId,
   onRespond,
+  topSlot,
+  memberExtras,
+  onUnpublish,
+  today,
 }) => {
   const [activeTab, setActiveTab] = useState<'members' | 'setlist' | 'info'>('members');
   
   // Sem cópia local: a janela sempre mostra a escala atual de quem a abriu.
   const currentEvent = event;
+  const past = Boolean(today && currentEvent.date < today);
+  // Data passada em escala publicada não é gravada (o banco recusa).
+  const [refusedDate, setRefusedDate] = useState<string | null>(null);
   const [declining, setDeclining] = useState<string | null>(null);
   const [reason, setReason] = useState('');
 
@@ -126,8 +141,7 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
       weeklyKey = eventTime.startsWith('0') || parseInt(eventTime.split(':')[0]) < 13 
         ? 'DOMINGO_MANHA' 
         : 'DOMINGO_NOITE';
-    } else if (dayOfWeekIdx === 3) weeklyKey = 'QUARTA';
-    else if (dayOfWeekIdx === 6) weeklyKey = 'SABADO';
+    } else weeklyKey = ['', '', 'TERCA', 'QUARTA', 'QUINTA', 'SEXTA', 'SABADO'][dayOfWeekIdx];
 
     const avail = user.weeklyAvailability?.find(a => a.day === weeklyKey);
     if (avail && avail.available === false) {
@@ -265,11 +279,11 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
                 {readOnly ? 'Escala' : 'Gerenciador de Escala'}
               </span>
               <span className={`text-[11px] font-bold px-2 py-0.5 rounded-md border ${
-                currentEvent.status === 'PUBLISHED'
+                currentEvent.status !== 'DRAFT'
                   ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                   : 'bg-amber-50 text-amber-800 border-amber-200'
               }`}>
-                {currentEvent.status === 'PUBLISHED' ? 'Publicada' : 'Rascunho'}
+                {currentEvent.status === 'PUBLISHED' ? 'Publicada' : currentEvent.status === 'COMPLETED' ? 'Concluída' : 'Rascunho'}
               </span>
             </div>
             <h2 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">
@@ -278,7 +292,7 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
               <span className="flex items-center space-x-1">
                 <Calendar className="w-3.5 h-3.5 text-slate-400" />
-                <span>{currentEvent.date}</span>
+                <span>{formatDate(currentEvent.date)}</span>
               </span>
               <span className="flex items-center space-x-1">
                 <Clock className="w-3.5 h-3.5 text-slate-400" />
@@ -339,7 +353,13 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
             </button>
           </div>
 
-          <div className={readOnly ? 'hidden' : 'flex items-center space-x-2 justify-end'}>
+          <div className={readOnly ? 'hidden' : 'flex flex-wrap items-center gap-2 justify-end'}>
+            {onUnpublish && currentEvent.status !== 'DRAFT' && (
+              <button onClick={onUnpublish} className="text-xs font-semibold text-slate-600 underline">
+                Voltar para rascunho
+              </button>
+            )}
+            {past && <span className="text-xs font-semibold text-slate-500">Data passada: não dá para publicar.</span>}
             <button
               onClick={() => onPreviewEmail(currentEvent)}
               className="text-xs bg-white hover:bg-slate-50 text-slate-700 px-3 py-1.5 rounded-xl border border-slate-200 shadow-xs font-semibold transition touch-manipulation"
@@ -347,6 +367,7 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
               Ver convite
             </button>
             <button
+              hidden={past}
               onClick={() => onPublishAndSendEmails(currentEvent)}
               className="flex items-center space-x-1.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-3.5 py-1.5 rounded-xl shadow-xs transition touch-manipulation active:scale-95"
             >
@@ -362,6 +383,8 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
           {/* TAB 1: MEMBERS / SCALE ROSTER */}
           {activeTab === 'members' && (
             <div className="space-y-4">
+
+              {topSlot}
               
               {readOnly && currentEvent.members.filter((m) => m.userId === currentUserId).map((mine) => (
                 <div key={mine.id} className="rounded-xl border border-indigo-200 bg-indigo-50 p-4 space-y-3 text-xs">
@@ -534,6 +557,7 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
                                     Motivo: {member.declineReason}
                                   </p>
                                 )}
+                              {memberExtras?.(member)}
                               {conflict && (
                                 <span className="inline-block mt-1 text-[10px] text-amber-800 bg-amber-50 border border-amber-200 px-1.5 py-0.2 rounded">
                                   ⚠️ Conflito de agenda
@@ -829,13 +853,20 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
                   <label className="block text-xs font-semibold text-slate-700 mb-1">Data</label>
                   <input
                     type="date"
-                    value={currentEvent.date}
+                    value={refusedDate ?? currentEvent.date}
                     onChange={(e) => {
-                      const upd = { ...currentEvent, date: e.target.value };
-                      onSaveEvent(upd);
+                      const date = e.target.value;
+                      const refused = Boolean(today && currentEvent.status === 'PUBLISHED' && date && date < today);
+                      setRefusedDate(refused ? date : null);
+                      if (!refused) onSaveEvent({ ...currentEvent, date });
                     }}
                     className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-indigo-500"
                   />
+                  {refusedDate && (
+                    <p role="alert" className="mt-1 text-[11px] font-semibold text-rose-700">
+                      Escala publicada não aceita data passada. A data não foi alterada.
+                    </p>
+                  )}
                 </div>
 
                 <div>

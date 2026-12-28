@@ -42,6 +42,22 @@ export function errorMessage(error: unknown): string {
     over_request_rate_limit: 'Muitas tentativas. Espere alguns minutos.',
   };
   if (known[code]) return known[code];
+  // Recusas das funções do banco (supabase/migrations).
+  const refused: Record<string, string> = {
+    past_date: 'A data já passou.',
+    future_date: 'A falta só pode ser registrada no dia do culto ou depois.',
+    period_closed: 'O período dessa data está fechado. Fale com a liderança.',
+    not_published: 'A escala não está publicada.',
+    already_declined: 'A pessoa avisou que não iria, então não conta como falta.',
+    already_requested: 'Já existe um pedido de substituição em aberto.',
+    already_scheduled: 'Essa pessoa já está escalada nessa função.',
+    invalid_substitute: 'Escolha outra pessoa da equipe, que já tenha conta.',
+    invalid_status: 'O pedido mudou. Atualize a tela.',
+    roster_changed: 'A escala mudou. Cancele este pedido.',
+    invalid_time_zone: 'Fuso horário inválido.',
+  };
+  const reason = Object.keys(refused).find((name) => message === name);
+  if (reason) return refused[reason];
   if (/last_admin/.test(message)) return 'O ministério precisa de pelo menos um administrador.';
   if (/organization_limit/.test(message)) return 'Você atingiu o limite de ministérios criados.';
   if (/member_without_account/.test(message)) return 'Só quem já tem conta pode ganhar esse papel.';

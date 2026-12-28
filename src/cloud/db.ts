@@ -1,8 +1,10 @@
 import type {
+  AvailabilityPeriod,
   AvailabilitySchedule,
   DayOfWeek,
   Organization,
   Song,
+  Substitution,
   User,
   UserRole,
   WorshipEvent,
@@ -27,6 +29,8 @@ export interface OrgData {
   /** Inclui as arquivadas, que ainda aparecem nas escalas antigas. */
   songs: Song[];
   events: WorshipEvent[];
+  periods: AvailabilityPeriod[];
+  substitutions: Substitution[];
 }
 
 const db = () => supabase!;
@@ -113,22 +117,43 @@ export async function loadOrg(orgId: string): Promise<OrgData | null> {
   const orgRow = await run<Row>(db().from('organizations').select('*').eq('id', orgId).maybeSingle());
   if (!orgRow) return null;
 
-  const [invites, members, songRows, eventRows, rosterRows, setlistRows, blocked, weekly] = await Promise.all([
+  const [
+    invites, members, songRows, eventRows, rosterRows, setlistRows, blocked, weekly,
+    // Reservado: as regras do banco só devolvem o que a conta pode ler.
+    rosterPrivate, blockedReasons, weeklyNotes, periodRows, substitutionRows, substitutionReasons,
+  ] = await Promise.all([
     run(db().from('organization_invites').select('code, updated_at').eq('organization_id', orgId)),
     all('members', orgId, '*', ['name', 'id']),
     all('songs', orgId, '*', ['title', 'id']),
     all('events', orgId, '*', ['date', 'time', 'id']),
     all('event_members', orgId, '*', ['instrument', 'id']),
     all('setlist_songs', orgId, '*', ['position', 'id']),
-    all('unavailability', orgId, 'member_id, date', ['date', 'id']),
-    all('weekly_availability', orgId, 'member_id, day, available, notes', ['member_id', 'day']),
+    all('unavailability', orgId, 'id, member_id, date', ['date', 'id']),
+    all('weekly_availability', orgId, 'member_id, day, available', ['member_id', 'day']),
+    all('roster_private', orgId, '*', ['event_member_id']),
+    all('unavailability_reasons', orgId, 'unavailability_id, reason', ['unavailability_id']),
+    all('weekly_availability_notes', orgId, 'member_id, day, notes', ['member_id', 'day']),
+    all('availability_periods', orgId, '*', ['starts_on', 'id']),
+    all('substitutions', orgId, '*', ['created_at', 'id']),
+    all('substitution_reasons', orgId, 'substitution_id, reason', ['substitution_id']),
   ]);
+
+  const reasonByBlock = new Map(blockedReasons.map((r) => [r.unavailability_id, r.reason]));
+  const privateByLine = new Map(rosterPrivate.map((r) => [r.event_member_id, r]));
+  const reasonBySubstitution = new Map(substitutionReasons.map((r) => [r.substitution_id, r.reason]));
 
   const users: User[] = members.map((row) => {
     const saved = new Map<DayOfWeek, AvailabilitySchedule>(
       weekly
         .filter((w) => w.member_id === row.id)
-        .map((w) => [w.day, { day: w.day, available: w.available, notes: w.notes ?? undefined }]),
+        .map((w) => [
+          w.day,
+          {
+            day: w.day,
+            available: w.available,
+            notes: weeklyNotes.find((n) => n.member_id === row.id && n.day === w.day)?.notes,
+          },
+        ]),
     );
     return {
       id: row.id,
@@ -143,6 +168,11 @@ export async function loadOrg(orgId: string): Promise<OrgData | null> {
         (day) => saved.get(day) ?? { day, available: true },
       ),
       blockedDates: blocked.filter((b) => b.member_id === row.id).map((b) => b.date),
+      blockedReasons: Object.fromEntries(
+        blocked
+          .filter((b) => b.member_id === row.id && reasonByBlock.has(b.id))
+          .map((b) => [b.date, reasonByBlock.get(b.id)]),
+      ),
       createdAt: row.created_at,
       hasAccount: Boolean(row.user_id),
     };
@@ -174,7 +204,8 @@ export async function loadOrg(orgId: string): Promise<OrgData | null> {
         user: userById.get(m.member_id)!,
         instrument: m.instrument,
         status: m.status,
-        declineReason: m.decline_reason ?? undefined,
+        declineReason: privateByLine.get(m.id)?.decline_reason ?? undefined,
+        noShowAt: privateByLine.get(m.id)?.no_show_at ?? undefined,
         token: m.id,
         notifiedAt: m.notified_at ?? undefined,
         respondedAt: m.responded_at ?? undefined,
@@ -203,10 +234,30 @@ export async function loadOrg(orgId: string): Promise<OrgData | null> {
       musiciansCount: users.length,
       inviteCode: invites[0]?.code ?? '',
       inviteCodeUpdatedAt: invites[0]?.updated_at ?? '',
+      timeZone: orgRow.time_zone,
     },
     users,
     songs,
     events,
+    periods: periodRows.map((p) => ({
+      id: p.id,
+      title: p.title,
+      startsOn: p.starts_on,
+      endsOn: p.ends_on,
+      closesAt: p.closes_at ?? undefined,
+      closedAt: p.closed_at ?? undefined,
+    })),
+    substitutions: substitutionRows.map((s) => ({
+      id: s.id,
+      eventId: s.event_id,
+      eventMemberId: s.event_member_id,
+      requesterId: s.requester_member_id,
+      substituteId: s.substitute_member_id,
+      instrument: s.instrument,
+      status: s.status,
+      reason: reasonBySubstitution.get(s.id),
+      createdAt: s.created_at,
+    })),
   };
 }
 
@@ -337,7 +388,8 @@ export async function saveMemberChanges(prev: User, next: User) {
     }
   }
   for (const date of changes.blocked) {
-    await mustAffect(db().from('unavailability').insert({ ...scope, date }).select('id'));
+    const reason = next.blockedReasons?.[date]?.trim() || null;
+    await mustAffect(db().from('unavailability').insert({ ...scope, date, reason }).select('id'));
   }
   for (const date of changes.unblocked) {
     await mustAffect(db().from('unavailability').delete().eq('member_id', next.id).eq('date', date).select('id'));
@@ -387,3 +439,63 @@ export async function joinOrganization(code: string, phone?: string) {
 export async function leaveOrganization(orgId: string) {
   await run(db().rpc('leave_organization', { p_organization_id: orgId }));
 }
+
+// ---------------------------------------------------------------- Fase 2
+
+export const unpublishEvent = (id: string) => run(db().rpc('unpublish_event', { p_event_id: id }));
+
+export const createRsvpLink = (eventMemberId: string) =>
+  run<string>(db().rpc('create_rsvp_link', { p_event_member_id: eventMemberId }));
+
+export const revokeRsvpLinks = (eventMemberId: string) =>
+  run(db().rpc('revoke_rsvp_links', { p_event_member_id: eventMemberId }));
+
+export const setNoShow = (eventMemberId: string, noShow: boolean) =>
+  run(db().rpc('set_no_show', { p_event_member_id: eventMemberId, p_no_show: noShow }));
+
+export const createPeriod = (orgId: string, period: Omit<AvailabilityPeriod, 'id' | 'closedAt'>) =>
+  mustAffect(
+    db()
+      .from('availability_periods')
+      .insert({
+        organization_id: orgId,
+        title: period.title,
+        starts_on: period.startsOn,
+        ends_on: period.endsOn,
+        closes_at: period.closesAt ?? null,
+      })
+      .select('id'),
+  );
+
+export const closePeriod = (id: string) =>
+  mustAffect(
+    db().from('availability_periods').update({ closed_at: new Date().toISOString() }).eq('id', id).select('id'),
+  );
+
+/** Reabrir também tira o prazo, que pode já ter passado. */
+export const reopenPeriod = (id: string) =>
+  mustAffect(db().from('availability_periods').update({ closed_at: null, closes_at: null }).eq('id', id).select('id'));
+
+export const deletePeriod = (id: string) =>
+  mustAffect(db().from('availability_periods').delete().eq('id', id).select('id'));
+
+export const requestSubstitution = (eventMemberId: string, substituteId: string, reason: string) =>
+  run<string>(
+    db().rpc('request_substitution', {
+      p_event_member_id: eventMemberId,
+      p_substitute_member_id: substituteId,
+      p_reason: reason || null,
+    }),
+  );
+
+export const respondSubstitution = (id: string, accept: boolean) =>
+  run(db().rpc('respond_substitution', { p_substitution_id: id, p_accept: accept }));
+
+export const decideSubstitution = (id: string, approve: boolean) =>
+  run(db().rpc('decide_substitution', { p_substitution_id: id, p_approve: approve }));
+
+export const cancelSubstitution = (id: string) =>
+  run(db().rpc('cancel_substitution', { p_substitution_id: id }));
+
+export const updateTimeZone = (orgId: string, timeZone: string) =>
+  mustAffect(db().from('organizations').update({ time_zone: timeZone }).eq('id', orgId).select('id'));

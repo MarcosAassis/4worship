@@ -27,6 +27,8 @@ interface MusiciansViewProps {
   canEditMember?: (member: User) => boolean;
   /** Só para administradores, na nuvem. */
   onChangeRole?: (member: User, role: UserRole) => void;
+  /** Na nuvem: motivo nas datas bloqueadas e trava do período fechado. */
+  unavailability?: { withReason?: boolean; isLocked?: (date: string) => boolean };
 }
 
 const ALL_FUNCTIONS: InstrumentType[] = [
@@ -56,6 +58,7 @@ export const MusiciansView: React.FC<MusiciansViewProps> = ({
   onRegenerateInvite,
   canEditMember,
   onChangeRole,
+  unavailability,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [instrumentFilter, setInstrumentFilter] = useState<string>('ALL');
@@ -158,6 +161,8 @@ export const MusiciansView: React.FC<MusiciansViewProps> = ({
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {filteredMusicians.map(musician => {
           const scalesCount = getMusicianScaleCount(musician.id);
+          // Só chega para a liderança e a própria pessoa.
+          const noShows = events.filter(e => e.members.some(m => m.userId === musician.id && m.noShowAt)).length;
           const cleanPhone = musician.phone ? musician.phone.replace(/\D/g, '') : null;
           const canEditAvailability = canManage || musician.id === currentUserId;
           const canEdit = canManage && (canEditMember?.(musician) ?? true);
@@ -193,6 +198,12 @@ export const MusiciansView: React.FC<MusiciansViewProps> = ({
                     {scalesCount} {scalesCount === 1 ? 'escala' : 'escalas'}
                   </span>
                 </div>
+
+                {noShows > 0 && (
+                  <p className="mt-2 text-xs font-bold text-rose-700">
+                    {noShows} {noShows === 1 ? 'falta sem aviso' : 'faltas sem aviso'}
+                  </p>
+                )}
 
                 {/* Contact: Email & WhatsApp & Phone */}
                 <div className="space-y-2 text-xs text-slate-600 mt-3 pt-3 border-t border-slate-100">
@@ -354,7 +365,7 @@ export const MusiciansView: React.FC<MusiciansViewProps> = ({
                   </div>
 
                   {canEditAvailability ? (
-                    <UnavailabilityEditor user={musician} onUpdate={onUpdateMusician} />
+                    <UnavailabilityEditor user={musician} onUpdate={onUpdateMusician} {...unavailability} />
                   ) : musician.blockedDates && musician.blockedDates.length > 0 ? (
                     <div className="mt-2 text-xs text-amber-900 bg-amber-50 border border-amber-200 p-2 rounded-lg">
                       Datas bloqueadas:{' '}
@@ -363,7 +374,8 @@ export const MusiciansView: React.FC<MusiciansViewProps> = ({
                         .sort()
                         .map((iso) => {
                           const [y, m, d] = iso.split('-');
-                          return `${d}/${m}/${y}`;
+                          const reason = musician.blockedReasons?.[iso];
+                          return `${d}/${m}/${y}${reason ? ` (${reason})` : ''}`;
                         })
                         .join(', ')}
                     </div>

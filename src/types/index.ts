@@ -46,6 +46,8 @@ export interface User {
   createdAt: string;
   /** Na nuvem: falso para quem foi cadastrado pelo líder e ainda não criou conta. */
   hasAccount?: boolean;
+  /** Motivo de cada data bloqueada: só chega para a liderança e a própria pessoa. */
+  blockedReasons?: Record<string, string>;
 }
 
 export interface Organization {
@@ -59,6 +61,8 @@ export interface Organization {
   /** Código único que o líder envia para a equipe entrar no ministério. */
   inviteCode: string;
   inviteCodeUpdatedAt: string;
+  /** Fuso da igreja (na nuvem). */
+  timeZone?: string;
 }
 
 export interface Song {
@@ -99,6 +103,32 @@ export interface ScheduleMember {
   token: string; // Token único para RSVP direto sem login via e-mail Resend
   notifiedAt?: string;
   respondedAt?: string;
+  /** Falta registrada pela liderança (não veio e não avisou). */
+  noShowAt?: string;
+}
+
+export interface AvailabilityPeriod {
+  id: string;
+  title: string;
+  startsOn: string;
+  endsOn: string;
+  closesAt?: string;
+  closedAt?: string;
+}
+
+export type SubstitutionStatus = 'PENDING' | 'ACCEPTED' | 'APPROVED' | 'REJECTED' | 'DECLINED' | 'CANCELLED';
+
+export interface Substitution {
+  id: string;
+  eventId: string;
+  eventMemberId: string;
+  requesterId: string;
+  substituteId: string;
+  instrument: string;
+  status: SubstitutionStatus;
+  /** Só chega para a liderança e para quem pediu. */
+  reason?: string;
+  createdAt: string;
 }
 
 export interface WorshipEvent {
