@@ -33,7 +33,7 @@ Código analisado: commit `8fd23fd`, em 28/12/2026. Comparado com a análise pú
 
 ### Outros defeitos
 
-- **Tom:** a transposição altera nomes de partes entre colchetes. Com +2, `[Coro]` vira `[Doro]` e `[Final]` vira `[Ginal]` (testado). Tons menores não são tratados, e acordes sem colchetes não mudam.
+- **Tom:** a transposição altera nomes de partes entre colchetes. Com +2, `[Coro]` vira `[Doro]` e `[Final]` vira `[Ginal]` (testado). Deixa de existir com a mudança das cifras (Fase 0.5).
 - **Publicar pela janela da escala:** a janela guarda uma cópia antiga. Uma edição logo depois tende a voltar a escala para rascunho (leitura do código).
 - **Convites:** o app avisa que foram enviados mesmo quando algum envio falha.
 - **Nova escala:** data fixa em 13/09/2026, já no passado, e textos pré-preenchidos.
@@ -57,7 +57,7 @@ Código analisado: commit `8fd23fd`, em 28/12/2026. Comparado com a análise pú
 | Assinatura e planos | não | sim |
 | App nas lojas | não | sim |
 
-Seu ponto forte é o **repertório**. Venda por ele: "a escala já vem com as músicas, o tom e a cifra". O concorrente mais próximo nisso é o LouveApp, não o Louve.
+Seu ponto forte é o **repertório**. Venda por ele: "a escala já vem com as músicas, o tom e o link da cifra". O concorrente mais próximo nisso é o LouveApp, não o Louve.
 
 ## 3. Plano de melhorias
 
@@ -67,6 +67,18 @@ Mantenha React, Vite e Express, sem reescrever as telas. Adicione o **Supabase**
 
 1. Revisão de segurança do servidor e da demonstração.
 2. Atualizar as dependências.
+
+### Fase 0.5: cifras pelo Cifra Club (decidido, ainda não aplicado)
+
+O app deixa de exibir e guardar cifras. Cada música terá um botão **Abrir no Cifra Club**.
+
+1. No repertório, trocar o painel de cifra e a mudança de tom pelo botão.
+2. No cadastro de música, remover o campo de cifra completa e manter o link do Cifra Club.
+3. Usar o mesmo botão na escala, no convite e no e-mail.
+4. Sem link cadastrado, o botão abre a pesquisa do Cifra Club com artista e música.
+5. Remover o código de transposição que sobrar. O tom de cada música continua sendo registrado.
+
+**Pronto quando:** nenhuma tela mostrar cifra e toda música tiver o botão.
 
 ### Fase 1: base real
 
@@ -83,7 +95,7 @@ Mantenha React, Vite e Express, sem reescrever as telas. Adicione o **Supabase**
 2. Restrições com período de envio.
 3. Substituição: pedido, aceite e aprovação.
 4. App instalável no celular (PWA) com notificações.
-5. Correções de tom, datas e publicação.
+5. Correções de datas e publicação.
 
 **Pronto quando:** uma igreja conhecida usar um mês inteiro. **Faça esse piloto antes de cobrar.**
 
@@ -106,6 +118,6 @@ Publicar na App Store e no Google Play (o Capacitor reaproveita o código web), 
 ## 4. Cuidados
 
 - Não copie nome, visual, textos ou código do Louve.
-- Cifras e letras têm direitos autorais: ofereça links e deixe claro nos termos que o conteúdo colado é responsabilidade da igreja. Vale confirmar com um advogado.
+- Cifras e letras têm direitos autorais: o app só oferece o link, sem copiar o conteúdo.
 - Confira os termos das APIs do Spotify e do YouTube para uso comercial.
 - Dados ligados à religião são sensíveis pela LGPD.
