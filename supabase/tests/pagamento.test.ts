@@ -26,6 +26,7 @@ test('assinar, receber avisos, cancelar ao apagar igreja e conta', async () => {
     STRIPE_PRICE_UNLIMITED: 'price_full',
     STRIPE_PRICE_UP_TO_25_YEARLY: 'price_25_ano',
     STRIPE_PRICE_UNLIMITED_QUARTERLY: 'price_full_tri',
+    STRIPE_PRICE_UNLIMITED_SEMIANNUAL: 'price_errado',
     BILLING_SERVER_SECRET: SECRET,
   });
   sql(`select private.set_billing_secret('${SECRET}')`);
@@ -73,6 +74,8 @@ test('assinar, receber avisos, cancelar ao apagar igreja e conta', async () => {
     assert.equal((await post('/billing/checkout', { ...body, period: 'weekly' }, admin.token)).status, 400);
     const none = await post('/billing/checkout', { ...body, period: 'semiannual' }, admin.token);
     assert.equal(none.body.error, 'period_unavailable');
+    const wrong = await post('/billing/checkout', { ...body, plan: 'unlimited', period: 'semiannual' }, admin.token);
+    assert.equal(wrong.body.error, 'period_unavailable');
     assert.equal(fake.sessions.length, 0);
 
     // Dois cliques: um cliente só e uma tela de pagamento aberta.
@@ -100,6 +103,16 @@ test('assinar, receber avisos, cancelar ao apagar igreja e conta', async () => {
     assert.deepEqual([account(church.id), period(church.id)], ['trialing|up_to_25|true', 'yearly']);
     assert.equal((await post('/billing/checkout', body, admin.token)).body.error, 'already_subscribed');
     assert.match((await post('/billing/portal', body, admin.token)).body.url, /^https:\/\/portal\./);
+    // Portal com regras próprias: o teste continua e a redução fica para o fim do período.
+    assert.equal((await post('/billing/portal', body, admin.token)).status, 200);
+    assert.equal(fake.configurations.length, 1);
+    const [rules] = fake.configurations;
+    assert.equal(fake.portals.at(-1).configuration, rules.id);
+    const change = rules.features.subscription_update;
+    assert.equal(change.trial_update_behavior, 'continue_trial');
+    assert.equal(change.proration_behavior, 'always_invoice');
+    assert.equal(change.schedule_at_period_end.conditions.length, 2);
+    assert.deepEqual(change.products.flatMap((p: any) => p.prices).sort(), ['price_25', 'price_25_ano', 'price_full', 'price_full_tri']);
 
     // Aviso repetido ou fora de ordem: vale o que o Stripe diz agora.
     sub.status = 'active';
@@ -235,6 +248,18 @@ test('assinar, receber avisos, cancelar ao apagar igreja e conta', async () => {
     assert.equal(fake.refunds.length, before + 1);
     assert.equal([...fake.cards.values()].includes(sneaky.customer), false);
 
+    // Stripe recusa a troca de plano: o portal abre sem ela, nunca com a configuração padrão.
+    ok(await owner.rpc('set_member_role', { p_member_id: extraAdmin, p_role: 'ADMIN' }));
+    assert.equal((await post('/billing/checkout', body, church.who.musico2.token)).status, 200);
+    const payer = fake.subscribe(fake.sessions.at(-1)!, { status: 'active' });
+    assert.equal(await hook('customer.subscription.created', { id: payer.id }), 200);
+    fake.configurations.length = 0;
+    delete process.env.STRIPE_PRICE_UNLIMITED_QUARTERLY; // muda as regras: outra configuração
+    fake.refusingSwitch = true;
+    assert.equal((await post('/billing/portal', body, church.who.musico2.token)).status, 200);
+    assert.equal(fake.portals.at(-1).configuration, fake.configurations[0].id);
+    assert.equal(fake.configurations[0].features.subscription_update.enabled, false);
+
     // Igreja apagada: cancela na hora. Se o Stripe falhar, fica na fila.
     ok(await owner.rpc('delete_organization', { p_organization_id: church.id, p_confirm_name: `Igreja pag ${run}` }));
     fake.failing = true;
@@ -245,7 +270,7 @@ test('assinar, receber avisos, cancelar ao apagar igreja e conta', async () => {
     fake.failing = false;
     assert.equal((await post('/billing/sync', {})).status, 202);
     await processBillingJobs(factory);
-    assert.deepEqual([second.status, mineNow.status, mineToo.status], ['canceled', 'canceled', 'canceled']);
+    assert.deepEqual([second.status, mineNow.status, mineToo.status, payer.status], ['canceled', 'canceled', 'canceled', 'canceled']);
     assert.equal(sql('select count(*) from private.billing_jobs'), '0');
 
     // Aviso de uma igreja que já não existe (pagamento concluído depois de apagada).

@@ -5,6 +5,7 @@ import Stripe from 'stripe';
 import { fail, session } from './authApi';
 import { clientIp, consumeRateLimit } from './rateLimit';
 import { billingConfig, PERIOD_IDS, planOfPrice, type BillingConfig, type Period } from './services/billing';
+import { portalConfiguration, verifiedOffer } from './services/stripeSetup';
 import { supabaseFetch } from './services/supabaseUser';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -344,9 +345,10 @@ export function createBillingRouter(makeStripe: StripeFactory = defaultStripe): 
       if ((plan !== 'up_to_25' && plan !== 'unlimited') || !PERIOD_IDS.includes(period)) {
         return fail(res, 400, 'invalid_request', 'Requisição inválida.');
       }
-      const price = config.prices[plan][period];
-      if (!price) return fail(res, 409, 'period_unavailable', 'Este período não está disponível.');
       const stripe = makeStripe(config);
+      // Só vende o que o Stripe vai cobrar como o anunciado.
+      const price = (await verifiedOffer(config, stripe)).prices[plan][period];
+      if (!price) return fail(res, 409, 'period_unavailable', 'Este período não está disponível.');
       await serialize(`org:${organizationId}`, async () => {
         // Lê de novo: o pedido anterior pode ter acabado de criar o cliente.
         const context = await load();
@@ -435,7 +437,9 @@ export function createBillingRouter(makeStripe: StripeFactory = defaultStripe): 
       // O portal mostra o cartão: só o do próprio administrador que paga.
       if (!found.context.is_payer || !found.context.customer_id) return none();
       try {
-        const portal = await makeStripe(found.config).billingPortal.sessions.create({
+        const stripe = makeStripe(found.config);
+        const portal = await stripe.billingPortal.sessions.create({
+          configuration: await portalConfiguration(found.config, stripe),
           customer: found.context.customer_id,
           return_url: `${found.config.siteUrl}/?billing=portal`,
           locale: 'pt-BR',

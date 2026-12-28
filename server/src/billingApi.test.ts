@@ -2,6 +2,7 @@ import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
+import type Stripe from 'stripe';
 import { createMusicApiApp } from './api';
 import { billingConfig, offeredPeriods, planOfPrice } from './services/billing';
 
@@ -16,7 +17,21 @@ const ENV = {
   BILLING_SERVER_SECRET: 's'.repeat(32),
 };
 const saved = { ...process.env };
-const server = http.createServer(createMusicApiApp());
+// Stripe de mentira para a saúde do servidor: os preços deste arquivo conferem com o anunciado.
+const PRICES: Record<string, [number, string]> = {
+  price_25: [1990, 'month'],
+  price_full: [4000, 'month'],
+  price_full_ano: [39900, 'year'],
+};
+const stripe = {
+  prices: {
+    retrieve: async (id: string) => ({
+      active: true, currency: 'brl', billing_scheme: 'per_unit', product: `prod_${id}`, unit_amount: PRICES[id][0],
+      recurring: { interval: PRICES[id][1], interval_count: 1, usage_type: 'licensed' },
+    }),
+  },
+} as unknown as Stripe;
+const server = http.createServer(createMusicApiApp(undefined, undefined, () => stripe));
 let base = '';
 before(async () => {
   for (const name of Object.keys(ENV)) delete process.env[name];

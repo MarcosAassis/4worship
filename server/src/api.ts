@@ -9,8 +9,9 @@ import {
 import { clientIp, consumeRateLimit, trustProxyHops } from './rateLimit';
 import { originAllowed } from './cors';
 import { createDataRouter } from './dataStore';
-import { createBillingRouter, type StripeFactory } from './billingApi';
-import { billingConfig, offeredPeriods } from './services/billing';
+import { createBillingRouter, defaultStripe, type StripeFactory } from './billingApi';
+import { billingConfig, offeredPeriods, type BillingConfig } from './services/billing';
+import { verifiedOffer } from './services/stripeSetup';
 import { accountEmailMode, createAuthRouter, type Senders } from './authApi';
 import { pushConfig } from './services/push';
 import { supabaseConfig } from './services/supabaseUser';
@@ -34,10 +35,21 @@ function jsonErrorHandler(error: unknown, _req: Request, res: Response, next: Ne
   res.status(500).json({ error: 'internal_error', message: 'Erro interno. Tente novamente.' });
 }
 
-export function createMusicApiRouter(service = MusicSearchService.fromEnv()): Router {
+/** A saúde do servidor não espera o Stripe: depois de um instante, responde sem os períodos. */
+async function billingPeriods(config: BillingConfig, makeStripe: StripeFactory) {
+  let timer: NodeJS.Timeout | undefined;
+  const offer = await Promise.race([
+    verifiedOffer(config, makeStripe(config)),
+    new Promise<null>((resolve) => (timer = setTimeout(resolve, 2500, null))),
+  ]);
+  clearTimeout(timer);
+  return offer ? offeredPeriods(offer.prices) : undefined;
+}
+
+export function createMusicApiRouter(service = MusicSearchService.fromEnv(), makeStripe = defaultStripe): Router {
   const router = Router();
 
-  const healthPayload = (req: Request) => {
+  const healthPayload = async (req: Request) => {
     const emailSending = emailSendingMode(req);
     const billing = billingConfig();
     return {
@@ -52,16 +64,24 @@ export function createMusicApiRouter(service = MusicSearchService.fromEnv()): Ro
       inviteEmail: accountEmailMode(req),
       push: Boolean(supabaseConfig() && pushConfig()),
       billing: Boolean(billing),
-      billingPeriods: billing ? offeredPeriods(billing.prices) : undefined,
+      billingPeriods: billing ? await billingPeriods(billing, makeStripe) : undefined,
     };
   };
 
-  router.get('/health', (req, res) => {
-    res.json(healthPayload(req));
+  router.get('/health', async (req, res, next) => {
+    try {
+      res.json(await healthPayload(req));
+    } catch (error) {
+      next(error);
+    }
   });
 
-  router.get('/music/health', (req, res) => {
-    res.json(healthPayload(req));
+  router.get('/music/health', async (req, res, next) => {
+    try {
+      res.json(await healthPayload(req));
+    } catch (error) {
+      next(error);
+    }
   });
 
   router.get('/music/search', async (req, res) => {
@@ -161,7 +181,7 @@ export function createMusicApiApp(service?: MusicSearchService, senders?: Sender
   app.use(createBillingRouter(stripe));
   app.use(express.json({ limit: '800kb' }));
   app.use(createAuthRouter(senders));
-  app.use(createMusicApiRouter(service ?? MusicSearchService.fromEnv()));
+  app.use(createMusicApiRouter(service ?? MusicSearchService.fromEnv(), stripe));
   app.use(jsonErrorHandler);
   return app;
 }

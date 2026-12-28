@@ -176,7 +176,7 @@ Sem as variáveis abaixo, o pagamento fica desligado. Os **limites** têm uma ch
    O valor é o total do período (o anual de R$ 199,00 é um preço de R$ 199,00 por ano, não 12 parcelas).
 4. Em cada preço, copie o código que começa com `price_` (não o `prod_`).
 
-O app mostra os valores da tabela e o Stripe cobra o valor do preço cadastrado: confira na tela de pagamento, em teste, o valor e o intervalo de cada um.
+O servidor confere cada preço (valor, BRL, intervalo, ativo). Um preço errado ou repetido não é oferecido, e o log do Render diz qual variável corrigir.
 
 Não configure o teste grátis no produto: o servidor cuida disso.
 
@@ -195,11 +195,16 @@ Depois de criar, copie o **Signing secret** (`whsec_...`).
 
 ### 8.3 Portal do cliente
 
-Em **Settings > Billing > Customer portal**:
+Não configure a troca de plano no painel: o servidor cria a própria configuração do portal pela API e a usa sempre (a padrão do Stripe encerra o teste grátis e cobra na hora quando alguém troca de plano). Nela:
 
-1. Ligue: atualizar forma de pagamento, ver faturas e **cancelar** a assinatura (no fim do período).
-2. Ligue **Customers can switch plans** e inclua os dois produtos com todos os preços configurados no Render (e só eles). É por aqui que se muda de plano ou de período. Confira em teste quando o portal cobra a troca e o que acontece com uma assinatura ainda no teste grátis.
-3. Desligue a alteração de quantidade. Salve. No modo real é preciso salvar de novo.
+- dá para atualizar o cartão, ver faturas, cancelar no fim do período e trocar de plano ou período (só entre os preços aprovados pelo servidor, passo 8.5);
+- **valor maior** com o mesmo período ou um período mais longo: vale e é cobrado na hora, descontado o que não foi usado;
+- **valor menor ou período mais curto:** fica agendado para o fim do período em curso;
+- **no teste grátis** (ou antes da primeira cobrança de quem assumiu um período pago): o teste continua e nada é cobrado antes da data prevista.
+
+Se o Stripe recusar essa configuração, o portal abre sem a troca de plano e o log do Render mostra `portal sem troca de plano`. Confira em teste cada caso acima.
+
+**Arrependimento:** os termos dão 7 dias, contados da primeira cobrança, para desistir e receber de volta. O pedido chega por e-mail e o estorno é feito à mão no painel do Stripe.
 
 Em **Settings > Billing > Subscriptions and emails**, escolha o que acontece quando as tentativas de cobrança acabam: **cancelar a assinatura**. Enquanto o Stripe tenta de novo, a igreja mantém o plano.
 
@@ -229,7 +234,7 @@ Apague a consulta do editor depois.
 | `STRIPE_PRICE_UNLIMITED_YEARLY` | o `price_...` de R$ 399,00 (ano) |
 | `BILLING_SERVER_SECRET` | o mesmo texto do passo 8.4 |
 
-Os dois preços mensais são obrigatórios. Os outros seis são opcionais: sem a variável, aquele período não aparece no app. Não apague a variável de um preço que ainda tem assinantes: o servidor deixaria de reconhecer o plano das assinaturas novas feitas com ele e das trocas para ele.
+Os dois preços mensais são obrigatórios. Os outros seis são opcionais: sem a variável, ou com um preço que não confere, aquele período não aparece no app (a correção leva até 10 minutos para valer, ou reinicie o serviço). Não apague a variável de um preço que ainda tem assinantes: o servidor deixaria de reconhecer o plano das assinaturas novas feitas com ele e das trocas para ele.
 
 `FRONTEND_URL`, `SUPABASE_URL` e `SUPABASE_PUBLISHABLE_KEY` (passo 5) também são obrigatórias. Essas chaves ficam só no Render: nunca no Vercel nem no GitHub.
 

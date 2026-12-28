@@ -10,7 +10,21 @@ export function fakeStripe() {
   const schedules = new Set<string>();
   const invoices: { id: string; subscription: string; amount_paid: number; intent: string }[] = [];
   const refunds: string[] = [];
-  const state = { failing: false, failingCancel: false };
+  const configurations: any[] = [];
+  const portals: any[] = [];
+  const price = (unit_amount: number, interval: string, interval_count: number, product: string) => ({
+    active: true, currency: 'brl', billing_scheme: 'per_unit', unit_amount, product,
+    recurring: { interval, interval_count, usage_type: 'licensed' },
+  });
+  const prices = new Map<string, any>([
+    ['price_25', price(1990, 'month', 1, 'prod_25')],
+    ['price_25_ano', price(19900, 'year', 1, 'prod_25')],
+    ['price_full', price(4000, 'month', 1, 'prod_full')],
+    ['price_full_tri', price(10990, 'month', 3, 'prod_full')],
+    // Cadastrado errado: mensal no lugar do semestral.
+    ['price_errado', price(20990, 'month', 1, 'prod_full')],
+  ]);
+  const state = { failing: false, failingCancel: false, refusingSwitch: false };
   const missing = () => Object.assign(new Error('No such object'), { code: 'resource_missing' });
   const check = () => {
     if (state.failing) throw new Error('Stripe fora do ar');
@@ -88,7 +102,25 @@ export function fakeStripe() {
         expire: async (id: string) => Object.assign(sessions.find((s) => s.id === id)!, { status: 'expired' }),
       },
     },
-    billingPortal: { sessions: { create: async () => ({ url: 'https://portal.example/x' }) } },
+    prices: { retrieve: async (id: string) => structuredClone(find(prices, id)) },
+    billingPortal: {
+      sessions: {
+        create: async (params: object) => {
+          portals.push(params);
+          return { url: 'https://portal.example/x' };
+        },
+      },
+      configurations: {
+        list: async () => ({ data: configurations }),
+        create: async (params: any) => {
+          check();
+          if (state.refusingSwitch && params.features.subscription_update.enabled) throw new Error('portal recusado');
+          const created = { id: `bpc_${++n}`, ...params };
+          configurations.push(created);
+          return created;
+        },
+      },
+    },
   };
 
   /** O que o Stripe faria quando a pessoa termina de pagar. */
@@ -115,5 +147,5 @@ export function fakeStripe() {
     return sub;
   }
 
-  return Object.assign(state, { stripe: stripe as unknown as Stripe, customers, cards, subs, sessions, schedules, invoices, refunds, subscribe });
+  return Object.assign(state, { stripe: stripe as unknown as Stripe, customers, cards, subs, sessions, schedules, invoices, refunds, configurations, portals, subscribe });
 }

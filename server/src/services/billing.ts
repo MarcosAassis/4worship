@@ -36,6 +36,8 @@ export interface BillingConfig {
   project: string;
 }
 
+const repeated = new Set<string>();
+
 /** null = pagamento desligado (variável faltando ou inválida). Os preços mensais são obrigatórios. */
 export function billingConfig(): BillingConfig | null {
   const env = (name: string) => (process.env[name] || '').trim();
@@ -46,8 +48,14 @@ export function billingConfig(): BillingConfig | null {
   for (const plan of PLAN_IDS) {
     for (const period of PERIOD_IDS) {
       const price = env(priceVariable(plan, period));
+      if (!price) continue;
       // O mesmo preço em duas variáveis é engano: vale só a primeira.
-      if (!price || used.has(price)) continue;
+      if (used.has(price)) {
+        const name = priceVariable(plan, period);
+        if (!repeated.has(name)) console.error(`[billing] ${name} repete o preço de outra variável e é ignorada.`);
+        repeated.add(name);
+        continue;
+      }
       used.add(price);
       prices[plan][period] = price;
     }
