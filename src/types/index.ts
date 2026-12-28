@@ -69,8 +69,6 @@ export interface Song {
   cifraClubUrl?: string;
   youtubeUrl?: string;
   spotifyUrl?: string;
-  lyrics?: string;
-  chords?: string;
   tags: string[];
   technicalNotes?: string;
   organizationId: string;
@@ -124,7 +122,8 @@ export interface EmailNotificationLog {
   recipientEmail: string;
   recipientName: string;
   type: 'SCHEDULE_INVITE' | 'SUBSTITUTION_ALERT' | 'CONFIRMATION_RECEIPT';
-  status: 'SENT' | 'FAILED' | 'QUEUED';
+  /** SIMULATED e DISABLED: nenhum e-mail saiu. */
+  status: 'SENT' | 'FAILED' | 'SIMULATED' | 'DISABLED' | 'QUEUED';
   sentAt: string;
   resendId?: string;
   subject: string;

@@ -39,15 +39,29 @@ import { SessionStore } from './services/sessionStore';
 import { generateInviteCode } from './services/inviteCode';
 import { AppTheme, applyTheme } from './theme';
 
+function describePublishResult(statuses: EmailNotificationLog['status'][]): string {
+  const total = statuses.length;
+  const count = (wanted: EmailNotificationLog['status']) => statuses.filter((s) => s === wanted).length;
+  const sent = count('SENT');
+
+  if (total === 0) return 'Escala publicada. Ninguém escalado para receber convite.';
+  if (sent === total) return `Escala publicada. Convites enviados: ${sent}.`;
+  if (count('DISABLED') === total) {
+    return 'Escala publicada. O envio de e-mail está desativado: nenhum convite foi enviado.';
+  }
+  if (count('SIMULATED') === total) {
+    return 'Escala publicada. Modo teste: nenhum convite foi enviado.';
+  }
+  if (sent === 0) return 'Escala publicada, mas nenhum convite foi enviado.';
+  return `Escala publicada. Só ${sent} de ${total} convites foram enviados.`;
+}
+
 export default function App() {
   const persisted = SessionStore.load();
   const [organizations, setOrganizations] = useState<Organization[]>(
     () => SessionStore.mergeOrganizations(INITIAL_ORGANIZATIONS)
   );
-  const [users, setUsers] = useState<User[]>(() => {
-    SessionStore.seedDemoAccounts(INITIAL_USERS);
-    return SessionStore.mergeUsers(INITIAL_USERS);
-  });
+  const [users, setUsers] = useState<User[]>(() => SessionStore.mergeUsers(INITIAL_USERS));
 
   const restoredUser = persisted.sessionUserId
     ? SessionStore.mergeUsers(INITIAL_USERS).find((u) => u.id === persisted.sessionUserId) ?? null
@@ -190,20 +204,12 @@ export default function App() {
   };
 
   const handlePublishAndSendEmails = async (event: WorshipEvent) => {
-    const updatedMembers = event.members.map((m) => ({
-      ...m,
-      notifiedAt: new Date().toISOString(),
-    }));
-
-    const publishedEvent: WorshipEvent = {
-      ...event,
-      status: 'PUBLISHED',
-      members: updatedMembers,
-    };
+    const publishedEvent: WorshipEvent = { ...event, status: 'PUBLISHED' };
 
     handleSaveEvent(publishedEvent);
 
     const newLogs: EmailNotificationLog[] = [];
+    const sentMemberIds = new Set<string>();
 
     for (const member of event.members) {
       const html = ResendEmailService.generateScheduleInviteHtml({
@@ -222,6 +228,8 @@ export default function App() {
         html: html,
       });
 
+      if (res.status === 'SENT') sentMemberIds.add(member.id);
+
       newLogs.push({
         id: `log_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
         eventId: publishedEvent.id,
@@ -229,7 +237,7 @@ export default function App() {
         recipientEmail: member.user.email,
         recipientName: member.user.name,
         type: 'SCHEDULE_INVITE',
-        status: res.success ? 'SENT' : 'FAILED',
+        status: res.status,
         sentAt: new Date().toISOString(),
         resendId: res.messageId,
         subject: `Nova escala: ${publishedEvent.title} (${publishedEvent.date})`,
@@ -237,8 +245,17 @@ export default function App() {
       });
     }
 
+    // Marca como avisado só quem recebeu e-mail, sem desfazer edições feitas durante o envio.
+    const notifiedAt = new Date().toISOString();
+    const markNotified = (target: WorshipEvent): WorshipEvent => ({
+      ...target,
+      members: target.members.map((m) => (sentMemberIds.has(m.id) ? { ...m, notifiedAt } : m)),
+    });
+    setEvents((prev) => prev.map((e) => (e.id === event.id ? markNotified(e) : e)));
+    setSelectedDetailEvent((prev) => (prev?.id === event.id ? markNotified(prev) : prev));
+
     setEmailLogs((prev) => [...newLogs, ...prev]);
-    showToast(`Escala publicada. ${event.members.length} convites enviados.`);
+    showToast(describePublishResult(newLogs.map((log) => log.status)));
   };
 
   const handleUpdateRsvpStatus = async (
@@ -296,7 +313,7 @@ export default function App() {
         recipientEmail: leader.email,
         recipientName: `${leader.name} (Líder)`,
         type: 'SUBSTITUTION_ALERT',
-        status: res.success ? 'SENT' : 'FAILED',
+        status: res.status,
         sentAt: new Date().toISOString(),
         resendId: res.messageId,
         subject: `Recusa na escala: ${targetMember.user.name} (${targetMember.instrument})`,
@@ -304,7 +321,11 @@ export default function App() {
       };
 
       setEmailLogs((prev) => [newAlertLog, ...prev]);
-      showToast('Recusa registrada. O líder foi avisado.');
+      showToast(
+        res.status === 'SENT'
+          ? 'Recusa registrada. O líder foi avisado por e-mail.'
+          : 'Recusa registrada, mas nenhum e-mail saiu. Avise o líder por outro meio.'
+      );
     } else {
       showToast('Presença confirmada.');
     }
@@ -353,6 +374,10 @@ export default function App() {
   const orgEvents = activeOrg ? events.filter((e) => e.organizationId === activeOrg.id) : events;
   const orgSongs = activeOrg ? songs.filter((s) => s.organizationId === activeOrg.id) : songs;
 
+  // Não mostra o histórico de escalas de outro ministério (inclusive o de demonstração).
+  const otherOrgEventIds = new Set(events.filter((e) => e.organizationId !== activeOrg?.id).map((e) => e.id));
+  const orgEmailLogs = emailLogs.filter((log) => !otherOrgEventIds.has(log.eventId));
+
   const pendingCount = orgEvents.reduce(
     (acc, evt) => acc + evt.members.filter((m) => m.status === 'PENDING').length,
     0
@@ -362,9 +387,9 @@ export default function App() {
     return (
       <>
         {toastMessage && (
-          <div className="animate-fade-in fixed bottom-6 left-3 right-3 z-50 flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-900/95 px-3.5 py-2.5 text-xs font-semibold text-white shadow-xl sm:left-auto sm:right-6 sm:max-w-sm">
+          <div className="animate-fade-in pointer-events-none fixed top-3 left-3 right-3 z-[60] sm:top-auto sm:bottom-6 flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-900/95 px-3.5 py-2.5 text-xs font-semibold text-white shadow-xl sm:left-auto sm:right-6 sm:max-w-sm">
             <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-400" />
-            <span className="truncate">{toastMessage}</span>
+            <span className="leading-snug">{toastMessage}</span>
           </div>
         )}
         <AuthOnboarding
@@ -384,9 +409,9 @@ export default function App() {
   return (
     <div className="min-h-screen selection:bg-indigo-500 selection:text-white">
       {toastMessage && (
-        <div className="animate-fade-in fixed bottom-20 left-3 right-3 z-50 flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-900/95 px-3.5 py-2.5 text-xs font-semibold text-white shadow-xl backdrop-blur-xs sm:bottom-6 sm:left-auto sm:right-6 sm:max-w-sm">
+        <div className="animate-fade-in pointer-events-none fixed top-3 left-3 right-3 z-[60] sm:top-auto flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-900/95 px-3.5 py-2.5 text-xs font-semibold text-white shadow-xl backdrop-blur-xs sm:bottom-6 sm:left-auto sm:right-6 sm:max-w-sm">
           <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-400" />
-          <span className="truncate">{toastMessage}</span>
+          <span className="leading-snug">{toastMessage}</span>
         </div>
       )}
 
@@ -457,7 +482,7 @@ export default function App() {
 
         {currentTab === 'notifications' && canManage && (
           <ResendNotificationsView
-            logs={emailLogs}
+            logs={orgEmailLogs}
             events={orgEvents}
             activeOrg={activeOrg}
             onOpenSettings={() => setIsSettingsOpen(true)}

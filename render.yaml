@@ -15,7 +15,7 @@ services:
       - key: ALLOWED_ORIGINS
         sync: false
       - key: ALLOW_VERCEL_PREVIEWS
-        value: "true"
+        value: "false"
       - key: RESEND_API_KEY
         sync: false
       - key: RESEND_FROM_EMAIL

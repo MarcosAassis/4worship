@@ -8,14 +8,15 @@ export function allowedOrigins(): string[] {
     .map((value) => value.trim())
     .filter(Boolean);
   const frontend = (process.env.FRONTEND_URL || '').trim().replace(/\/$/, '');
-  return [...new Set([...DEFAULT_ORIGINS, ...extra.map((o) => o.replace(/\/$/, '')), frontend].filter(Boolean))];
+  const local = process.env.NODE_ENV === 'production' ? [] : DEFAULT_ORIGINS;
+  return [...new Set([...local, ...extra.map((o) => o.replace(/\/$/, '')), frontend].filter(Boolean))];
 }
 
 export function originAllowed(origin: string | undefined): boolean {
   if (!origin) return true;
   const allowed = allowedOrigins();
   if (allowed.includes(origin)) return true;
-  if (process.env.ALLOW_VERCEL_PREVIEWS === 'true' && /\.vercel\.app$/.test(origin)) {
+  if (process.env.ALLOW_VERCEL_PREVIEWS === 'true' && /^https:\/\/[a-z0-9-]+\.vercel\.app$/.test(origin)) {
     return true;
   }
   return false;

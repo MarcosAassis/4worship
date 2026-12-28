@@ -7,7 +7,7 @@ import {
   Settings,
 } from 'lucide-react';
 import { EmailNotificationLog, WorshipEvent, Organization } from '../types';
-import { ResendEmailService } from '../services/resendService';
+import { ResendEmailService, describeTestSend } from '../services/resendService';
 import { fetchApiHealth } from '../services/musicSearchApi';
 import { MusicSearchHealth } from '../types/musicSearch';
 
@@ -19,6 +19,14 @@ interface ResendNotificationsViewProps {
   onPreviewEmail: (event: WorshipEvent) => void;
 }
 
+const STATUS_STYLES: Record<EmailNotificationLog['status'], { label: string; className: string }> = {
+  SENT: { label: 'Enviado', className: 'bg-emerald-50 text-emerald-700' },
+  SIMULATED: { label: 'Simulado', className: 'bg-amber-50 text-amber-800' },
+  DISABLED: { label: 'Não enviado', className: 'bg-amber-50 text-amber-800' },
+  QUEUED: { label: 'Na fila', className: 'bg-slate-100 text-slate-700' },
+  FAILED: { label: 'Falhou', className: 'bg-rose-50 text-rose-700' },
+};
+
 export const ResendNotificationsView: React.FC<ResendNotificationsViewProps> = ({
   logs,
   events,
@@ -29,7 +37,7 @@ export const ResendNotificationsView: React.FC<ResendNotificationsViewProps> = (
   const [testEmail, setTestEmail] = useState('');
   const [selectedEventId, setSelectedEventId] = useState(events[0]?.id || '');
   const [isSending, setIsSending] = useState(false);
-  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+  const [feedback, setFeedback] = useState<{ type: 'success' | 'warning' | 'error'; message: string } | null>(null);
   const [mailHealth, setMailHealth] = useState<MusicSearchHealth | null>(null);
 
   useEffect(() => {
@@ -37,6 +45,15 @@ export const ResendNotificationsView: React.FC<ResendNotificationsViewProps> = (
   }, []);
 
   const mailConfigured = Boolean(mailHealth?.resend);
+  const mailStatusLabel = !mailHealth
+    ? 'Verificando'
+    : mailConfigured
+    ? 'Ativo'
+    : mailHealth.emailSending === 'disabled'
+    ? 'Desativado'
+    : mailHealth.emailSending === 'simulated'
+    ? 'Modo teste'
+    : 'Indisponível';
 
   const handleSendTestScale = async () => {
     if (!testEmail) {
@@ -66,17 +83,11 @@ export const ResendNotificationsView: React.FC<ResendNotificationsViewProps> = (
     });
 
     setIsSending(false);
-    if (result.success) {
-      setFeedback({
-        type: 'success',
-        message: `Convite enviado para ${testEmail}.`,
-      });
-    } else {
-      setFeedback({
-        type: 'error',
-        message: `Não foi possível enviar: ${result.error}`,
-      });
-    }
+    const outcome = describeTestSend(result, testEmail);
+    setFeedback({
+      type: outcome.sent ? 'success' : result.status === 'FAILED' ? 'error' : 'warning',
+      message: outcome.message,
+    });
   };
 
   const typeLabel = (type: EmailNotificationLog['type']) => {
@@ -115,11 +126,13 @@ export const ResendNotificationsView: React.FC<ResendNotificationsViewProps> = (
                   : 'bg-amber-50 text-amber-800'
               }`}
             >
-              {mailConfigured ? 'Ativo' : 'Modo teste'}
+              {mailStatusLabel}
             </span>
           </div>
           <p className="text-xs leading-relaxed text-slate-500">
-            Ao publicar uma escala, cada voluntário recebe um convite com o repertório e um link para confirmar presença.
+            {mailConfigured
+              ? 'Ao publicar uma escala, o app envia a cada voluntário um convite com o repertório e um link para confirmar presença.'
+              : 'Neste momento nenhum e-mail é enviado. A escala é publicada normalmente: avise a equipe por outro meio.'}
           </p>
           <div className="rounded-xl bg-slate-50 border border-slate-100 px-3 py-2.5 text-xs">
             <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Remetente</p>
@@ -186,6 +199,8 @@ export const ResendNotificationsView: React.FC<ResendNotificationsViewProps> = (
               className={`p-3 rounded-xl text-xs border ${
                 feedback.type === 'success'
                   ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                  : feedback.type === 'warning'
+                  ? 'bg-amber-50 border-amber-200 text-amber-900'
                   : 'bg-rose-50 border-rose-200 text-rose-900'
               }`}
             >
@@ -232,9 +247,9 @@ export const ResendNotificationsView: React.FC<ResendNotificationsViewProps> = (
                   <td className="p-3 text-slate-700 max-w-xs truncate">{log.subject}</td>
                   <td className="p-3 text-slate-500">{new Date(log.sentAt).toLocaleString('pt-BR')}</td>
                   <td className="p-3 text-right">
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-50 text-emerald-700">
-                      <CheckCircle2 className="w-3 h-3" />
-                      Enviado
+                    <span className={`inline-flex items-center gap-1 whitespace-nowrap px-2 py-0.5 rounded-md text-[11px] font-bold ${STATUS_STYLES[log.status].className}`}>
+                      {log.status === 'SENT' && <CheckCircle2 className="w-3 h-3" />}
+                      {STATUS_STYLES[log.status].label}
                     </span>
                   </td>
                 </tr>
@@ -248,7 +263,9 @@ export const ResendNotificationsView: React.FC<ResendNotificationsViewProps> = (
             <div key={log.id} className="rounded-xl border border-slate-200 p-3">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[11px] font-bold text-indigo-700">{typeLabel(log.type)}</span>
-                <span className="text-[10px] font-bold text-emerald-700">Enviado</span>
+                <span className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold ${STATUS_STYLES[log.status].className}`}>
+                  {STATUS_STYLES[log.status].label}
+                </span>
               </div>
               <p className="mt-1 text-xs font-bold text-slate-900">{log.recipientName}</p>
               <p className="text-[11px] text-slate-500 truncate">{log.subject}</p>

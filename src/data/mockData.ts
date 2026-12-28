@@ -36,9 +36,9 @@ export const INITIAL_ORGANIZATIONS: Organization[] = [
 export const INITIAL_USERS: User[] = [
   {
     id: 'usr_1',
-    name: 'Marcos Paulo (Você)',
-    email: 'marcos.mpab@gmail.com',
-    phone: '+55 11 98765-4321',
+    name: 'Rafael Exemplo',
+    email: 'rafael.exemplo@exemplo.com.br',
+    phone: '+55 00 90000-0001',
     role: 'ADMIN',
     organizationId: 'org_1',
     instruments: ['Vocal Líder', 'Violão', 'Guitarra'],
@@ -55,7 +55,7 @@ export const INITIAL_USERS: User[] = [
     id: 'usr_2',
     name: 'Débora Silveira',
     email: 'debora.silveira@exemplo.com.br',
-    phone: '+55 11 99123-8877',
+    phone: '+55 00 90000-0002',
     role: 'TEAM_LEADER',
     organizationId: 'org_1',
     instruments: ['Vocal Líder', 'Teclado / Piano'],
@@ -72,7 +72,7 @@ export const INITIAL_USERS: User[] = [
     id: 'usr_3',
     name: 'Lucas Drummond',
     email: 'lucas.drummond@exemplo.com.br',
-    phone: '+55 11 97654-3210',
+    phone: '+55 00 90000-0003',
     role: 'MUSICIAN',
     organizationId: 'org_1',
     instruments: ['Bateria', 'Percussão'],
@@ -89,7 +89,7 @@ export const INITIAL_USERS: User[] = [
     id: 'usr_4',
     name: 'Gabriel Martins',
     email: 'gabriel.bass@exemplo.com.br',
-    phone: '+55 11 98877-6655',
+    phone: '+55 00 90000-0004',
     role: 'MUSICIAN',
     organizationId: 'org_1',
     instruments: ['Baixo'],
@@ -106,7 +106,7 @@ export const INITIAL_USERS: User[] = [
     id: 'usr_5',
     name: 'Camila Rocha',
     email: 'camila.vocal@exemplo.com.br',
-    phone: '+55 11 99443-2211',
+    phone: '+55 00 90000-0005',
     role: 'MUSICIAN',
     organizationId: 'org_1',
     instruments: ['Backing Vocal', 'Vocal Líder'],
@@ -123,7 +123,7 @@ export const INITIAL_USERS: User[] = [
     id: 'usr_6',
     name: 'Felipe Santana',
     email: 'felipe.keys@exemplo.com.br',
-    phone: '+55 11 98112-3344',
+    phone: '+55 00 90000-0006',
     role: 'MUSICIAN',
     organizationId: 'org_1',
     instruments: ['Teclado / Piano'],
@@ -140,7 +140,7 @@ export const INITIAL_USERS: User[] = [
     id: 'usr_7',
     name: 'Samuel Guimarães',
     email: 'samuel.audio@exemplo.com.br',
-    phone: '+55 11 99554-1122',
+    phone: '+55 00 90000-0007',
     role: 'MUSICIAN',
     organizationId: 'org_1',
     instruments: ['Mesa de Som (Áudio)', 'Transmissão / Live'],
@@ -167,30 +167,6 @@ export const INITIAL_SONGS: Song[] = [
     youtubeUrl: 'https://www.youtube.com/watch?v=n0FBb654ItE',
     tags: ['Adoração', 'Gratidão', 'Congregacional'],
     technicalNotes: 'Começar com dedilhado suave no violão e piano. Bateria entra no refrão 1 marcando o bumbo. Dinâmica crescente até a ponte (Tua fidelidade...).',
-    chords: `[Intro]
-[G]  [C]  [G]  [C]
-
-[Verso 1]
-[G]             [C]            [G]
- Te amo, Deus, Tua graça nunca falha
-[D/F#]   [Em]         [C]            [D]
- Todos os dias eu estou em Tuas mãos
-                [Em]     [C]
-Desde quando me levanto
-               [G]    [D/F#]  [Em]
-Até quando me deito
-   [C]            [D]         [G]
-Eu cantarei da bondade de Deus
-
-[Refrão]
-[C]                           [G]
- És fiel em todo o tempo
-[C]                               [G]     [D]
- Em todo o tempo Tu és tão, tão bom
-[C]                           [Em]     [D]    [C]
- Com todo o fôlego que tenho
-                [D]         [G]
-Eu cantarei da bondade de Deus`,
     organizationId: 'org_1',
     updatedAt: '2026-08-20T14:30:00Z',
   },
@@ -205,23 +181,6 @@ Eu cantarei da bondade de Deus`,
     youtubeUrl: 'https://www.youtube.com/watch?v=Fj2F5pTzQxI',
     tags: ['Exaltação', 'Clássico', 'Ceia'],
     technicalNotes: 'Orquestração de cordas no pad do teclado. Tom original em C, mas Débora canta em D. Guitarra faz ambiência com delay pontilhado.',
-    chords: `[Verso]
-[C]                     [G/B]
-Porque Dele e por Ele
-          [Am]       [Am/G]
-Para Ele são todas as coisas
-[F]                     [Dm]
-Porque Dele e por Ele
-          [G]
-Para Ele são todas as coisas
-
-[Refrão]
-         [C]        [G/B]
-A Ele a glória, a Ele a glória
-         [Am]       [Am/G]
-A Ele a glória
-         [F]    [G]    [C]
-Pra sempre, amém!`,
     organizationId: 'org_1',
     updatedAt: '2026-08-18T10:15:00Z',
   },
@@ -236,18 +195,6 @@ Pra sempre, amém!`,
     youtubeUrl: 'https://www.youtube.com/watch?v=s2_9w_01QxU',
     tags: ['Poder', 'Celebração', 'Guerra'],
     technicalNotes: 'Bateria com bumbo pesado no 1 e 3. Na ministração, manter apenas o baixo pedal em E e pad aberto.',
-    chords: `[Intro]
-[E]  [B]  [C#m]  [A]
-
-[Refrão]
-      [E]
-O Leão da Tribo de Judá
-      [B]
-Rugiu, a terra estremeceu
-      [C#m]
-As correntes foram quebradas
-      [A]
-O meu Rei ressuscitou!`,
     organizationId: 'org_1',
     updatedAt: '2026-08-22T08:00:00Z',
   },
@@ -262,17 +209,6 @@ O meu Rei ressuscitou!`,
     youtubeUrl: 'https://www.youtube.com/watch?v=O12k_QJ1Xy0',
     tags: ['Amor de Deus', 'Adoração'],
     technicalNotes: 'Ritmo em compasso 6/8. Cuidado com o tempo da virada na bateria antes do refrão.',
-    chords: `[Verso 1]
-[F#m]             [E]              [D]
-Antes de eu falar, Tu cantavas sobre mim
-[F#m]             [E]             [D]
-Tu tens sido tão, tão bom pra mim
-
-[Refrão]
-[F#m]          [E]                [D]            [A]
-Oh, impressionante, infinito e ousado amor de Deus
-[F#m]          [E]                [D]            [A]
-Oh, que deixa as noventa e nove só pra me encontrar`,
     organizationId: 'org_1',
     updatedAt: '2026-08-15T16:20:00Z',
   },
@@ -287,11 +223,6 @@ Oh, que deixa as noventa e nove só pra me encontrar`,
     youtubeUrl: 'https://www.youtube.com/watch?v=wX-yZ4k7l-g',
     tags: ['Avivamento', 'Celebração'],
     technicalNotes: 'Música de transição para o momento da mensagem pastoral.',
-    chords: `[Refrão]
-[D]                    [A]
-Ruja o Leão, e que a terra trema
-[Bm]                   [G]
-Ruja o Leão, e que o inferno caia!`,
     organizationId: 'org_1',
     updatedAt: '2026-08-10T12:00:00Z',
   }
@@ -308,7 +239,7 @@ export const INITIAL_EVENTS: WorshipEvent[] = [
     endTime: '21:00',
     location: 'Nave Principal - Altar Central',
     leaderId: 'usr_1',
-    leaderName: 'Marcos Paulo',
+    leaderName: 'Rafael Exemplo',
     status: 'PUBLISHED',
     generalNotes: 'Passagem de som pontualmente às 17h30. Vestimenta da equipe: Preto e tons de azul marinho.',
     members: [
@@ -318,7 +249,7 @@ export const INITIAL_EVENTS: WorshipEvent[] = [
         user: INITIAL_USERS[0],
         instrument: 'Vocal Líder',
         status: 'CONFIRMED',
-        token: 'tok_marcos_99812a',
+        token: 'tok_rafael_99812a',
         notifiedAt: '2026-08-30T10:00:00Z',
         respondedAt: '2026-08-30T10:05:00Z',
       },
@@ -396,7 +327,7 @@ export const INITIAL_EVENTS: WorshipEvent[] = [
         id: 'set_3',
         songId: 'sng_2',
         song: INITIAL_SONGS[1], // A Ele a Glória
-        assignedKey: 'D', // Transposta para voz da Débora
+        assignedKey: 'D', // Tom ajustado para a voz da Débora
         leadSingerId: 'usr_2',
         order: 3,
         customNotes: 'Momento de Santa Ceia. Débora assume o vocal principal.'
@@ -432,7 +363,7 @@ export const INITIAL_EVENTS: WorshipEvent[] = [
         user: INITIAL_USERS[0],
         instrument: 'Violão',
         status: 'PENDING',
-        token: 'tok_marcos_q1193',
+        token: 'tok_rafael_q1193',
       }
     ],
     setlist: [
@@ -454,12 +385,11 @@ export const INITIAL_EMAIL_LOGS: EmailNotificationLog[] = [
     id: 'log_1',
     eventId: 'evt_1',
     eventTitle: 'Culto de Celebração de Domingo - Noite',
-    recipientEmail: 'marcos.mpab@gmail.com',
-    recipientName: 'Marcos Paulo',
+    recipientEmail: 'rafael.exemplo@exemplo.com.br',
+    recipientName: 'Rafael Exemplo',
     type: 'SCHEDULE_INVITE',
-    status: 'SENT',
+    status: 'SIMULATED',
     sentAt: '2026-08-30T10:00:15Z',
-    resendId: 'msg_resend_98a71b22',
     subject: '🎸 Nova Escala de Louvor: Culto de Celebração de Domingo - Noite (06/09)',
     htmlPreview: 'Convite para escala de louvor com botões de confirmação e setlist completo.',
   },
@@ -470,9 +400,8 @@ export const INITIAL_EMAIL_LOGS: EmailNotificationLog[] = [
     recipientEmail: 'gabriel.bass@exemplo.com.br',
     recipientName: 'Gabriel Martins',
     type: 'SCHEDULE_INVITE',
-    status: 'SENT',
+    status: 'SIMULATED',
     sentAt: '2026-08-30T10:00:20Z',
-    resendId: 'msg_resend_11c34f90',
     subject: '🎸 Nova Escala de Louvor: Culto de Celebração de Domingo - Noite (06/09)',
     htmlPreview: 'Convite para escala de louvor.',
   },
@@ -480,12 +409,11 @@ export const INITIAL_EMAIL_LOGS: EmailNotificationLog[] = [
     id: 'log_3',
     eventId: 'evt_1',
     eventTitle: 'Culto de Celebração de Domingo - Noite',
-    recipientEmail: 'marcos.mpab@gmail.com',
-    recipientName: 'Marcos Paulo (Líder)',
+    recipientEmail: 'rafael.exemplo@exemplo.com.br',
+    recipientName: 'Rafael Exemplo (Líder)',
     type: 'SUBSTITUTION_ALERT',
-    status: 'SENT',
+    status: 'SIMULATED',
     sentAt: '2026-08-30T12:15:30Z',
-    resendId: 'msg_resend_alert_33918d',
     subject: '⚠️ Alerta de Recusa de Escala: Gabriel Martins (Baixo) não poderá comparecer',
     htmlPreview: 'Gabriel Martins recusou a escala de 06/09 com a justificativa: Plantão emergencial.',
   }

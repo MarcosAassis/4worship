@@ -249,10 +249,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <div>
                 <p className="text-sm font-bold text-slate-900">E-mail de convites (Resend)</p>
                 <p className="mt-0.5 text-xs text-slate-500 leading-relaxed">
-                  A chave fica no servidor (Render). Sem <code>RESEND_API_KEY</code>, os envios ficam em modo de teste.
+                  Os convites saem pelo servidor, e a chave fica somente nele.
                 </p>
                 <p className={`mt-2 text-xs font-bold ${mailHealth?.resend ? 'text-emerald-700' : 'text-amber-700'}`}>
-                  {mailHealth?.resend ? `Ativo · ${mailHealth.fromEmail}` : 'Modo teste — configure RESEND_API_KEY no Render.'}
+                  {!mailHealth
+                    ? 'Verificando…'
+                    : mailHealth.resend
+                    ? `Ativo · ${mailHealth.fromEmail}`
+                    : mailHealth.emailSending === 'disabled'
+                    ? 'Desativado: nenhum e-mail é enviado até o app ter login.'
+                    : mailHealth.emailSending === 'simulated'
+                    ? 'Modo teste: os envios são simulados e nada sai.'
+                    : 'Indisponível: nenhum e-mail é enviado.'}
                 </p>
               </div>
             </div>

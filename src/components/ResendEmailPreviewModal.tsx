@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { X, Send, Mail, Check, Copy } from 'lucide-react';
-import { WorshipEvent, ScheduleMember, Organization } from '../types';
-import { ResendEmailService } from '../services/resendService';
+import { WorshipEvent, Organization } from '../types';
+import { ResendEmailService, describeTestSend } from '../services/resendService';
 
 interface ResendEmailPreviewModalProps {
   event: WorshipEvent;
@@ -20,7 +20,7 @@ export const ResendEmailPreviewModal: React.FC<ResendEmailPreviewModalProps> = (
   const [templateType, setTemplateType] = useState<'INVITE' | 'ALERT'>('INVITE');
   const [copied, setCopied] = useState(false);
   const [isSending, setIsSending] = useState(false);
-  const [sendSuccess, setSendSuccess] = useState<string | null>(null);
+  const [sendResult, setSendResult] = useState<{ sent: boolean; message: string } | null>(null);
 
   const currentMember = event.members[selectedMemberIndex] || event.members[0];
 
@@ -59,7 +59,7 @@ export const ResendEmailPreviewModal: React.FC<ResendEmailPreviewModalProps> = (
   const handleSendTest = async () => {
     if (!currentMember) return;
     setIsSending(true);
-    setSendSuccess(null);
+    setSendResult(null);
 
     const result = await ResendEmailService.sendEmail({
       to: currentMember.user.email,
@@ -68,11 +68,7 @@ export const ResendEmailPreviewModal: React.FC<ResendEmailPreviewModalProps> = (
     });
 
     setIsSending(false);
-    if (result.success) {
-      setSendSuccess(result.isSimulated ? 'Prévia enviada em modo teste.' : 'E-mail enviado.');
-    } else {
-      setSendSuccess(`Erro: ${result.error}`);
-    }
+    setSendResult(describeTestSend(result, currentMember.user.email));
   };
 
   return (
@@ -176,10 +172,17 @@ export const ResendEmailPreviewModal: React.FC<ResendEmailPreviewModalProps> = (
           </button>
         </div>
 
-        {sendSuccess && (
-          <div className="bg-emerald-50 border-b border-emerald-200 px-5 py-2 text-xs text-emerald-800 font-bold flex items-center justify-between">
-            <span>✅ {sendSuccess}</span>
-            <button onClick={() => setSendSuccess(null)} className="text-emerald-700 hover:text-slate-900">✕</button>
+        {sendResult && (
+          <div
+            role="status"
+            className={`border-b px-5 py-2 text-xs font-bold flex items-center justify-between gap-3 ${
+              sendResult.sent
+                ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                : 'bg-amber-50 border-amber-200 text-amber-800'
+            }`}
+          >
+            <span>{sendResult.message}</span>
+            <button onClick={() => setSendResult(null)} className="hover:text-slate-900">✕</button>
           </div>
         )}
 

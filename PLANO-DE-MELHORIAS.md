@@ -63,12 +63,14 @@ Seu ponto forte é o **repertório**. Venda por ele: "a escala já vem com as m�
 
 Mantenha React, Vite e Express, sem reescrever as telas. Adicione o **Supabase** (banco, login e arquivos). Isso substitui a sugestão de Expo do plano anterior, que valia para começar do zero.
 
-### Fase 0: preparação
+### Fase 0: preparação (feita no branch, aguardando sua aprovação)
 
 1. Revisão de segurança do servidor e da demonstração.
 2. Atualizar as dependências.
 
-### Fase 0.5: cifras pelo Cifra Club (decidido, ainda não aplicado)
+Até a Fase 1 trazer o login, o envio real de e-mail fica desativado em produção.
+
+### Fase 0.5: cifras pelo Cifra Club (feita no branch, aguardando sua aprovação)
 
 O app deixa de exibir e guardar cifras. Cada música terá um botão **Abrir no Cifra Club**.
 

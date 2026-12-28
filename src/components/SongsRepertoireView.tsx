@@ -3,21 +3,12 @@ import {
   Music, 
   Search, 
   Plus, 
-  ExternalLink, 
-  Youtube, 
-  FileText, 
-  Tag, 
-  Clock, 
-  Sliders,
-  ChevronUp,
-  ChevronDown,
-  Trash2,
-  Edit2,
-  Minus,
-  RotateCcw
+  Youtube
 } from 'lucide-react';
 import { Song } from '../types';
-import { ALL_KEYS, transposeTextWithChords, getSemitoneDistance, transposeChord } from '../services/chordTransposer';
+import { ALL_KEYS } from '../services/musicKeys';
+import { safeHttpUrl } from '../services/cifraClub';
+import { CifraClubButton } from './CifraClubButton';
 import { MusicDiscoverySearch } from './MusicDiscoverySearch';
 
 interface SongsRepertoireViewProps {
@@ -42,9 +33,8 @@ export const SongsRepertoireView: React.FC<SongsRepertoireViewProps> = ({
   // Mobile active subtab: 'list' | 'preview'
   const [mobileView, setMobileView] = useState<'list' | 'preview'>('list');
 
-  // Selected song for active chord & lyric preview
+  // Música com os detalhes abertos
   const [selectedSong, setSelectedSong] = useState<Song | null>(songs[0] || null);
-  const [transposedKey, setTransposedKey] = useState<string>(songs[0]?.defaultKey || 'G');
 
   // Extract all unique tags
   const allTags = Array.from(new Set(songs.flatMap(s => s.tags)));
@@ -66,25 +56,8 @@ export const SongsRepertoireView: React.FC<SongsRepertoireViewProps> = ({
 
   const handleSelectSong = (song: Song) => {
     setSelectedSong(song);
-    setTransposedKey(song.defaultKey);
     setMobileView('preview');
   };
-
-  // Step Transpose by semitones (+1 / -1)
-  const handleShiftSemitone = (step: number) => {
-    if (!selectedSong) return;
-    const currentIdx = ALL_KEYS.indexOf(transposedKey);
-    if (currentIdx === -1) return;
-    let nextIdx = (currentIdx + step) % ALL_KEYS.length;
-    if (nextIdx < 0) nextIdx += ALL_KEYS.length;
-    setTransposedKey(ALL_KEYS[nextIdx]);
-  };
-
-  // Calculate transposed lyrics
-  const semitoneShift = selectedSong ? getSemitoneDistance(selectedSong.defaultKey, transposedKey) : 0;
-  const renderedChords = selectedSong?.chords 
-    ? transposeTextWithChords(selectedSong.chords, semitoneShift) 
-    : 'Nenhuma cifra cadastrada para esta música.';
 
   return (
     <div className="mx-auto max-w-6xl space-y-4">
@@ -109,7 +82,7 @@ export const SongsRepertoireView: React.FC<SongsRepertoireViewProps> = ({
         onAddSong={onSaveSong}
       />
 
-      {/* Mobile Switcher (List vs Cifra) */}
+      {/* Mobile Switcher (lista ou detalhes) */}
       <div className="lg:hidden flex rounded-xl bg-slate-100 p-1 border border-slate-200 text-xs">
         <button
           onClick={() => setMobileView('list')}
@@ -129,7 +102,7 @@ export const SongsRepertoireView: React.FC<SongsRepertoireViewProps> = ({
               : 'text-slate-600'
           }`}
         >
-          🎸 {selectedSong ? `Cifra (${selectedSong.title.split(' ')[0]})` : 'Ver Cifra'}
+          🎵 {selectedSong ? `Música (${selectedSong.title.split(' ')[0]})` : 'Detalhes'}
         </button>
       </div>
 
@@ -177,7 +150,7 @@ export const SongsRepertoireView: React.FC<SongsRepertoireViewProps> = ({
         </div>
       </div>
 
-      {/* Main Split Grid: Left Catalog + Right Live Chord Preview */}
+      {/* Main Split Grid: catálogo à esquerda, detalhes à direita */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         
         {/* Songs List */}
@@ -211,12 +184,10 @@ export const SongsRepertoireView: React.FC<SongsRepertoireViewProps> = ({
                   {song.bpm && <span>BPM: <strong className="text-slate-700">{song.bpm}</strong></span>}
                   {song.timeSignature && <span>Compasso: <strong className="text-slate-700">{song.timeSignature}</strong></span>}
                   
-                  {song.cifraClubUrl && (
-                    <span className="text-amber-700 font-bold">🎸 CifraClub</span>
-                  )}
                   {song.youtubeUrl && (
                     <span className="text-rose-700 font-bold">▶ Vídeo</span>
                   )}
+                  <CifraClubButton song={song} className="ml-auto" />
                 </div>
 
                 {song.tags.length > 0 && (
@@ -249,7 +220,7 @@ export const SongsRepertoireView: React.FC<SongsRepertoireViewProps> = ({
           )}
         </div>
 
-        {/* Selected Song Viewer & Real-time Transposer */}
+        {/* Detalhes da música selecionada */}
         <div className={`${mobileView === 'preview' ? 'block' : 'hidden lg:block'} lg:col-span-7`}>
           {selectedSong ? (
             <div className="bg-white border border-slate-200/90 rounded-2xl p-4 sm:p-5 space-y-4 sticky top-20 shadow-xs">
@@ -265,7 +236,7 @@ export const SongsRepertoireView: React.FC<SongsRepertoireViewProps> = ({
               </div>
 
               {/* Song Header */}
-              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 border-b border-slate-100 pb-3.5">
+              <div className={`flex flex-col sm:flex-row sm:items-start justify-between gap-3 ${selectedSong.technicalNotes ? 'border-b border-slate-100 pb-3.5' : ''}`}>
                 <div>
                   <div className="flex items-center space-x-2">
                     <span className="text-xs bg-indigo-50 text-indigo-700 font-bold px-2.5 py-0.5 rounded-md border border-indigo-200">
@@ -285,20 +256,10 @@ export const SongsRepertoireView: React.FC<SongsRepertoireViewProps> = ({
 
                 {/* External Links */}
                 <div className="flex items-center space-x-2">
-                  {selectedSong.cifraClubUrl && (
+                  <CifraClubButton song={selectedSong} className="px-3 py-1.5 text-xs" />
+                  {safeHttpUrl(selectedSong.youtubeUrl) && (
                     <a
-                      href={selectedSong.cifraClubUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="flex items-center space-x-1.5 text-xs bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 px-3 py-1.5 rounded-lg transition font-bold touch-manipulation"
-                    >
-                      <span>Cifra Club</span>
-                      <ExternalLink className="w-3.5 h-3.5" />
-                    </a>
-                  )}
-                  {selectedSong.youtubeUrl && (
-                    <a
-                      href={selectedSong.youtubeUrl}
+                      href={safeHttpUrl(selectedSong.youtubeUrl)}
                       target="_blank"
                       rel="noreferrer"
                       className="flex items-center space-x-1.5 text-xs bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200 px-3 py-1.5 rounded-lg transition font-bold touch-manipulation"
@@ -306,58 +267,6 @@ export const SongsRepertoireView: React.FC<SongsRepertoireViewProps> = ({
                       <Youtube className="w-3.5 h-3.5 text-rose-600" />
                       <span>YouTube</span>
                     </a>
-                  )}
-                </div>
-              </div>
-
-              {/* Real-time Tone Transposer Bar */}
-              <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center space-x-2">
-                  <Sliders className="w-4 h-4 text-indigo-600" />
-                  <span className="text-xs font-bold text-slate-800">Transposição de Tom:</span>
-                </div>
-
-                <div className="flex items-center space-x-1.5">
-                  {/* Semitone down */}
-                  <button
-                    onClick={() => handleShiftSemitone(-1)}
-                    className="p-1.5 bg-white hover:bg-slate-100 text-slate-700 rounded-lg border border-slate-200 font-bold text-xs shadow-xs touch-manipulation active:scale-95"
-                    title="Diminuir 1 semitom (-1)"
-                  >
-                    <Minus className="w-3.5 h-3.5" />
-                  </button>
-
-                  <select
-                    aria-label="Selecionar Tom Transposto"
-                    value={transposedKey}
-                    onChange={(e) => setTransposedKey(e.target.value)}
-                    className="bg-white border border-slate-300 rounded-lg px-3 py-1.5 text-xs font-black text-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 shadow-xs"
-                  >
-                    {ALL_KEYS.map(k => (
-                      <option key={k} value={k}>
-                        Tom: {k} {k === selectedSong.defaultKey ? '(Original)' : ''}
-                      </option>
-                    ))}
-                  </select>
-
-                  {/* Semitone up */}
-                  <button
-                    onClick={() => handleShiftSemitone(1)}
-                    className="p-1.5 bg-white hover:bg-slate-100 text-slate-700 rounded-lg border border-slate-200 font-bold text-xs shadow-xs touch-manipulation active:scale-95"
-                    title="Aumentar 1 semitom (+1)"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                  </button>
-
-                  {transposedKey !== selectedSong.defaultKey && (
-                    <button
-                      onClick={() => setTransposedKey(selectedSong.defaultKey)}
-                      className="text-xs font-semibold text-indigo-600 hover:text-indigo-800 flex items-center space-x-1 ml-1 touch-manipulation"
-                      title="Voltar ao tom original"
-                    >
-                      <RotateCcw className="w-3 h-3" />
-                      <span>Original</span>
-                    </button>
                   )}
                 </div>
               </div>
@@ -370,23 +279,11 @@ export const SongsRepertoireView: React.FC<SongsRepertoireViewProps> = ({
                 </div>
               )}
 
-              {/* Cifra & Chords Display with High Readability */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between text-xs text-slate-500">
-                  <span className="font-bold text-slate-800">Cifra no Tom {transposedKey}:</span>
-                  <span className="text-[11px] text-slate-400">cifra transposta</span>
-                </div>
-
-                <div className="bg-slate-950 border border-slate-800 rounded-xl p-4 font-mono text-xs text-emerald-400 whitespace-pre-wrap max-h-96 overflow-y-auto leading-relaxed selection:bg-indigo-500 selection:text-white shadow-inner">
-                  {renderedChords}
-                </div>
-              </div>
-
             </div>
           ) : (
             <div className="bg-white border border-slate-200 rounded-2xl p-12 text-center shadow-xs">
               <Music className="w-12 h-12 text-slate-400 mx-auto mb-2" />
-              <p className="text-sm font-semibold text-slate-600">Selecione uma música da lista para ver a cifra e transposição.</p>
+              <p className="text-sm font-semibold text-slate-600">Selecione uma música da lista para ver os detalhes.</p>
             </div>
           )}
         </div>

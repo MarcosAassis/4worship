@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ExternalLink, Guitar, Loader2, Plus, Search, Youtube } from 'lucide-react';
+import { ExternalLink, Loader2, Plus, Search, Youtube } from 'lucide-react';
 import { Song } from '../types';
 import { MusicSearchHealth, UnifiedMusicResult } from '../types/musicSearch';
+import { CifraClubButton } from './CifraClubButton';
 import { MusicSearchApiError, fetchMusicSearchHealth, searchUnifiedMusic } from '../services/musicSearchApi';
 
 interface MusicDiscoverySearchProps {
@@ -76,9 +77,9 @@ export const MusicDiscoverySearch: React.FC<MusicDiscoverySearchProps> = ({
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5">
       <div className="mb-3">
-        <h3 className="text-sm font-extrabold text-slate-900">Buscar música (Spotify, cifra e YouTube)</h3>
+        <h3 className="text-sm font-extrabold text-slate-900">Buscar música (Spotify, Cifra Club e YouTube)</h3>
         <p className="mt-0.5 text-xs text-slate-500">
-          Digite o nome da música, do artista ou ambos. Os 5 melhores resultados do Spotify ganham links de cifra e vídeo.
+          Digite o nome da música, do artista ou ambos. Os 5 melhores resultados do Spotify ganham links do Cifra Club e do YouTube.
         </p>
       </div>
 
@@ -168,15 +169,9 @@ export const MusicDiscoverySearch: React.FC<MusicDiscoverySearchProps> = ({
                       <ExternalLink className="h-3 w-3" />
                     </a>
 
-                    <a
-                      href={item.cifra.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-800"
-                    >
-                      <Guitar className="h-3 w-3" />
-                      {item.cifra.found ? 'Ver cifra' : 'Buscar cifra'}
-                    </a>
+                    <CifraClubButton
+                      song={{ artist: item.artist, title: item.title, cifraClubUrl: item.cifra.url }}
+                    />
 
                     <a
                       href={item.youtube.url}
@@ -189,9 +184,6 @@ export const MusicDiscoverySearch: React.FC<MusicDiscoverySearchProps> = ({
                     </a>
                   </div>
 
-                  {!item.cifra.found && (
-                    <p className="text-[11px] font-semibold text-amber-700">🎸 Cifra não encontrada — abrimos a pesquisa no Cifra Club.</p>
-                  )}
                   {!item.youtube.found && (
                     <p className="text-[11px] font-semibold text-rose-700">▶ Vídeo não encontrado — abrimos a pesquisa no YouTube.</p>
                   )}

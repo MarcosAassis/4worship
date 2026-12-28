@@ -1,11 +1,44 @@
-import { WorshipEvent, ScheduleMember, EmailNotificationLog } from '../types';
+import { WorshipEvent } from '../types';
 import { apiUrl } from './apiBase';
+import { cifraClubLink, safeHttpUrl } from './cifraClub';
+
+/** Só SENT significa que um e-mail saiu de verdade. */
+export type EmailSendStatus = 'SENT' | 'SIMULATED' | 'DISABLED' | 'FAILED';
 
 export interface ResendSendResult {
-  success: boolean;
+  status: EmailSendStatus;
   messageId?: string;
   error?: string;
+}
+
+interface SendResponseBody {
+  success?: boolean;
+  messageId?: string;
+  error?: string;
+  message?: string;
+  code?: string;
   isSimulated?: boolean;
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+/** Texto exibido depois de um envio de teste. Nunca diz que enviou se nada saiu. */
+export function describeTestSend(result: ResendSendResult, to: string): { sent: boolean; message: string } {
+  if (result.status === 'SENT') return { sent: true, message: `E-mail enviado para ${to}.` };
+  if (result.status === 'SIMULATED') {
+    return { sent: false, message: 'Modo teste: o envio foi simulado e nenhum e-mail saiu.' };
+  }
+  if (result.status === 'DISABLED') {
+    return { sent: false, message: 'O envio de e-mail está desativado neste servidor. Nada foi enviado.' };
+  }
+  return { sent: false, message: `Não foi possível enviar: ${result.error}` };
 }
 
 export class ResendEmailService {
@@ -37,8 +70,12 @@ export class ResendEmailService {
     churchName?: string;
     appBaseUrl: string;
   }): string {
-    const { musicianName, instrument, event, token, organizationName, churchName, appBaseUrl } = params;
-    
+    const { event, token, appBaseUrl } = params;
+    const musicianName = escapeHtml(params.musicianName);
+    const instrument = escapeHtml(params.instrument);
+    const organizationName = escapeHtml(params.organizationName);
+    const churchName = params.churchName ? escapeHtml(params.churchName) : '';
+
     // Format date in Portuguese (e.g. Domingo, 06 de Setembro de 2026)
     const [year, month, day] = event.date.split('-');
     const formattedDate = `${day}/${month}/${year}`;
@@ -50,18 +87,17 @@ export class ResendEmailService {
     const setlistRowsHtml = event.setlist.length > 0 
       ? event.setlist.map((item, idx) => `
         <tr style="border-bottom: 1px solid #e2e8f0;">
-          <td style="padding: 10px 12px; font-size: 14px; font-weight: 600; color: #1e293b;">${idx + 1}. ${item.song.title}</td>
-          <td style="padding: 10px 12px; font-size: 13px; color: #64748b;">${item.song.artist}</td>
-          <td style="padding: 10px 12px; font-size: 13px; font-weight: bold; color: #4f46e5; text-align: center;">
-            <span style="background-color: #e0e7ff; color: #3730a3; padding: 2px 8px; border-radius: 4px;">Tom: ${item.assignedKey || item.song.defaultKey}</span>
+          <td style="padding: 10px 8px; font-size: 14px; font-weight: 600; color: #1e293b;">${idx + 1}. ${escapeHtml(item.song.title)}
+            <div style="margin-top: 6px;"><a href="${escapeHtml(cifraClubLink(item.song))}" target="_blank" rel="noopener noreferrer" style="display: inline-block; background-color: #fffbeb; color: #92400e; border: 1px solid #fde68a; border-radius: 6px; padding: 4px 8px; font-size: 12px; font-weight: 700; text-decoration: none;">Abrir no Cifra Club</a></div>
+            ${safeHttpUrl(item.song.youtubeUrl) ? `<div style="margin-top: 6px; font-size: 13px;"><a href="${escapeHtml(safeHttpUrl(item.song.youtubeUrl)!)}" target="_blank" rel="noopener noreferrer" style="color: #ef4444; text-decoration: none; font-weight: 500;">▶ YouTube</a></div>` : ''}
           </td>
-          <td style="padding: 10px 12px; font-size: 13px; text-align: right;">
-            ${item.song.cifraClubUrl ? `<a href="${item.song.cifraClubUrl}" target="_blank" style="color: #f97316; text-decoration: none; margin-right: 8px; font-weight: 500;">🎸 Cifra</a>` : ''}
-            ${item.song.youtubeUrl ? `<a href="${item.song.youtubeUrl}" target="_blank" style="color: #ef4444; text-decoration: none; font-weight: 500;">▶ YouTube</a>` : ''}
+          <td style="padding: 10px 8px; font-size: 13px; color: #64748b;">${escapeHtml(item.song.artist)}</td>
+          <td style="padding: 10px 8px; font-size: 13px; font-weight: bold; color: #4f46e5; text-align: center;">
+            <span style="display: inline-block; white-space: nowrap; background-color: #e0e7ff; color: #3730a3; padding: 2px 8px; border-radius: 4px;">Tom: ${escapeHtml(item.assignedKey || item.song.defaultKey)}</span>
           </td>
         </tr>
       `).join('')
-      : `<tr><td colspan="4" style="padding: 14px; text-align: center; color: #94a3b8; font-style: italic;">Repertório ainda em definição pelo líder.</td></tr>`;
+      : `<tr><td colspan="3" style="padding: 14px; text-align: center; color: #94a3b8; font-style: italic;">Repertório ainda em definição pelo líder.</td></tr>`;
 
     return `
 <!DOCTYPE html>
@@ -69,7 +105,7 @@ export class ResendEmailService {
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Escala de Louvor: ${event.title}</title>
+  <title>Escala de Louvor: ${escapeHtml(event.title)}</title>
 </head>
 <body style="margin: 0; padding: 0; background-color: #f8fafc; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #334155; -webkit-font-smoothing: antialiased;">
   <table width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color: #f8fafc; padding: 24px 12px;">
@@ -108,27 +144,27 @@ export class ResendEmailService {
               <table width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color: #f1f5f9; border-radius: 10px; border-left: 4px solid #4f46e5; padding: 18px 20px;">
                 <tr>
                   <td>
-                    <div style="font-size: 18px; font-weight: 700; color: #1e1b4b; margin-bottom: 10px;">${event.title}</div>
+                    <div style="font-size: 18px; font-weight: 700; color: #1e1b4b; margin-bottom: 10px;">${escapeHtml(event.title)}</div>
                     
                     <div style="font-size: 14px; margin-bottom: 6px; color: #334155;">
-                      📅 <strong>Data:</strong> ${formattedDate} (${event.date})
+                      📅 <strong>Data:</strong> ${escapeHtml(formattedDate)} (${escapeHtml(event.date)})
                     </div>
                     <div style="font-size: 14px; margin-bottom: 6px; color: #334155;">
-                      ⏰ <strong>Horário:</strong> ${event.time} ${event.endTime ? `às ${event.endTime}` : ''}
+                      ⏰ <strong>Horário:</strong> ${escapeHtml(event.time)} ${event.endTime ? `às ${escapeHtml(event.endTime)}` : ''}
                     </div>
                     <div style="font-size: 14px; margin-bottom: 6px; color: #334155;">
-                      📍 <strong>Local:</strong> ${event.location}
+                      📍 <strong>Local:</strong> ${escapeHtml(event.location)}
                     </div>
                     <div style="font-size: 14px; margin-bottom: 6px; color: #334155;">
                       👑 <strong>Sua Função/Instrumento:</strong> <span style="background-color: #dbeafe; color: #1e40af; font-weight: 700; padding: 2px 8px; border-radius: 4px;">${instrument}</span>
                     </div>
                     <div style="font-size: 14px; color: #334155;">
-                      👤 <strong>Líder Responsável:</strong> ${event.leaderName}
+                      👤 <strong>Líder Responsável:</strong> ${escapeHtml(event.leaderName)}
                     </div>
                     
                     ${event.generalNotes ? `
                       <div style="margin-top: 12px; padding-top: 12px; border-top: 1px dashed #cbd5e1; font-size: 13px; color: #475569; font-style: italic;">
-                        📝 <strong>Observações do Líder:</strong> "${event.generalNotes}"
+                        📝 <strong>Observações do Líder:</strong> "${escapeHtml(event.generalNotes)}"
                       </div>
                     ` : ''}
                   </td>
@@ -147,10 +183,9 @@ export class ResendEmailService {
               <table width="100%" border="0" cellspacing="0" cellpadding="0" style="border-collapse: collapse; width: 100%; border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden;">
                 <thead>
                   <tr style="background-color: #f8fafc; border-bottom: 2px solid #e2e8f0;">
-                    <th style="padding: 8px 12px; font-size: 12px; text-align: left; color: #64748b; font-weight: 700; text-transform: uppercase;">Música</th>
-                    <th style="padding: 8px 12px; font-size: 12px; text-align: left; color: #64748b; font-weight: 700; text-transform: uppercase;">Artista</th>
-                    <th style="padding: 8px 12px; font-size: 12px; text-align: center; color: #64748b; font-weight: 700; text-transform: uppercase;">Tom</th>
-                    <th style="padding: 8px 12px; font-size: 12px; text-align: right; color: #64748b; font-weight: 700; text-transform: uppercase;">Links</th>
+                    <th style="padding: 8px 8px; font-size: 12px; text-align: left; color: #64748b; font-weight: 700; text-transform: uppercase;">Música</th>
+                    <th style="padding: 8px 8px; font-size: 12px; text-align: left; color: #64748b; font-weight: 700; text-transform: uppercase;">Artista</th>
+                    <th style="padding: 8px 8px; font-size: 12px; text-align: center; color: #64748b; font-weight: 700; text-transform: uppercase;">Tom</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -183,7 +218,7 @@ export class ResendEmailService {
               </table>
 
               <p style="margin: 18px 0 0 0; font-size: 12px; color: #7c3aed;">
-                Não é necessário fazer login! Ou acesse sua <a href="${portalUrl}" style="color: #4f46e5; text-decoration: underline; font-weight: 600;">página detalhada da escala</a> para ver as cifras completas.
+                Não é necessário fazer login! Ou acesse sua <a href="${portalUrl}" style="color: #4f46e5; text-decoration: underline; font-weight: 600;">página detalhada da escala</a> com o repertório.
               </p>
             </td>
           </tr>
@@ -192,7 +227,7 @@ export class ResendEmailService {
           <tr>
             <td style="background-color: #f1f5f9; padding: 20px 24px; text-align: center; font-size: 12px; color: #64748b; border-top: 1px solid #e2e8f0;">
               <p style="margin: 0 0 4px 0; font-weight: 600; color: #475569;">${organizationName} &bull; 4worship</p>
-              <p style="margin: 0;">Enviado com segurança via Resend API &bull; Você recebeu este e-mail por ser membro voluntário cadastrado.</p>
+              <p style="margin: 0;">Você recebeu este e-mail por ser membro voluntário cadastrado.</p>
             </td>
           </tr>
 
@@ -216,7 +251,11 @@ export class ResendEmailService {
     declineReason?: string;
     appBaseUrl: string;
   }): string {
-    const { leaderName, musicianName, instrument, event, declineReason, appBaseUrl } = params;
+    const { event, appBaseUrl } = params;
+    const leaderName = escapeHtml(params.leaderName);
+    const musicianName = escapeHtml(params.musicianName);
+    const instrument = escapeHtml(params.instrument);
+    const declineReason = params.declineReason ? escapeHtml(params.declineReason) : '';
     
     return `
 <!DOCTYPE html>
@@ -247,7 +286,7 @@ export class ResendEmailService {
                   ${musicianName} não poderá participar no culto:
                 </p>
                 <div style="font-size: 14px; color: #7f1d1d; margin-bottom: 4px;">
-                  📌 <strong>Evento:</strong> ${event.title} (${event.date} às ${event.time})
+                  📌 <strong>Evento:</strong> ${escapeHtml(event.title)} (${escapeHtml(event.date)} às ${escapeHtml(event.time)})
                 </div>
                 <div style="font-size: 14px; color: #7f1d1d; margin-bottom: 4px;">
                   🎸 <strong>Instrumento Vago:</strong> ${instrument}
@@ -298,27 +337,20 @@ export class ResendEmailService {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(params),
       });
-      const data = (await response.json().catch(() => ({}))) as ResendSendResult & { message?: string };
-      if (!response.ok) {
-        return {
-          success: false,
-          error: data.error || data.message || 'Falha ao enviar e-mail.',
-          isSimulated: false,
-        };
+      const data = (await response.json().catch(() => ({}))) as SendResponseBody;
+      if (data.code === 'email_disabled' || data.error === 'email_disabled') {
+        return { status: 'DISABLED', error: 'O envio de e-mail está desativado neste servidor.' };
       }
-      return {
-        success: Boolean(data.success),
-        messageId: data.messageId,
-        error: data.error,
-        isSimulated: data.isSimulated,
-      };
+      if (!response.ok || !data.success) {
+        return { status: 'FAILED', error: data.message || data.error || 'Falha ao enviar e-mail.' };
+      }
+      if (data.isSimulated) {
+        return { status: 'SIMULATED', messageId: data.messageId };
+      }
+      return { status: 'SENT', messageId: data.messageId };
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Erro de rede ao enviar e-mail.';
-      return {
-        success: false,
-        error: message,
-        isSimulated: false,
-      };
+      return { status: 'FAILED', error: message };
     }
   }
 }

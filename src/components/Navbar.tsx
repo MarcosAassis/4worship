@@ -40,7 +40,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   const tabs = [
     { id: 'schedules', label: 'Escalas & Cultos', icon: CalendarDays },
-    { id: 'songs', label: 'Repertório & Cifras', icon: Music },
+    { id: 'songs', label: 'Repertório', icon: Music },
     { id: 'musicians', label: 'Equipe & Músicos', icon: Users },
     { id: 'notifications', label: 'Disparos Resend', icon: Send },
     { id: 'architecture', label: 'Documentação', icon: FileCode2, badge: 'Docs' },

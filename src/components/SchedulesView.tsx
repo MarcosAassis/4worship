@@ -21,6 +21,7 @@ import {
   Users
 } from 'lucide-react';
 import { WorshipEvent } from '../types';
+import { CifraClubButton } from './CifraClubButton';
 
 interface SchedulesViewProps {
   events: WorshipEvent[];
@@ -296,20 +297,16 @@ export const SchedulesView: React.FC<SchedulesViewProps> = ({
                           <Music className="w-3 h-3 text-indigo-500" />
                           <span>Repertório ({evt.setlist.length}):</span>
                         </span>
-                        {evt.setlist.slice(0, 4).map((item) => (
+                        {evt.setlist.map((item) => (
                           <span 
                             key={item.id}
-                            className="inline-flex items-center space-x-1 bg-indigo-50 text-indigo-800 border border-indigo-100 rounded-md px-1.5 py-0.5 font-medium"
+                            className="inline-flex flex-wrap items-center gap-1.5 bg-indigo-50 text-indigo-800 border border-indigo-100 rounded-lg py-0.5 pl-2 pr-0.5 font-medium"
                           >
                             <span>{item.song.title}</span>
                             <span className="font-bold text-indigo-600 text-[10px]">[{item.assignedKey}]</span>
+                            <CifraClubButton song={item.song} className="py-0.5 text-[10px]" />
                           </span>
                         ))}
-                        {evt.setlist.length > 4 && (
-                          <span className="text-slate-400 font-semibold text-[10px]">
-                            +{evt.setlist.length - 4} mais
-                          </span>
-                        )}
                       </div>
                     )}
 

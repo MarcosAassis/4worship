@@ -24,7 +24,7 @@ A API (`/api/...`) sobe junto com o Vite. Não defina `VITE_API_URL` no local.
 ```
 NODE_ENV=production
 FRONTEND_URL=https://SEU-APP.vercel.app
-ALLOW_VERCEL_PREVIEWS=true
+ALLOW_VERCEL_PREVIEWS=false
 RESEND_API_KEY=re_...
 RESEND_FROM_EMAIL=4worship <escalas@seu-dominio.com>
 SPOTIFY_CLIENT_ID=...
@@ -33,6 +33,8 @@ YOUTUBE_API_KEY=...
 ```
 
 A URL gerada (ex.: `https://4worship-api.onrender.com`) é a API.
+
+`FRONTEND_URL` é obrigatória: é o endereço que o CORS libera. `ALLOW_VERCEL_PREVIEWS=true` libera qualquer site `*.vercel.app`, inclusive de terceiros; prefira listar os endereços em `ALLOWED_ORIGINS`.
 
 Também dá para usar o blueprint `render.yaml`.
 
@@ -54,7 +56,9 @@ VITE_API_URL=https://4worship-api.onrender.com
 2. Crie uma API key e coloque só no Render (`RESEND_API_KEY`).
 3. `RESEND_FROM_EMAIL` deve usar o domínio verificado.
 
-Sem chave, os convites entram em modo de teste (não saem de verdade).
+**Envio desativado em produção:** enquanto o app não tem login, a API com `NODE_ENV=production` recusa o envio de e-mails (erro `email_disabled`), mesmo com a chave configurada. `/api/health` informa o estado em `emailSending`.
+
+No local, sem chave, os convites entram em modo de teste (não saem de verdade). Com chave, só saem quando o pedido vem de `localhost` na própria máquina.
 
 ### 4. Spotify
 
@@ -67,4 +71,4 @@ No [Dashboard](https://developer.spotify.com/dashboard), adicione a URL da Verce
 | `npm run dev` | Frontend + API local |
 | `npm run build` | Build estático (Vercel) |
 | `npm start` | Só a API (Render) |
-| `npm test` | Testes da busca de músicas |
+| `npm test` | Testes da busca de músicas e do servidor |

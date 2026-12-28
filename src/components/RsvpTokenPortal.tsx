@@ -15,6 +15,8 @@ import {
   Youtube
 } from 'lucide-react';
 import { WorshipEvent, ScheduleMember, AttendanceStatus, Organization } from '../types';
+import { safeHttpUrl } from '../services/cifraClub';
+import { CifraClubButton } from './CifraClubButton';
 
 interface RsvpTokenPortalProps {
   event: WorshipEvent;
@@ -179,14 +181,14 @@ export const RsvpTokenPortal: React.FC<RsvpTokenPortalProps> = ({
           <div className="space-y-2.5">
             <h4 className="text-xs font-bold text-slate-600 uppercase tracking-wider flex items-center space-x-2">
               <Music className="w-4 h-4 text-indigo-600" />
-              <span>Repertório & Cifras ({event.setlist.length})</span>
+              <span>Repertório ({event.setlist.length})</span>
             </h4>
 
             <div className="space-y-2">
               {event.setlist.map((item, idx) => (
                 <div
                   key={item.id}
-                  className="bg-white border border-slate-200 rounded-xl p-3 flex items-center justify-between shadow-xs hover:border-slate-300 transition"
+                  className="bg-white border border-slate-200 rounded-xl p-3 flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between shadow-xs hover:border-slate-300 transition"
                 >
                   <div className="flex items-center space-x-3">
                     <span className="w-6 h-6 rounded-lg bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs font-bold flex items-center justify-center">
@@ -209,19 +211,10 @@ export const RsvpTokenPortal: React.FC<RsvpTokenPortalProps> = ({
                   </div>
 
                   <div className="flex items-center space-x-2">
-                    {item.song.cifraClubUrl && (
+                    <CifraClubButton song={item.song} className="py-1.5" />
+                    {safeHttpUrl(item.song.youtubeUrl) && (
                       <a
-                        href={item.song.cifraClubUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="text-xs text-amber-700 hover:text-amber-800 font-bold px-2.5 py-1 bg-amber-50 border border-amber-200 rounded-lg"
-                      >
-                        🎸 Cifra
-                      </a>
-                    )}
-                    {item.song.youtubeUrl && (
-                      <a
-                        href={item.song.youtubeUrl}
+                        href={safeHttpUrl(item.song.youtubeUrl)}
                         target="_blank"
                         rel="noreferrer"
                         className="text-xs text-rose-700 hover:text-rose-800 font-bold px-2.5 py-1 bg-rose-50 border border-rose-200 rounded-lg flex items-center space-x-1"

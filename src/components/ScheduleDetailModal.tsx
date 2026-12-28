@@ -22,7 +22,9 @@ import {
   MessageSquare
 } from 'lucide-react';
 import { WorshipEvent, User, Song, InstrumentType, AttendanceStatus, SetlistSong, ScheduleMember } from '../types';
-import { ALL_KEYS } from '../services/chordTransposer';
+import { ALL_KEYS } from '../services/musicKeys';
+import { safeHttpUrl } from '../services/cifraClub';
+import { CifraClubButton } from './CifraClubButton';
 
 interface ScheduleDetailModalProps {
   event: WorshipEvent;
@@ -680,20 +682,11 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
                             📝 {item.customNotes}
                           </p>
                         )}
-                        <div className="flex items-center space-x-3 text-xs mt-1">
-                          {item.song.cifraClubUrl && (
+                        <div className="flex flex-wrap items-center gap-3 text-xs mt-1.5">
+                          <CifraClubButton song={item.song} />
+                          {safeHttpUrl(item.song.youtubeUrl) && (
                             <a
-                              href={item.song.cifraClubUrl}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="text-amber-700 font-semibold hover:underline flex items-center space-x-1"
-                            >
-                              <span>🎸 Cifra Club</span>
-                            </a>
-                          )}
-                          {item.song.youtubeUrl && (
-                            <a
-                              href={item.song.youtubeUrl}
+                              href={safeHttpUrl(item.song.youtubeUrl)}
                               target="_blank"
                               rel="noreferrer"
                               className="text-rose-700 font-semibold hover:underline flex items-center space-x-1"

@@ -1,31 +1,68 @@
-import express, { Router } from 'express';
+import express, { NextFunction, Request, Response, Router } from 'express';
 import { MusicSearchService, SpotifyUnavailableError } from './services/musicSearch';
-import { isResendConfigured, resendFromEmail, sendTransactionalEmail } from './services/email';
-import { clientIp, consumeRateLimit } from './rateLimit';
+import {
+  emailDisabledResult,
+  emailSendingMode,
+  resendFromEmail,
+  sendTransactionalEmail,
+} from './services/email';
+import { clientIp, consumeRateLimit, trustProxyHops } from './rateLimit';
 import { originAllowed } from './cors';
+
+const MAX_SEARCHES = 60;
+
+const asString = (value: unknown): string => (typeof value === 'string' ? value : '');
+
+/** Responde em JSON, sem expor detalhes internos (o padrão do Express é HTML). */
+function jsonErrorHandler(error: unknown, _req: Request, res: Response, next: NextFunction) {
+  if (res.headersSent) {
+    next(error);
+    return;
+  }
+  const status = (error as { status?: unknown } | null)?.status;
+  if (typeof status === 'number' && status >= 400 && status < 500) {
+    res.status(status).json({ error: 'invalid_request', message: 'Requisição inválida.' });
+    return;
+  }
+  console.error('[api]', error);
+  res.status(500).json({ error: 'internal_error', message: 'Erro interno. Tente novamente.' });
+}
 
 export function createMusicApiRouter(service = MusicSearchService.fromEnv()): Router {
   const router = Router();
 
-  const healthPayload = () => ({
-    ok: true as const,
-    spotify: service.isSpotifyConfigured(),
-    youtube: service.isYoutubeConfigured(),
-    resend: isResendConfigured(),
-    fromEmail: resendFromEmail(),
+  const healthPayload = (req: Request) => {
+    const emailSending = emailSendingMode(req);
+    return {
+      ok: true as const,
+      spotify: service.isSpotifyConfigured(),
+      youtube: service.isYoutubeConfigured(),
+      // true só quando um pedido como este resultaria em e-mail de verdade
+      resend: emailSending === 'live',
+      emailSending,
+      fromEmail: resendFromEmail(),
+    };
+  };
+
+  router.get('/health', (req, res) => {
+    res.json(healthPayload(req));
   });
 
-  router.get('/health', (_req, res) => {
-    res.json(healthPayload());
-  });
-
-  router.get('/music/health', (_req, res) => {
-    res.json(healthPayload());
+  router.get('/music/health', (req, res) => {
+    res.json(healthPayload(req));
   });
 
   router.get('/music/search', async (req, res) => {
     try {
-      const q = String(req.query.q ?? '').trim();
+      if (!consumeRateLimit(`search:${clientIp(req)}`, MAX_SEARCHES)) {
+        res.status(429).json({
+          error: 'rate_limited',
+          message: 'Muitas buscas. Aguarde alguns minutos e tente novamente.',
+        });
+        return;
+      }
+
+      const q = asString(req.query.q).trim();
       if (!q) {
         res.status(400).json({
           error: 'invalid_query',
@@ -61,36 +98,42 @@ export function createMusicApiRouter(service = MusicSearchService.fromEnv()): Ro
   });
 
   router.post('/email/send', async (req, res) => {
-    const origin = typeof req.headers.origin === 'string' ? req.headers.origin : undefined;
-    if (process.env.NODE_ENV === 'production' && !origin) {
-      res.status(403).json({
-        error: 'forbidden_origin',
-        message: 'Origem não autorizada.',
-      });
-      return;
-    }
-    if (origin && !originAllowed(origin)) {
-      res.status(403).json({
-        error: 'forbidden_origin',
-        message: 'Origem não autorizada.',
-      });
-      return;
-    }
+    try {
+      if (emailSendingMode(req) === 'disabled') {
+        res.status(503).json(emailDisabledResult());
+        return;
+      }
 
-    const ip = clientIp(req);
-    if (!consumeRateLimit(`email:${ip}`)) {
-      res.status(429).json({
-        error: 'rate_limited',
-        message: 'Muitos envios. Aguarde alguns minutos e tente novamente.',
-      });
-      return;
-    }
+      const origin = typeof req.headers.origin === 'string' ? req.headers.origin : undefined;
+      if (origin && !originAllowed(origin)) {
+        res.status(403).json({
+          error: 'forbidden_origin',
+          message: 'Origem não autorizada.',
+        });
+        return;
+      }
 
-    const to = String(req.body?.to ?? '');
-    const subject = String(req.body?.subject ?? '');
-    const html = String(req.body?.html ?? '');
-    const result = await sendTransactionalEmail({ to, subject, html });
-    res.status(result.success ? 200 : 400).json(result);
+      const ip = clientIp(req);
+      if (!consumeRateLimit(`email:${ip}`)) {
+        res.status(429).json({
+          error: 'rate_limited',
+          message: 'Muitos envios. Aguarde alguns minutos e tente novamente.',
+        });
+        return;
+      }
+
+      const to = asString(req.body?.to);
+      const subject = asString(req.body?.subject);
+      const html = asString(req.body?.html);
+      const result = await sendTransactionalEmail({ to, subject, html });
+      res.status(result.success ? 200 : 400).json(result);
+    } catch (error) {
+      console.error('[email-send]', error);
+      res.status(500).json({
+        success: false,
+        error: 'Não foi possível enviar o e-mail. Tente novamente.',
+      });
+    }
   });
 
   return router;
@@ -99,7 +142,9 @@ export function createMusicApiRouter(service = MusicSearchService.fromEnv()): Ro
 export function createMusicApiApp(service?: MusicSearchService) {
   const app = express();
   app.disable('x-powered-by');
+  app.set('trust proxy', trustProxyHops());
   app.use(express.json({ limit: '800kb' }));
   app.use(createMusicApiRouter(service ?? MusicSearchService.fromEnv()));
+  app.use(jsonErrorHandler);
   return app;
 }

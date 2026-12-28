@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { X, Music, Plus, Sliders } from 'lucide-react';
+import { X, Music, Plus } from 'lucide-react';
 import { Song } from '../types';
-import { ALL_KEYS } from '../services/chordTransposer';
+import { ALL_KEYS } from '../services/musicKeys';
+import { safeCifraClubUrl, safeHttpUrl } from '../services/cifraClub';
 
 interface NewSongModalProps {
   onClose: () => void;
@@ -24,23 +25,16 @@ export const NewSongModal: React.FC<NewSongModalProps> = ({
   const [spotifyUrl, setSpotifyUrl] = useState('');
   const [tagsInput, setTagsInput] = useState('Adoração, Congregacional');
   const [technicalNotes, setTechnicalNotes] = useState('');
-  const [chords, setChords] = useState(`[Intro]
-[G]  [C]  [G]  [C]
-
-[Verso]
-[G]             [C]            [G]
- Te louvamos Senhor em todo o tempo
-[D/F#]   [Em]         [C]            [D]
- Pois Tu és Santo e digno de louvor
-
-[Refrão]
-[C]                           [G]
- Santo, Santo, Santo é o Senhor!`);
-
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim() || !artist.trim()) {
       alert('Informe o título e o artista da música.');
+      return;
+    }
+
+    const links = [cifraClubUrl, youtubeUrl, spotifyUrl].map((v) => v.trim()).filter(Boolean);
+    if (links.some((link) => !safeHttpUrl(link))) {
+      alert('Use apenas links que comecem com http:// ou https://.');
       return;
     }
 
@@ -54,12 +48,11 @@ export const NewSongModal: React.FC<NewSongModalProps> = ({
       defaultKey,
       bpm: bpm ? Number(bpm) : undefined,
       timeSignature,
-      cifraClubUrl: cifraClubUrl || undefined,
-      youtubeUrl: youtubeUrl || undefined,
-      spotifyUrl: spotifyUrl || undefined,
+      cifraClubUrl: safeCifraClubUrl(cifraClubUrl),
+      youtubeUrl: safeHttpUrl(youtubeUrl),
+      spotifyUrl: safeHttpUrl(spotifyUrl),
       tags: tags.length > 0 ? tags : ['Adoração'],
       technicalNotes: technicalNotes || undefined,
-      chords: chords || undefined,
       updatedAt: new Date().toISOString(),
     };
 
@@ -155,7 +148,7 @@ export const NewSongModal: React.FC<NewSongModalProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block font-bold text-slate-700 mb-1">Link Cifra Club</label>
+              <label className="block font-bold text-slate-700 mb-1">Link Cifra Club (opcional)</label>
               <input
                 type="url"
                 value={cifraClubUrl}
@@ -163,6 +156,13 @@ export const NewSongModal: React.FC<NewSongModalProps> = ({
                 placeholder="https://www.cifraclub.com.br/..."
                 className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
               />
+              {cifraClubUrl.trim() && !safeCifraClubUrl(cifraClubUrl) ? (
+                <p role="alert" className="mt-1 text-[11px] font-semibold text-amber-700">
+                  Só vale link de cifraclub.com.br. Este será ignorado e o botão pesquisará a música.
+                </p>
+              ) : (
+                <p className="mt-1 text-[11px] text-slate-500">Sem link, o botão pesquisa a música no Cifra Club.</p>
+              )}
             </div>
 
             <div>
@@ -196,17 +196,6 @@ export const NewSongModal: React.FC<NewSongModalProps> = ({
               onChange={(e) => setTagsInput(e.target.value)}
               placeholder="Adoração, Celebração, Ceia, Congregacional..."
               className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
-            />
-          </div>
-
-          <div>
-            <label className="block font-bold text-slate-700 mb-1">Cifra Completa com Tags de Acorde [G], [C]...</label>
-            <textarea
-              rows={6}
-              value={chords}
-              onChange={(e) => setChords(e.target.value)}
-              className="w-full bg-slate-900 font-mono text-emerald-400 border border-slate-800 rounded-xl p-3 text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
-              placeholder="Cole a letra e insira os acordes entre colchetes, ex: [G] [Em] [C] [D]"
             />
           </div>
 

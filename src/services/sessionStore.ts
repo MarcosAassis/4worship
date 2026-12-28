@@ -1,6 +1,9 @@
 import { Organization, User } from '../types';
 
-const STORAGE_KEY = 'louvescale_state_v2';
+const STORAGE_KEY = '4worship_state_v3';
+/** Chaves antigas: traziam contas de demonstração pré-criadas e dados que não devem ficar no navegador. */
+const LEGACY_STORAGE_KEYS = ['louvescale_state_v2', 'louvescale_state_v1'];
+const DEMO_USER_IDS = new Set(['usr_1', 'usr_2', 'usr_3', 'usr_4', 'usr_5', 'usr_6', 'usr_7']);
 
 export interface Account {
   email: string;
@@ -28,7 +31,61 @@ function emptyState(): PersistedState {
   };
 }
 
+/** Junta dois estados; em caso de repetição vale o que já está na chave nova. */
+function mergeStates(current: PersistedState, old: PersistedState): PersistedState {
+  const missing = <T,>(list: T[], others: T[], id: (item: T) => string) =>
+    others.filter((other) => !list.some((item) => id(item) === id(other)));
+  return {
+    ...current,
+    sessionUserId: current.sessionUserId ?? old.sessionUserId,
+    extraUsers: [...current.extraUsers, ...missing(current.extraUsers, old.extraUsers, (u) => u.id)],
+    extraOrgs: [...current.extraOrgs, ...missing(current.extraOrgs, old.extraOrgs, (o) => o.id)],
+    accounts: [...current.accounts, ...missing(current.accounts, old.accounts, (a) => a.email)],
+    orgCodes: { ...old.orgCodes, ...current.orgCodes },
+  };
+}
+
+/** Só o que o próprio visitante criou: contas e perfis de demonstração são descartados. */
+function parseLegacyState(raw: string): PersistedState | null {
+  try {
+    const old = JSON.parse(raw) as Partial<PersistedState>;
+    return {
+      sessionUserId:
+        old.sessionUserId && !DEMO_USER_IDS.has(old.sessionUserId) ? old.sessionUserId : null,
+      extraUsers: (old.extraUsers ?? []).filter((u) => !DEMO_USER_IDS.has(u.id)),
+      extraOrgs: old.extraOrgs ?? [],
+      accounts: (old.accounts ?? []).filter((a) => !DEMO_USER_IDS.has(a.userId)),
+      orgCodes: old.orgCodes ?? {},
+      theme: old.theme === 'dark' ? 'dark' : 'light',
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Passa os dados da versão anterior para a chave nova. A antiga só é apagada
+ * depois que a gravação dá certo; se estiver ilegível, é descartada.
+ */
+function migrateLegacyState() {
+  for (const key of LEGACY_STORAGE_KEYS) {
+    try {
+      const raw = localStorage.getItem(key);
+      if (!raw) continue;
+      const old = parseLegacyState(raw);
+      if (old) {
+        const currentRaw = localStorage.getItem(STORAGE_KEY);
+        write(currentRaw ? mergeStates({ ...emptyState(), ...JSON.parse(currentRaw) }, old) : old);
+      }
+      localStorage.removeItem(key);
+    } catch {
+      // Não foi possível gravar: a chave antiga fica para uma próxima tentativa.
+    }
+  }
+}
+
 function read(): PersistedState {
+  migrateLegacyState();
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return emptyState();
@@ -156,19 +213,6 @@ export const SessionStore = {
       }
     }
     return merged;
-  },
-
-  seedDemoAccounts(initialUsers: User[]) {
-    const state = read();
-    if (state.accounts.length > 0) return;
-    write({
-      ...state,
-      accounts: initialUsers.map((u) => ({
-        email: u.email.toLowerCase(),
-        password: 'louvor',
-        userId: u.id,
-      })),
-    });
   },
 
   getTheme(): 'light' | 'dark' {
