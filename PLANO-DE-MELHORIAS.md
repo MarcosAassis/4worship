@@ -1,0 +1,111 @@
+# 4worship: diagnóstico e plano de melhorias
+
+Código analisado: commit `8fd23fd`, em 28/12/2026. Comparado com a análise pública do Louve (`applouve.com.br`).
+
+## 1. Como o código está
+
+**Resumo:** é um protótipo com boas telas. Ainda não é um produto que se possa vender, porque não há banco de dados nem login de verdade.
+
+### Verificações automáticas
+
+| Verificação | Resultado |
+|---|---|
+| Checagem de tipos | passou |
+| Testes (só a busca de músicas) | 15 de 15 |
+| Build de produção | passou, cerca de 112 KB de JavaScript compactado |
+| Dependências | há atualizações pendentes |
+
+### O que funciona bem
+
+- Telas de início, escalas, equipe, repertório e configurações, em celular e computador, com código de convite e logo do ministério.
+- Cifra com mudança de tom, BPM, compasso, tags e observações de arranjo.
+- Ordem das músicas no culto, com tom e solista.
+- Alerta de conflito ao escalar (data bloqueada, mesmo horário, dia indisponível).
+- Busca de músicas no servidor (Spotify, YouTube, Cifra Club), com cache, testes e chaves fora do navegador.
+- Modelo de e-mail de convite pronto.
+
+### O que falta para vender
+
+- Banco de dados e contas na nuvem: hoje os dados ficam no navegador, e escalas e músicas novas não são salvas.
+- Convite e confirmação de presença que funcionem entre aparelhos diferentes.
+- Permissões de líder e músico em todas as telas.
+- Revisão de segurança antes de abrir para clientes.
+
+### Outros defeitos
+
+- **Tom:** a transposição altera nomes de partes entre colchetes. Com +2, `[Coro]` vira `[Doro]` e `[Final]` vira `[Ginal]` (testado). Tons menores não são tratados, e acordes sem colchetes não mudam.
+- **Publicar pela janela da escala:** a janela guarda uma cópia antiga. Uma edição logo depois tende a voltar a escala para rascunho (leitura do código).
+- **Convites:** o app avisa que foram enviados mesmo quando algum envio falha.
+- **Nova escala:** data fixa em 13/09/2026, já no passado, e textos pré-preenchidos.
+- **Disponibilidade:** terça, quinta e sexta não são verificadas.
+- **Código sem uso:** `JoinMinistryView.tsx` e `ArchitectureDocsView.tsx` (este descreve um backend que nunca foi feito).
+
+## 2. Comparação com o Louve
+
+| Recurso | 4worship | Louve |
+|---|---|---|
+| Repertório com cifra e tom | **sim** | não encontrado |
+| Confirmação de presença | só na simulação | não encontrado |
+| Busca de músicas | **sim** (precisa das chaves) | não encontrado |
+| Contas e dados na nuvem | não | sim |
+| Escala automática | não | sim, com IA |
+| Restrições com período aberto e fechado | só datas bloqueadas | sim |
+| Substituição com aprovação | só alerta de recusa | sim |
+| Notificação no celular | não | sim (planos maiores) |
+| Materiais de estudo | não | sim |
+| Histórico e relatórios | só contadores | sim |
+| Assinatura e planos | não | sim |
+| App nas lojas | não | sim |
+
+Seu ponto forte é o **repertório**. Venda por ele: "a escala já vem com as músicas, o tom e a cifra". O concorrente mais próximo nisso é o LouveApp, não o Louve.
+
+## 3. Plano de melhorias
+
+Mantenha React, Vite e Express, sem reescrever as telas. Adicione o **Supabase** (banco, login e arquivos). Isso substitui a sugestão de Expo do plano anterior, que valia para começar do zero.
+
+### Fase 0: preparação
+
+1. Revisão de segurança do servidor e da demonstração.
+2. Atualizar as dependências.
+
+### Fase 1: base real
+
+1. Tabelas: organizações, membros, cultos, escala, músicas, setlist, indisponibilidades.
+2. Login com e-mail e senha, recuperação de senha e convite por código.
+3. Regras de acesso no banco, para cada igreja ver só os próprios dados, e papéis de líder e músico.
+4. Trocar `localStorage` e dados fictícios por leitura e gravação no banco.
+
+**Pronto quando:** líder e músico, cada um no seu celular, veem a mesma escala, e outra igreja não vê nada.
+
+### Fase 2: fechar o ciclo da escala
+
+1. Link de confirmação que funciona, com código aleatório e validade.
+2. Restrições com período de envio.
+3. Substituição: pedido, aceite e aprovação.
+4. App instalável no celular (PWA) com notificações.
+5. Correções de tom, datas e publicação.
+
+**Pronto quando:** uma igreja conhecida usar um mês inteiro. **Faça esse piloto antes de cobrar.**
+
+### Fase 3: escala automática
+
+Primeiro por regras (função, indisponibilidade, conflito, rodízio justo). IA depois, só para observações em texto livre e para explicar as escolhas.
+
+### Fase 4: vender
+
+1. Planos, teste grátis e Stripe, com os limites conferidos no servidor.
+2. Termos, privacidade (LGPD), exclusão de conta e página de vendas.
+3. Hospedagem paga, backup e monitoramento de erros. O `render.yaml` usa o plano gratuito, que hiberna.
+
+Referência do Louve: de R$ 9,99 a R$ 97,99 por mês. Defina o seu preço depois do piloto.
+
+### Fase 5: lojas e extras
+
+Publicar na App Store e no Google Play (o Capacitor reaproveita o código web), e depois materiais, relatórios, metrônomo e WhatsApp.
+
+## 4. Cuidados
+
+- Não copie nome, visual, textos ou código do Louve.
+- Cifras e letras têm direitos autorais: ofereça links e deixe claro nos termos que o conteúdo colado é responsabilidade da igreja. Vale confirmar com um advogado.
+- Confira os termos das APIs do Spotify e do YouTube para uso comercial.
+- Dados ligados à religião são sensíveis pela LGPD.
