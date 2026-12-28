@@ -151,7 +151,7 @@ Hoje não dá para editar uma música, nem abrir todos os dados do cadastro. Um 
 
 Primeiro por regras (função, indisponibilidade, conflito, rodízio justo). IA depois, só para observações em texto livre e para explicar as escolhas.
 
-### Fase 4: vender
+### Fase 4: vender (etapa A publicada; faltam B e C)
 
 1. Planos, teste grátis e Stripe, com os limites conferidos no servidor.
 2. Termos, privacidade (LGPD), exclusão de conta e página de vendas.
