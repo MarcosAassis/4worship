@@ -1,4 +1,5 @@
 // Planos e assinatura. A situação vem do banco; o pagamento acontece no Stripe, pelo servidor.
+import type { PeriodId } from '../config/legal';
 import { apiUrl } from '../services/apiBase';
 import { supabase } from './supabase';
 
@@ -7,6 +8,8 @@ export type PlanId = 'free' | 'up_to_25' | 'unlimited';
 export interface Subscription {
   status: string;
   plan: PlanId | null;
+  /** Ausente enquanto o banco não tiver a migração 000800. */
+  period?: PeriodId | null;
   trial_end: string | null;
   current_period_end: string | null;
   cancel_at: string | null;
@@ -48,7 +51,7 @@ export async function loadBilling(organizationId: string): Promise<BillingStatus
 /** Abre o pagamento ou o portal: devolve o endereço do Stripe, ou a mensagem de erro. */
 export async function openBilling(
   path: 'checkout' | 'portal',
-  body: { organizationId: string; plan?: PlanId },
+  body: { organizationId: string; plan?: PlanId; period?: PeriodId },
 ): Promise<{ url?: string; firstChargeAt?: number | null; error?: string; code?: string }> {
   try {
     const token = (await supabase!.auth.getSession()).data.session?.access_token;

@@ -1,5 +1,5 @@
 import React from 'react';
-import { CONTACT_EMAIL, PLANS, SELLER_NAME, TRIAL_DAYS } from '../config/legal';
+import { CONTACT_EMAIL, PERIODS, PLANS, priceText, SELLER_NAME, TRIAL_DAYS } from '../config/legal';
 import { DraftNotice, List, Section, Title } from './parts';
 
 export const Terms: React.FC = () => (
@@ -48,16 +48,23 @@ export const Terms: React.FC = () => (
         Os planos valem por igreja e contam as pessoas cadastradas na equipe. Os valores abaixo são preço promocional
         de lançamento e podem mudar, com aviso antes de qualquer novo valor ser cobrado:
       </p>
-      <List items={PLANS.map((plan) => `${plan.name} (${plan.people}): ${plan.price} por mês.`)} />
+      <List
+        items={PLANS.map((plan) =>
+          plan.paid
+            ? `${plan.name} (${plan.people}): ${PERIODS.map((period) => priceText(plan, period.id)).join('; ')}.`
+            : `${plan.name} (${plan.people}): sem cobrança.`,
+        )}
+      />
       <p>Nada é cobrado sem a sua contratação. Enquanto a opção de assinar não aparecer no app, nada é cobrado.</p>
       <List
         items={[
           'Quem contrata e paga é o administrador da igreja. Quem entra por convite não paga nada, a não ser que passe a ser administrador e decida assinar.',
           'O pagamento é processado pelo Stripe; os dados do cartão são informados a ele e não ficam no 4worship.',
-          'A assinatura é mensal e renova automaticamente até ser cancelada.',
-          `Há ${TRIAL_DAYS} dias de teste grátis, uma vez por igreja. A forma de pagamento pode ser pedida na contratação e, sem cancelamento até o fim do teste, a cobrança mensal começa.`,
-          'Para cancelar, trocar de plano ou de cartão, quem paga usa Configurações → Plano → Gerenciar assinatura. O cancelamento interrompe a renovação, e o plano vale até o fim do período já pago.',
-          'Direito de arrependimento (art. 49 do Código de Defesa do Consumidor): até 7 dias depois da contratação, você pode desistir e receber de volta o que pagou. Peça pelo e-mail de contato.',
+          'A assinatura pode ser mensal, trimestral (3 meses), semestral (6 meses) ou anual (12 meses), conforme as opções oferecidas no app. O valor de cada período é cobrado à vista, no início dele, e não é parcelado pelo 4worship.',
+          'A assinatura renova automaticamente, pelo mesmo período, até ser cancelada.',
+          `Há ${TRIAL_DAYS} dias de teste grátis em qualquer período, uma vez por igreja. A forma de pagamento pode ser pedida na contratação e, sem cancelamento até o fim do teste, o valor do período escolhido é cobrado.`,
+          'Para cancelar, trocar de plano, de período ou de cartão, quem paga usa Configurações → Plano → Gerenciar assinatura. O cancelamento interrompe a renovação, e o plano vale até o fim do período já pago.',
+          'Direito de arrependimento (art. 49 do Código de Defesa do Consumidor): até 7 dias depois da contratação, você pode desistir e receber de volta o que pagou, em qualquer período. Peça pelo e-mail de contato.',
           'Fora desse prazo, não há devolução proporcional de um período já iniciado, salvo quando a lei exigir.',
           'Pagamento atrasado não tira o plano enquanto o Stripe ainda tenta cobrar. Se as tentativas acabarem sem pagamento, a igreja volta ao plano grátis.',
           'No limite do plano, quem já está na equipe continua; apenas não é possível incluir gente nova.',

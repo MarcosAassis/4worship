@@ -24,6 +24,8 @@ test('assinar, receber avisos, cancelar ao apagar igreja e conta', async () => {
     STRIPE_WEBHOOK_SECRET: WHSEC,
     STRIPE_PRICE_UP_TO_25: 'price_25',
     STRIPE_PRICE_UNLIMITED: 'price_full',
+    STRIPE_PRICE_UP_TO_25_YEARLY: 'price_25_ano',
+    STRIPE_PRICE_UNLIMITED_QUARTERLY: 'price_full_tri',
     BILLING_SERVER_SECRET: SECRET,
   });
   sql(`select private.set_billing_secret('${SECRET}')`);
@@ -52,6 +54,8 @@ test('assinar, receber avisos, cancelar ao apagar igreja e conta', async () => {
     });
     return res.status;
   };
+  const period = (org: string) =>
+    sql(`select coalesce(period, '-') from private.billing_accounts where organization_id = '${org}'`);
   const account = (org: string) =>
     sql(`select coalesce(status, '-') || '|' || coalesce(plan, '-') || '|' || (trial_used_at is not null)
       from private.billing_accounts where organization_id = '${org}'`);
@@ -64,6 +68,12 @@ test('assinar, receber avisos, cancelar ao apagar igreja e conta', async () => {
     assert.equal((await post('/billing/checkout', body)).status, 401);
     assert.equal((await post('/billing/checkout', body, lider.token)).status, 403);
     assert.equal((await post('/billing/portal', body, admin.token)).body.error, 'no_subscription');
+
+    // Período inválido ou sem preço configurado.
+    assert.equal((await post('/billing/checkout', { ...body, period: 'weekly' }, admin.token)).status, 400);
+    const none = await post('/billing/checkout', { ...body, period: 'semiannual' }, admin.token);
+    assert.equal(none.body.error, 'period_unavailable');
+    assert.equal(fake.sessions.length, 0);
 
     // Dois cliques: um cliente só e uma tela de pagamento aberta.
     const [one, two] = await Promise.all([1, 2].map(() => post('/billing/checkout', body, admin.token)));
@@ -79,6 +89,15 @@ test('assinar, receber avisos, cancelar ao apagar igreja e conta', async () => {
     assert.equal(account(church.id), '');
     assert.equal(await hook('checkout.session.completed', { id: session.id, subscription: sub.id }), 200);
     assert.equal(account(church.id), 'trialing|up_to_25|true');
+    assert.equal(period(church.id), 'monthly');
+    // Troca pelo portal: o aviso traz o preço novo. Preço desconhecido não apaga o que havia.
+    sub.items.data[0].price.id = 'price_25_ano';
+    assert.equal(await hook('customer.subscription.updated', { id: sub.id }), 200);
+    assert.equal(period(church.id), 'yearly');
+    assert.equal(ok(await admin.rpc('billing_status', { p_organization_id: church.id })).subscription.period, 'yearly');
+    sub.items.data[0].price.id = 'price_de_fora';
+    assert.equal(await hook('customer.subscription.updated', { id: sub.id }), 200);
+    assert.deepEqual([account(church.id), period(church.id)], ['trialing|up_to_25|true', 'yearly']);
     assert.equal((await post('/billing/checkout', body, admin.token)).body.error, 'already_subscribed');
     assert.match((await post('/billing/portal', body, admin.token)).body.url, /^https:\/\/portal\./);
 
@@ -88,6 +107,7 @@ test('assinar, receber avisos, cancelar ao apagar igreja e conta', async () => {
     assert.equal(await hook('customer.subscription.updated', { id: sub.id, status: 'active' }), 200);
     assert.equal(await hook('customer.subscription.created', { id: sub.id, status: 'trialing' }), 200);
     assert.equal(account(church.id), 'active|unlimited|true');
+    assert.equal(period(church.id), 'monthly');
 
     // Cancelada: volta ao grátis, não ressuscita, e o teste grátis não se repete.
     sub.status = 'canceled';
@@ -96,8 +116,9 @@ test('assinar, receber avisos, cancelar ao apagar igreja e conta', async () => {
     assert.equal(await hook('invoice.paid', { parent: { subscription_details: { subscription: sub.id } } }), 200);
     assert.equal(account(church.id), 'canceled|unlimited|true');
     sub.status = 'canceled';
-    const again = await post('/billing/checkout', body, admin.token);
+    const again = await post('/billing/checkout', { ...body, plan: 'unlimited', period: 'quarterly' }, admin.token);
     assert.equal(again.body.trial, false);
+    assert.equal(fake.sessions.at(-1)!.params.line_items![0].price, 'price_full_tri');
     assert.equal(fake.sessions.at(-1)!.params.subscription_data!.trial_period_days, undefined);
 
     // Segunda assinatura com outra valendo: a nova é cancelada.

@@ -24,8 +24,11 @@ No menu **SQL Editor**, abra uma consulta nova. Faça isto com cada arquivo, **n
 6. `supabase/migrations/20261228000500_correcoes_fase2.sql`
 7. `supabase/migrations/20261228000600_conta_termos_erros.sql`
 8. `supabase/migrations/20261228000700_planos_e_pagamento.sql`
+9. `supabase/migrations/20261228000800_periodos_de_cobranca.sql`
 
-**Já rodou os sete primeiros?** Rode só o 8. Ele não apaga registros, pode ser rodado de novo e não liga cobrança nenhuma.
+**Já rodou até o 8 (000700)?** Rode só o 9 (000800). Ele não apaga registros, pode ser rodado de novo e não liga cobrança nenhuma. Se algum dia rodar o 8 de novo, rode o 9 em seguida.
+
+**Já rodou só os sete primeiros?** Rode o 8 e depois o 9.
 
 Sobre o 7: ele não apaga registros e pode ser rodado de novo. Nomes de líder que já estavam gravados não são alterados. Se o editor avisar sobre operação destrutiva, é por causa dos comandos que retiram permissões, refazem regras ou definem a exclusão de conta. Se algum dia rodar o 4 de novo, rode em seguida o 6 e o 7.
 
@@ -35,7 +38,7 @@ Abra o arquivo, copie **todo** o conteúdo, cole no editor e clique em **Run**. 
 
 ### Conferir
 
-Cole o conteúdo de `supabase/conferir.sql` em uma consulta nova e clique em **Run**. Ele só lê. O esperado são **18 linhas, todas com `ok = true`**. Se alguma vier `false`, não convide ninguém e peça ajuda.
+Cole o conteúdo de `supabase/conferir.sql` em uma consulta nova e clique em **Run**. Ele só lê. O esperado são **19 linhas, todas com `ok = true`**. Se alguma vier `false`, não convide ninguém e peça ajuda.
 
 ## 3. Ajustar o login
 
@@ -147,22 +150,33 @@ Não guarda quem foi. O banco retira e-mails, números longos, códigos e o que 
 
 ## 8. Planos e pagamento (Stripe)
 
-| Plano | Pessoas na equipe | Por mês |
-|---|---|---|
-| Grátis | até 10 | R$ 0 |
-| Até 25 | até 25 | R$ 19,90 |
-| Ilimitado | sem limite | R$ 40,00 |
+| Plano | Pessoas na equipe | Mensal | Trimestral | Semestral | Anual |
+|---|---|---|---|---|---|
+| Grátis | até 10 | R$ 0 | R$ 0 | R$ 0 | R$ 0 |
+| Até 25 | até 25 | R$ 19,90 | R$ 54,90 | R$ 104,90 | R$ 199,00 |
+| Ilimitado | sem limite | R$ 40,00 | R$ 109,90 | R$ 209,90 | R$ 399,00 |
 
-Os planos pagos têm 14 dias de teste grátis, uma vez por igreja. Só o administrador assina e paga; só quem paga abre o portal. Convidados não pagam. "Pessoas" são os cadastros da equipe, com ou sem conta; contas excluídas não contam.
+Cada período é cobrado à vista e renova sozinho. Os planos pagos têm 14 dias de teste grátis em qualquer período, uma vez por igreja. Só o administrador assina e paga; só quem paga abre o portal. Convidados não pagam. "Pessoas" são os cadastros da equipe, com ou sem conta; contas excluídas não contam.
 
 Sem as variáveis abaixo, o pagamento fica desligado. Os **limites** têm uma chave separada, que nasce desligada (passo 8.6).
 
 ### 8.1 Produtos e preços (modo de teste primeiro)
 
 1. Entre em <https://dashboard.stripe.com> e ligue o **modo de teste** (ou abra uma **Sandbox**).
-2. Em **Product catalog**, crie o produto `4worship Até 25`: preço **recorrente**, **mensal**, moeda **BRL**, R$ 19,90.
-3. Crie o produto `4worship Ilimitado`: recorrente, mensal, BRL, R$ 40,00.
+2. Em **Product catalog**, crie dois produtos: `4worship Até 25` e `4worship Ilimitado`.
+3. Em cada produto, crie quatro preços **recorrentes**, moeda **BRL**, com os valores da tabela acima:
+
+   | Período | Intervalo de cobrança no Stripe (*Billing period*) |
+   |---|---|
+   | Mensal | a cada 1 mês (*Monthly*) |
+   | Trimestral | a cada 3 meses (*Every 3 months*) |
+   | Semestral | a cada 6 meses (*Every 6 months*) |
+   | Anual | a cada 1 ano (*Yearly*) |
+
+   O valor é o total do período (o anual de R$ 199,00 é um preço de R$ 199,00 por ano, não 12 parcelas).
 4. Em cada preço, copie o código que começa com `price_` (não o `prod_`).
+
+O app mostra os valores da tabela e o Stripe cobra o valor do preço cadastrado: confira na tela de pagamento, em teste, o valor e o intervalo de cada um.
 
 Não configure o teste grátis no produto: o servidor cuida disso.
 
@@ -184,14 +198,14 @@ Depois de criar, copie o **Signing secret** (`whsec_...`).
 Em **Settings > Billing > Customer portal**:
 
 1. Ligue: atualizar forma de pagamento, ver faturas e **cancelar** a assinatura (no fim do período).
-2. Ligue **Customers can switch plans** e inclua os dois preços. É por aqui que se muda de plano.
+2. Ligue **Customers can switch plans** e inclua os dois produtos com todos os preços configurados no Render (e só eles). É por aqui que se muda de plano ou de período. Confira em teste quando o portal cobra a troca e o que acontece com uma assinatura ainda no teste grátis.
 3. Desligue a alteração de quantidade. Salve. No modo real é preciso salvar de novo.
 
 Em **Settings > Billing > Subscriptions and emails**, escolha o que acontece quando as tentativas de cobrança acabam: **cancelar a assinatura**. Enquanto o Stripe tenta de novo, a igreja mantém o plano.
 
 ### 8.4 Banco
 
-No **SQL Editor** do Supabase, rode o arquivo 8 e depois, com um texto aleatório de 32 caracteres ou mais (diferente do das notificações):
+No **SQL Editor** do Supabase, rode os arquivos 8 e 9 e depois, com um texto aleatório de 32 caracteres ou mais (diferente do das notificações):
 
 ```sql
 select private.set_billing_secret('cole-aqui-o-texto');
@@ -205,9 +219,17 @@ Apague a consulta do editor depois.
 |---|---|
 | `STRIPE_SECRET_KEY` | **Developers > API keys**, chave secreta (`sk_test_...` no teste) |
 | `STRIPE_WEBHOOK_SECRET` | o `whsec_...` do passo 8.2 |
-| `STRIPE_PRICE_UP_TO_25` | o `price_...` de R$ 19,90 |
-| `STRIPE_PRICE_UNLIMITED` | o `price_...` de R$ 40,00 |
+| `STRIPE_PRICE_UP_TO_25` | o `price_...` de R$ 19,90 (mensal) |
+| `STRIPE_PRICE_UNLIMITED` | o `price_...` de R$ 40,00 (mensal) |
+| `STRIPE_PRICE_UP_TO_25_QUARTERLY` | o `price_...` de R$ 54,90 (3 meses) |
+| `STRIPE_PRICE_UP_TO_25_SEMIANNUAL` | o `price_...` de R$ 104,90 (6 meses) |
+| `STRIPE_PRICE_UP_TO_25_YEARLY` | o `price_...` de R$ 199,00 (ano) |
+| `STRIPE_PRICE_UNLIMITED_QUARTERLY` | o `price_...` de R$ 109,90 (3 meses) |
+| `STRIPE_PRICE_UNLIMITED_SEMIANNUAL` | o `price_...` de R$ 209,90 (6 meses) |
+| `STRIPE_PRICE_UNLIMITED_YEARLY` | o `price_...` de R$ 399,00 (ano) |
 | `BILLING_SERVER_SECRET` | o mesmo texto do passo 8.4 |
+
+Os dois preços mensais são obrigatórios. Os outros seis são opcionais: sem a variável, aquele período não aparece no app. Não apague a variável de um preço que ainda tem assinantes: o servidor deixaria de reconhecer o plano das assinaturas novas feitas com ele e das trocas para ele.
 
 `FRONTEND_URL`, `SUPABASE_URL` e `SUPABASE_PUBLISHABLE_KEY` (passo 5) também são obrigatórias. Essas chaves ficam só no Render: nunca no Vercel nem no GitHub.
 
@@ -234,7 +256,7 @@ Com os limites ligados, quem já está na equipe continua. Só não entra gente 
 
 ### 8.7 Passar do teste para o real
 
-1. No modo real, crie de novo os produtos, o webhook e o portal, e troque as cinco variáveis que mudarem (as quatro `STRIPE_*`).
+1. No modo real, crie de novo os produtos, o webhook e o portal, e troque as variáveis `STRIPE_*`.
 2. Apague as assinaturas de teste do banco: `delete from private.billing_accounts; delete from private.billing_customers; delete from private.billing_accepted; delete from private.billing_jobs;`
 3. Ligue os limites (8.6) só quando quiser cobrar de verdade.
 

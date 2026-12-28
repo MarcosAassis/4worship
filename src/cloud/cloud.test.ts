@@ -1,3 +1,4 @@
+import { PERIODS, PLANS, priceText, savingPercent } from '../config/legal';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
@@ -53,4 +54,14 @@ test('grava só o que mudou na escala', () => {
   assert.deepEqual(changes.event, { title: 'Outro' });
   assert.equal(changes.members.changed.length, 0);
   assert.equal(diffEvent(prev, { ...prev, title: '  ' }).event, null);
+});
+
+test('economia por período, arredondada para baixo', () => {
+  const [free, ...paid] = PLANS;
+  assert.deepEqual(
+    paid.map((plan) => PERIODS.map((period) => savingPercent(plan, period.id))),
+    [[0, 8, 12, 16], [0, 8, 12, 16]],
+  );
+  assert.equal(savingPercent(free, 'yearly'), 0);
+  assert.equal(priceText(paid[0], 'yearly'), 'R$ 199,00 por ano');
 });

@@ -46,6 +46,19 @@ services:
         sync: false
       - key: STRIPE_PRICE_UNLIMITED
         sync: false
+      # Outros períodos (opcionais): sem o preço, o período não é oferecido
+      - key: STRIPE_PRICE_UP_TO_25_QUARTERLY
+        sync: false
+      - key: STRIPE_PRICE_UP_TO_25_SEMIANNUAL
+        sync: false
+      - key: STRIPE_PRICE_UP_TO_25_YEARLY
+        sync: false
+      - key: STRIPE_PRICE_UNLIMITED_QUARTERLY
+        sync: false
+      - key: STRIPE_PRICE_UNLIMITED_SEMIANNUAL
+        sync: false
+      - key: STRIPE_PRICE_UNLIMITED_YEARLY
+        sync: false
       - key: BILLING_SERVER_SECRET
         sync: false
       - key: SPOTIFY_CLIENT_ID

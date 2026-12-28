@@ -10,7 +10,7 @@ import { clientIp, consumeRateLimit, trustProxyHops } from './rateLimit';
 import { originAllowed } from './cors';
 import { createDataRouter } from './dataStore';
 import { createBillingRouter, type StripeFactory } from './billingApi';
-import { billingConfig } from './services/billing';
+import { billingConfig, offeredPeriods } from './services/billing';
 import { accountEmailMode, createAuthRouter, type Senders } from './authApi';
 import { pushConfig } from './services/push';
 import { supabaseConfig } from './services/supabaseUser';
@@ -39,6 +39,7 @@ export function createMusicApiRouter(service = MusicSearchService.fromEnv()): Ro
 
   const healthPayload = (req: Request) => {
     const emailSending = emailSendingMode(req);
+    const billing = billingConfig();
     return {
       ok: true as const,
       spotify: service.isSpotifyConfigured(),
@@ -50,7 +51,8 @@ export function createMusicApiRouter(service = MusicSearchService.fromEnv()): Ro
       // Convites (com login) e notificações
       inviteEmail: accountEmailMode(req),
       push: Boolean(supabaseConfig() && pushConfig()),
-      billing: Boolean(billingConfig()),
+      billing: Boolean(billing),
+      billingPeriods: billing ? offeredPeriods(billing.prices) : undefined,
     };
   };
 

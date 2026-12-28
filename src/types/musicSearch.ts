@@ -49,6 +49,8 @@ export interface MusicSearchHealth {
   youtube: boolean;
   /** Pagamento configurado no servidor. */
   billing?: boolean;
+  /** Períodos com preço configurado, por plano. */
+  billingPeriods?: Partial<Record<'up_to_25' | 'unlimited', string[]>>;
   resend?: boolean;
   /** live: envia de verdade; simulated: nada sai; disabled: o servidor recusa o envio. */
   emailSending?: 'live' | 'simulated' | 'disabled';

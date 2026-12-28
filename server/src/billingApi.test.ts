@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { createMusicApiApp } from './api';
-import { billingConfig } from './services/billing';
+import { billingConfig, offeredPeriods, planOfPrice } from './services/billing';
 
 const ENV = {
   SUPABASE_URL: 'http://127.0.0.1:1',
@@ -57,4 +57,18 @@ test('aviso sem assinatura válida é recusado; checkout exige login', async () 
   assert.equal((await post('/billing/webhook')).status, 400);
   assert.equal((await post('/billing/webhook', { 'Stripe-Signature': 't=1,v1=00' })).status, 400);
   assert.equal((await post('/billing/checkout')).status, 401);
+});
+
+test('um preço por plano e período; sem preço, o período não é oferecido', async () => {
+  Object.assign(process.env, ENV, { STRIPE_PRICE_UNLIMITED_YEARLY: 'price_full_ano' });
+  const config = billingConfig()!;
+  assert.deepEqual(offeredPeriods(config.prices), { up_to_25: ['monthly'], unlimited: ['monthly', 'yearly'] });
+  assert.deepEqual(planOfPrice(config.prices, 'price_full_ano'), { plan: 'unlimited', period: 'yearly' });
+  assert.equal(planOfPrice(config.prices, 'price_outro'), null);
+  const health = (await (await fetch(`${base}/health`)).json()) as { billingPeriods: object };
+  assert.deepEqual(health.billingPeriods, offeredPeriods(config.prices));
+  // Preço repetido em outra variável é ignorado.
+  process.env.STRIPE_PRICE_UNLIMITED_YEARLY = ENV.STRIPE_PRICE_UNLIMITED;
+  assert.deepEqual(offeredPeriods(billingConfig()!.prices).unlimited, ['monthly']);
+  delete process.env.STRIPE_PRICE_UNLIMITED_YEARLY;
 });

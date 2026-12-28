@@ -1,7 +1,8 @@
 // Seção "Plano" das Configurações. Quem assina e gerencia é o administrador da igreja.
 import React, { useEffect, useRef, useState } from 'react';
-import { PLANS, TRIAL_DAYS } from '../config/legal';
+import { money, PERIODS, PLANS, priceText, savingPercent, TRIAL_DAYS, type PeriodId } from '../config/legal';
 import { fetchApiHealth } from '../services/musicSearchApi';
+import { PeriodPicker } from './PeriodPicker';
 import { isAlive, loadBilling, openBilling, type BillingReturn, type BillingStatus, type PlanId } from './billing';
 
 const PLAN_INFO: Record<PlanId, (typeof PLANS)[number]> = { free: PLANS[0], up_to_25: PLANS[1], unlimited: PLANS[2] };
@@ -10,7 +11,8 @@ const date = (value: string) => new Date(value).toLocaleDateString('pt-BR');
 const wait = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms));
 
 function subscriptionText(sub: NonNullable<BillingStatus['subscription']>): string {
-  const price = sub.plan ? ` ${PLAN_INFO[sub.plan].price} por mês` : '';
+  // Banco sem a migração 000800 não informa o período: aí não se afirma valor.
+  const price = sub.plan && sub.period ? ` ${priceText(PLAN_INFO[sub.plan], sub.period)}` : '';
   if (!['canceled', 'incomplete', 'incomplete_expired'].includes(sub.status) && sub.cancel_at) {
     return `Cancelada: vale até ${date(sub.cancel_at)} e não renova.`;
   }
@@ -18,10 +20,10 @@ function subscriptionText(sub: NonNullable<BillingStatus['subscription']>): stri
     case 'trialing':
       // Teste grátis ou período já pago por outro administrador: nos dois, a cobrança começa nesta data.
       return sub.trial_end
-        ? `Primeira cobrança em ${date(sub.trial_end)},${price}. Até lá, nada é cobrado nesta assinatura.`
+        ? `Primeira cobrança em ${date(sub.trial_end)}${price && `,${price}`}. Até lá, nada é cobrado nesta assinatura.`
         : 'Ainda sem cobrança.';
     case 'active':
-      return sub.current_period_end ? `Ativa. Renova em ${date(sub.current_period_end)} por${price}.` : 'Ativa.';
+      return sub.current_period_end ? `Ativa. Renova em ${date(sub.current_period_end)}${price && `:${price}`}.` : 'Ativa.';
     case 'past_due':
       return 'Pagamento atrasado. O plano continua valendo enquanto o Stripe tenta cobrar.';
     case 'unpaid':
@@ -47,6 +49,8 @@ export const PlanSection: React.FC<{
 }> = ({ organizationId, teamSize, returned, flush }) => {
   const [status, setStatus] = useState<BillingStatus | null>(null);
   const [payments, setPayments] = useState(false);
+  const [periods, setPeriods] = useState<Partial<Record<PlanId, string[]>>>({});
+  const [period, setPeriod] = useState<PeriodId>('monthly');
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirmation, setConfirmation] = useState<'waiting' | 'done' | 'late'>('waiting');
@@ -62,7 +66,10 @@ export const PlanSection: React.FC<{
   }, [organizationId, teamSize]);
 
   useEffect(() => {
-    void fetchApiHealth().then((health) => setPayments(Boolean(health.billing)));
+    void fetchApiHealth().then((health) => {
+      setPayments(Boolean(health.billing));
+      setPeriods(health.billingPeriods ?? {});
+    });
     // Voltar do Stripe pelo botão do navegador não pode deixar os botões travados.
     const unlock = () => setBusy(null);
     window.addEventListener('pageshow', unlock);
@@ -104,7 +111,7 @@ export const PlanSection: React.FC<{
     setError(null);
     setDeferred(null);
     await flush();
-    const result = await openBilling(path, { organizationId, plan });
+    const result = await openBilling(path, { organizationId, plan, ...(plan && { period }) });
     if (result.url && !result.firstChargeAt) return window.location.assign(result.url);
     setBusy(null);
     // Quem assume um período já pago lê a data antes de seguir para o Stripe.
@@ -127,6 +134,10 @@ export const PlanSection: React.FC<{
   const manage = admin && payments && Boolean(status.is_payer) && Boolean(sub);
   const until = sub?.cancel_at ?? sub?.current_period_end;
   const plan = PLAN_INFO[status.plan] ?? PLAN_INFO.free;
+  // Servidor antigo não manda a lista: só o mensal existe.
+  const offered = (id: PlanId) => periods[id] ?? ['monthly'];
+  const choices = PERIODS.map((item) => item.id).filter((id) => offered('up_to_25').includes(id) || offered('unlimited').includes(id));
+  const chosen = PERIODS.find((item) => item.id === period)!;
   const notice =
     returned === 'success'
       ? {
@@ -176,23 +187,33 @@ export const PlanSection: React.FC<{
         )}
       </div>
 
+      {offers && <PeriodPicker value={period} available={choices} onChange={setPeriod} />}
       {offers && (
         <div className="grid gap-2 sm:grid-cols-2">
           {(['up_to_25', 'unlimited'] as const).map((id) => {
             const offer = PLAN_INFO[id];
             const tooMany = id === 'up_to_25' && status.people > 25;
+            const unavailable = !offered(id).includes(period);
+            const saving = savingPercent(offer, period);
             return (
               <div key={id} className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-white p-3">
                 <div className="flex-1">
                   <p className="text-xs font-bold text-slate-900">{offer.name}</p>
                   <p className="text-[11px] text-slate-500">{offer.people}</p>
-                  <p className="mt-1 text-lg font-black text-slate-900">
-                    {offer.price}
-                    <span className="text-[11px] font-semibold text-slate-500"> por mês</span>
-                  </p>
+                  {unavailable ? (
+                    <p className="mt-1 text-[11px] font-semibold text-slate-500">Não há opção {chosen.name.toLowerCase()} neste plano.</p>
+                  ) : (
+                    <>
+                      <p className="mt-1 text-lg font-black text-slate-900">
+                        {money(offer.cents[period])}
+                        <span className="text-[11px] font-semibold text-slate-500"> {chosen.every}</span>
+                      </p>
+                      {saving > 0 && <p className="text-[11px] font-bold text-emerald-700">Economize {saving}% em relação ao mensal</p>}
+                    </>
+                  )}
                   {tooMany && <p className="text-[11px] font-semibold text-amber-700">A equipe já passa de 25 pessoas.</p>}
                 </div>
-                <button type="button" className={primary} disabled={tooMany || busy !== null} onClick={() => void go('checkout', id)}>
+                <button type="button" className={primary} disabled={tooMany || unavailable || busy !== null} onClick={() => void go('checkout', id)}>
                   {busy === id ? 'Abrindo…' : `Assinar ${offer.name}`}
                 </button>
               </div>
@@ -203,8 +224,8 @@ export const PlanSection: React.FC<{
       {offers && (
         <p className="text-[11px] leading-relaxed text-slate-500">
           {status.trial_available && `${TRIAL_DAYS} dias de teste grátis. `}
-          Preço promocional de lançamento, com renovação mensal automática até o cancelamento. O pagamento é feito no
-          Stripe.{' '}
+          Preço promocional de lançamento. O valor do período é cobrado à vista e renova automaticamente até o
+          cancelamento. O pagamento é feito no Stripe.{' '}
           <a className="underline" href="/termos" target="_blank" rel="noreferrer">Condições</a>
         </p>
       )}

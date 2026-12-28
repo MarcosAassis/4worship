@@ -4,7 +4,7 @@ import express, { Request, Response, Router } from 'express';
 import Stripe from 'stripe';
 import { fail, session } from './authApi';
 import { clientIp, consumeRateLimit } from './rateLimit';
-import { billingConfig, type BillingConfig, type Plan } from './services/billing';
+import { billingConfig, PERIOD_IDS, planOfPrice, type BillingConfig, type Period } from './services/billing';
 import { supabaseFetch } from './services/supabaseUser';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -76,8 +76,8 @@ function syncSubscription(config: BillingConfig, stripe: Stripe, id: string): Pr
     if (!isOurs(config, sub.metadata)) return 'ignored';
 
     const item = sub.items.data[0];
-    const plan = (Object.keys(config.prices) as Plan[]).find((key) => config.prices[key] === item?.price.id);
-    if (!plan) console.error('[billing] preço desconhecido na assinatura', sub.id);
+    const priced = planOfPrice(config.prices, item?.price.id);
+    if (!priced) console.error('[billing] preço desconhecido na assinatura', sub.id);
     const periodEnd = item?.current_period_end ?? null;
     const apply = () => rpc<string>(config, null, 'billing_apply', {
       p_organization_id: sub.metadata.organization_id,
@@ -85,7 +85,8 @@ function syncSubscription(config: BillingConfig, stripe: Stripe, id: string): Pr
         subscription_id: sub.id,
         customer_id: idOf(sub.customer),
         status: sub.status,
-        plan: plan ?? null,
+        plan: priced?.plan ?? null,
+        period: priced?.period ?? null,
         current_period_end: periodEnd,
         cancel_at: sub.cancel_at ?? (sub.cancel_at_period_end ? periodEnd : null),
         trial_end: sub.trial_end,
@@ -338,9 +339,13 @@ export function createBillingRouter(makeStripe: StripeFactory = defaultStripe): 
       if (!found) return;
       const { config, who, organizationId, load } = found;
       const plan: unknown = req.body?.plan;
-      if (plan !== 'up_to_25' && plan !== 'unlimited') {
+      // Sem período: telas antigas, que só conheciam o mensal.
+      const period = (req.body?.period ?? 'monthly') as Period;
+      if ((plan !== 'up_to_25' && plan !== 'unlimited') || !PERIOD_IDS.includes(period)) {
         return fail(res, 400, 'invalid_request', 'Requisição inválida.');
       }
+      const price = config.prices[plan][period];
+      if (!price) return fail(res, 409, 'period_unavailable', 'Este período não está disponível.');
       const stripe = makeStripe(config);
       await serialize(`org:${organizationId}`, async () => {
         // Lê de novo: o pedido anterior pode ter acabado de criar o cliente.
@@ -402,7 +407,7 @@ export function createBillingRouter(makeStripe: StripeFactory = defaultStripe): 
           mode: 'subscription',
           customer,
           client_reference_id: organizationId,
-          line_items: [{ price: config.prices[plan], quantity: 1 }],
+          line_items: [{ price, quantity: 1 }],
           metadata,
           subscription_data: {
             metadata,

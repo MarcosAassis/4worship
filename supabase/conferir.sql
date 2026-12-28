@@ -96,5 +96,12 @@ union all select '18. fase 4B: só o dono do projeto liga a cobrança ou isenta'
       and not has_function_privilege('authenticated', p.oid, 'execute'))
     from pg_proc p where p.pronamespace = to_regnamespace('private')
     and p.proname in ('set_billing_enforcement', 'grant_billing_exemption', 'set_billing_secret'))
+union all select '19. fase 4B: períodos de cobrança (arquivo 000800)',
+  exists (select 1 from pg_attribute where attrelid = to_regclass('private.billing_accounts')
+    and attname = 'period' and not attisdropped)
+  and exists (select 1 from pg_proc where oid = to_regprocedure('public.billing_status(uuid)')
+    and prosrc like '%v_account.period%')
+  and exists (select 1 from pg_proc where oid = to_regprocedure('public.billing_apply(text,uuid,jsonb)')
+    and prosrc like '%period = coalesce%')
 ) as itens
 order by split_part(item, '.', 1)::int;
