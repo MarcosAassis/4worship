@@ -54,8 +54,12 @@ union all select '11. fase 4: exclusão de conta só com login, com permissão e
     and has_function_privilege('authenticated', p.oid, 'execute')
     and not has_function_privilege('anon', p.oid, 'execute')
     and has_table_privilege(p.proowner, 'auth.users', 'delete'))
-  and (select count(*) = 3 from pg_trigger where tgenabled = 'O'
-    and tgname in ('members_removido', 'event_members_removido', 'events_lider_removido'))
+  and (select count(*) = 8 from pg_trigger where tgenabled = 'O'
+    and tgname in ('members_removido', 'events_lider_removido', 'members_lider_removido',
+      'event_members_removido', 'setlist_songs_removido', 'unavailability_removido',
+      'weekly_availability_removido', 'roster_private_removido'))
+  and exists (select 1 from pg_proc where oid = to_regprocedure('public.delete_my_account(text)')
+    and prosrc like '%reauth_required%')
 union all select '12. fase 4: aceite dos termos só pela função, cada um lê o seu',
   exists (select 1 from pg_class c where c.oid = to_regclass('public.terms_acceptances') and c.relrowsecurity
     and not has_any_column_privilege('authenticated', c.oid, 'insert, update')
@@ -66,5 +70,13 @@ union all select '13. fase 4: registro de erros fechado na API',
     and c.relname in ('error_log', 'error_rate') and c.relrowsecurity
     and not has_table_privilege('anon', c.oid, 'select, insert, update, delete')
     and not has_table_privilege('authenticated', c.oid, 'select, insert, update, delete'))
+union all select '14. fase 4: a exclusão consegue apagar a auditoria do login',
+  coalesce((select has_table_privilege(p.proowner, to_regclass('auth.audit_log_entries'), 'delete')
+    from pg_proc p where p.oid = to_regprocedure('public.delete_my_account(text)')), false)
+union all select '15. fase 4: limpeza diária agendada',
+  case when to_regclass('cron.job') is null then false else
+    (xpath('/row/n/text()', query_to_xml(
+      'select count(*) as n from cron.job where jobname = ''4worship-limpeza'' and active',
+      false, true, '')))[1]::text = '1' end
 ) as itens
 order by split_part(item, '.', 1)::int;

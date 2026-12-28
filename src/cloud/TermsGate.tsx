@@ -3,7 +3,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import type { User } from '@supabase/supabase-js';
 import { TermsCheckbox } from '../components/TermsCheckbox';
 import { TERMS_VERSION } from '../config/legal';
-import { errorMessage, supabase } from './supabase';
+import { endIfDeleted, errorMessage, supabase } from './supabase';
 
 type Status = 'checking' | 'needed' | 'ok';
 
@@ -31,6 +31,8 @@ export function useTerms(user: User | undefined) {
       const { data, error } = await supabase!.from('terms_acceptances').select('version').eq('version', TERMS_VERSION);
       // Sem resposta do banco (ou sem a tabela) ninguém fica trancado fora.
       if (error || data.length) return done('ok');
+      // Conta que não existe mais vai para o login, não para o aceite.
+      if (await endIfDeleted()) return;
       // Marcou a caixa no cadastro: grava agora, que já existe sessão.
       if (signedVersion === TERMS_VERSION && (await accept()).ok) return done('ok');
       done('needed');

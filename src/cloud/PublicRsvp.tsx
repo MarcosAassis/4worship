@@ -99,6 +99,9 @@ export default function PublicRsvp({ token }: { token: string }) {
     <main className="mx-auto max-w-lg space-y-4 px-4 py-6">
       <img src={dark ? logoDark : logo} alt="4worship" className="mx-auto h-10 w-auto" />
       {children}
+      <p className="text-center text-xs text-slate-500">
+        <a className="underline" href="/privacidade" target="_blank" rel="noreferrer">Política de privacidade</a>
+      </p>
     </main>
   );
   const card = 'rounded-2xl border border-slate-200 bg-white p-5 shadow-xs';

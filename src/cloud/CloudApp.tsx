@@ -52,7 +52,7 @@ import {
 } from './Substitutions';
 import { planImport } from './importData';
 import { ImportSection, type ImportResult } from './ImportSection';
-import { errorMessage, hasStoredSession, linkError, onAuth, openedFromRecovery, supabase } from './supabase';
+import { endIfDeleted, errorMessage, hasStoredSession, linkError, onAuth, openedFromRecovery, supabase } from './supabase';
 import { useOrgData } from './useOrgData';
 
 const ORG_KEY = '4worship_org';
@@ -101,6 +101,8 @@ function Cloud() {
           void unsubscribeBrowser().catch(() => undefined);
         }
         setErrorReportToken(next?.access_token);
+        // O aviso de conta excluída não passa para a próxima conta.
+        if (next) setFarewell(null);
         setSession(next);
       }),
     [],
@@ -121,6 +123,7 @@ function Cloud() {
       if (!userId) return;
       try {
         const list = await api.loadMemberships(userId);
+        if (!list.length && (await endIfDeleted())) return;
         const wanted = preferred ?? localStorage.getItem(ORG_KEY);
         const next = list.find((m) => m.organizationId === wanted) ?? (list.length === 1 ? list[0] : undefined);
         setMemberships(list);

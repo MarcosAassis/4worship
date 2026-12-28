@@ -24,7 +24,7 @@ No menu **SQL Editor**, abra uma consulta nova. Faça isto com cada arquivo, **n
 6. `supabase/migrations/20261228000500_correcoes_fase2.sql`
 7. `supabase/migrations/20261228000600_conta_termos_erros.sql`
 
-**Já rodou os seis primeiros?** Rode só o 7. Ele não apaga dados e pode ser rodado de novo. Se o editor avisar sobre operação destrutiva, é por causa dos comandos que retiram permissões, refazem regras ou definem a exclusão de conta. Se algum dia rodar o 4 de novo, rode em seguida o 6 e o 7.
+**Já rodou os seis primeiros?** Rode só o 7. Ele não apaga registros e pode ser rodado de novo; só troca por "Ex-integrante" o nome de líder que sobrou de quem já saiu. Se o editor avisar sobre operação destrutiva, é por causa dos comandos que retiram permissões, refazem regras ou definem a exclusão de conta. Se algum dia rodar o 4 de novo, rode em seguida o 6 e o 7.
 
 Abra o arquivo, copie **todo** o conteúdo, cole no editor e clique em **Run**. Deve aparecer "Success". Se aparecer erro, pare e peça ajuda antes de continuar. Os arquivos 1 e 2 rodam uma única vez.
 
@@ -32,7 +32,7 @@ Abra o arquivo, copie **todo** o conteúdo, cole no editor e clique em **Run**. 
 
 ### Conferir
 
-Cole o conteúdo de `supabase/conferir.sql` em uma consulta nova e clique em **Run**. Ele só lê. O esperado são **13 linhas, todas com `ok = true`**. Se alguma vier `false`, não convide ninguém e peça ajuda.
+Cole o conteúdo de `supabase/conferir.sql` em uma consulta nova e clique em **Run**. Ele só lê. O esperado são **15 linhas, todas com `ok = true`**. Se alguma vier `false`, não convide ninguém e peça ajuda.
 
 ## 3. Ajustar o login
 
@@ -116,18 +116,21 @@ Depois apague essa consulta do editor. Sem essas variáveis, o app funciona norm
 
 ## 7. Conta, termos e erros
 
-**Excluir a própria conta** (LGPD): a pessoa faz pelo app, digitando o e-mail dela. Quem é o único administrador de uma igreja precisa antes passar o papel a outra pessoa ou apagar a igreja.
+**Excluir a própria conta** (LGPD): a pessoa faz pelo app, entrando de novo com a senha (vale por 5 minutos) e digitando o e-mail dela. Quem é o único administrador de uma igreja precisa antes passar o papel a outra pessoa ou apagar a igreja.
 
 | Apagado | Mantido, sem identificar a pessoa |
 |---|---|
-| Conta, sessões, notificações e aceite dos termos | Presença em cultos que já aconteceram, como "Conta excluída" |
+| Conta, sessões, notificações, aceite dos termos e auditoria do login no banco | Presença em cultos que já aconteceram, como "Conta excluída" |
 | Nome, e-mail, telefone, foto e instrumentos | Liderança e voz principal em cultos passados |
 | Disponibilidade, motivos, faltas, links e substituições | Músicas, cultos e textos da igreja |
 | Participação em cultos futuros e rascunhos | |
 
 - Sem histórico em culto passado, o cadastro some por inteiro.
 - Textos livres escritos por outras pessoas (observações, descrições) e cadastros sem conta feitos por outra igreja com o mesmo e-mail não são alterados.
-- O resumo (hash) do e-mail usado no limite de envio dura até um dia. Os registros de auditoria e os backups do Supabase seguem os prazos do plano contratado.
+- O resumo (hash) do e-mail usado no limite de envio dura até cerca de dois dias.
+- Os logs da plataforma e os backups do Supabase seguem os prazos do plano contratado. Os e-mails já enviados ficam nas caixas de quem recebeu e no histórico do Resend.
+- Ao sair ou ser removida da equipe, a pessoa deixa de aparecer como líder dos cultos: o nome vira "Ex-integrante".
+- Se a auditoria não puder ser apagada (linha 14 do `conferir.sql` em `false`), a conta é excluída mesmo assim.
 
 **Aceite dos termos:** fica em `terms_acceptances` (versão e data).
 
@@ -137,7 +140,7 @@ Depois apague essa consulta do editor. Sem essas variáveis, o app funciona norm
 select * from private.error_log order by created_at desc limit 100;
 ```
 
-Não guarda quem foi. O banco retira e-mails, números longos, códigos e o que vem depois de `?` ou `#`, mas não reconhece nomes. Guarda 30 dias, com limite por hora.
+Não guarda quem foi. O banco retira e-mails, números longos, códigos e o que vem depois de `?` ou `#`, mas não reconhece nomes. Guarda até 30 dias e no máximo 2000 registros, com limite por hora. Uma limpeza diária (linha 15 do `conferir.sql`) apaga os vencidos.
 
 ## Testes (para quem desenvolve)
 

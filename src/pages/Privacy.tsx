@@ -26,9 +26,9 @@ export const Privacy: React.FC = () => (
           'Escalas: funções, confirmações, recusas e motivos, faltas, pedidos de substituição e repertório.',
           'Links de confirmação: guardamos só um resumo (hash) do código.',
           'Notificações: o endereço e as chaves do seu navegador, se você ativar.',
-          'E-mails enviados: um resumo (hash) do destinatário, por até um dia, para limitar abusos.',
+          'E-mails enviados: um resumo (hash) do destinatário, por até cerca de 2 dias, para limitar abusos.',
           'Aceite dos termos: a versão e a data.',
-          'Erros do app: mensagem, trecho técnico, caminho da página e versão do app, sem registrar quem foi, por até 30 dias. Textos que pareçam e-mail, número ou código são retirados, mas nomes podem não ser reconhecidos.',
+          'Erros do app: mensagem, trecho técnico, caminho da página e versão do app, por cerca de 30 dias. O identificador da conta não é gravado junto do erro. Textos que pareçam e-mail, número ou código são retirados, mas nomes podem não ser reconhecidos.',
         ]}
       />
       <p>
@@ -40,9 +40,10 @@ export const Privacy: React.FC = () => (
 
     <Section title="3. Quem vê">
       <p>
-        Pessoas de outra igreja não veem os dados da sua. Dentro da equipe, os membros veem as escalas, o repertório e
-        o cadastro dos colegas (inclusive e-mail e telefone). Motivos de ausência e faltas de outras pessoas ficam
-        visíveis apenas para a liderança. Quem recebe um link de confirmação vê aquele culto e o repertório. Quem
+        Pessoas de outra igreja não veem os dados da sua. Dentro da equipe, os membros veem as escalas, o repertório, o
+        cadastro dos colegas (inclusive e-mail e telefone) e as datas de indisponibilidade e a disponibilidade semanal
+        deles, mas não os motivos. Motivos de ausência e faltas de outras pessoas ficam visíveis apenas para a
+        liderança. Quem recebe um link de confirmação vê aquele culto e o repertório. Quem
         administra o serviço tem acesso técnico ao banco para manutenção e suporte.
       </p>
     </Section>
@@ -86,15 +87,19 @@ export const Privacy: React.FC = () => (
       </p>
       <List
         items={[
-          'Apagados: conta, sessões, notificações, aceite dos termos, nome, e-mail, telefone, foto, instrumentos, disponibilidade, motivos, faltas, links, substituições e participação em cultos futuros e rascunhos.',
-          'Mantidos sem identificar você, como “Conta excluída”: presença, liderança e voz principal em cultos que já aconteceram.',
-          'Continuam na igreja: músicas, cultos e textos. Observações escritas por outras pessoas e cadastros sem conta feitos por outra igreja não são alterados.',
-          'O resumo do e-mail usado no limite de envio dura até um dia. Registros e cópias de segurança dos fornecedores seguem os prazos deles.',
+          'Apagados: conta, nome, e-mail, telefone, foto, instrumentos, disponibilidade, motivos, faltas, links, substituições, notificações, aceite dos termos, participação em cultos futuros e rascunhos, e o registro de login no banco.',
+          'Mantidos sem o seu nome: presença, liderança e voz principal em cultos que já aconteceram, como “Conta excluída”.',
+          'Não são alterados: textos livres (observações e descrições), inclusive nomes digitados neles, nem cadastros sem conta feitos por outra igreja.',
+          'O resumo (hash) do e-mail usado no limite de envio dura até cerca de 2 dias.',
+          'O registro de erros dura cerca de 30 dias, sem identificar a conta; a limpeza automática dos textos pode não reconhecer nomes.',
+          'Fora do apagamento imediato: registros e cópias de segurança dos provedores (onde o seu e-mail pode permanecer) e os e-mails já enviados, com o histórico no Resend.',
         ]}
       />
       <p>
-        Enquanto a conta existe, os dados ficam guardados. Se a liderança remover uma pessoa ou apagar a igreja, os
-        dados correspondentes são apagados.
+        Enquanto a conta existe, os dados ficam guardados. Sair de uma equipe, ou ser removido dela pela liderança,
+        apaga o cadastro naquela igreja, mas não a conta: para isso, a própria pessoa usa “Excluir minha conta”. Quem
+        sai ou é removido aparece como “Ex-integrante” na liderança dos cultos. Se a igreja for apagada, os dados dela
+        são apagados.
       </p>
     </Section>
 

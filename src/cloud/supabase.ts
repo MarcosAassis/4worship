@@ -28,6 +28,17 @@ interface ApiError {
   message?: string;
 }
 
+/**
+ * Conta excluída em outro aparelho: o token ainda vale por um tempo, mas o login não a conhece mais.
+ * Encerra a sessão daqui. Sem internet (sem status), nada muda.
+ */
+export async function endIfDeleted(): Promise<boolean> {
+  const { error } = await supabase!.auth.getUser();
+  if (!error || ![401, 403, 404].includes(error.status ?? 0)) return false;
+  await supabase!.auth.signOut({ scope: 'local' });
+  return true;
+}
+
 /** Mensagem em português para erros do banco e do login. */
 export function errorMessage(error: unknown): string {
   const { code = '', message = '' } = (error ?? {}) as ApiError;

@@ -1,5 +1,6 @@
 -- 4worship, Fase 4 (etapa A): exclusão de conta (LGPD), aceite dos termos e registro de erros.
--- Roda depois do arquivo 20261228000500. Não apaga dados ao ser rodado e pode ser rodado de novo.
+-- Roda depois do arquivo 20261228000500. Não apaga registros ao ser rodado e pode ser rodado de novo.
+-- Só troca por "Ex-integrante" o nome de líder que sobrou de quem já não está na equipe.
 -- Se rodar o 000300 outra vez, rode em seguida o 000500 e este.
 
 -- ---------------------------------------------------------------- cadastro de conta excluída
@@ -25,17 +26,33 @@ $$;
 create or replace trigger members_removido before update on public.members
   for each row when (old.removed_at is not null) execute function private.freeze_removed_member();
 
+-- O argumento é a coluna que aponta para a pessoa. Reenviar o mesmo valor continua valendo,
+-- para o histórico poder ser editado.
 create or replace function private.block_removed_member() returns trigger
 language plpgsql security definer set search_path = '' as $$
+declare
+  v_member uuid := (to_jsonb(new) ->> tg_argv[0])::uuid;
 begin
-  if exists (select 1 from public.members where id = new.member_id and removed_at is not null) then
+  if tg_op = 'UPDATE' and v_member is not distinct from (to_jsonb(old) ->> tg_argv[0])::uuid
+     and tg_table_name in ('event_members', 'setlist_songs') then
+    return new;
+  end if;
+  if exists (select 1 from public.members where id = v_member and removed_at is not null) then
     raise exception 'member_removed';
   end if;
   return new;
 end;
 $$;
 create or replace trigger event_members_removido before insert or update of member_id on public.event_members
-  for each row execute function private.block_removed_member();
+  for each row execute function private.block_removed_member('member_id');
+create or replace trigger setlist_songs_removido before insert or update of lead_singer_member_id
+  on public.setlist_songs for each row execute function private.block_removed_member('lead_singer_member_id');
+create or replace trigger unavailability_removido before insert or update on public.unavailability
+  for each row execute function private.block_removed_member('member_id');
+create or replace trigger weekly_availability_removido before insert or update on public.weekly_availability
+  for each row execute function private.block_removed_member('member_id');
+create or replace trigger roster_private_removido before insert or update on public.roster_private
+  for each row execute function private.block_removed_member('member_id');
 
 create or replace function private.keep_removed_leader_name() returns trigger
 language plpgsql security definer set search_path = '' as $$
@@ -48,6 +65,27 @@ end;
 $$;
 create or replace trigger events_lider_removido before insert or update of leader_member_id, leader_name
   on public.events for each row execute function private.keep_removed_leader_name();
+
+-- Quem sai ou é removido não deixa o nome nos cultos que liderou.
+create or replace function private.forget_leader_name() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  -- Sem a igreja, ela está sendo apagada inteira.
+  if exists (select 1 from public.organizations where id = old.organization_id) then
+    update public.events set leader_name = 'Ex-integrante'
+      where leader_member_id = old.id and leader_name not in ('', 'Conta excluída');
+  end if;
+  return old;
+end;
+$$;
+create or replace trigger members_lider_removido before delete on public.members
+  for each row execute function private.forget_leader_name();
+
+-- Quem já tinha saído antes deste arquivo: o nome ficou sem vínculo com um cadastro.
+update public.events e set leader_name = 'Ex-integrante'
+  where e.leader_member_id is null and e.leader_name not in ('', 'Conta excluída', 'Ex-integrante')
+    and not exists (select 1 from public.members m
+      where m.organization_id = e.organization_id and lower(btrim(m.name)) = lower(btrim(e.leader_name)));
 
 -- Igual à versão do 000300, mas a exclusão da própria conta apaga as datas mesmo com o período fechado.
 create or replace function private.guard_unavailability() returns trigger
@@ -78,7 +116,8 @@ $$;
 
 -- ---------------------------------------------------------------- excluir a própria conta
 -- Só apaga a conta de quem está logado. p_confirm_email: o e-mail da conta, digitado pela pessoa.
--- Erros: not_authenticated, confirmation_mismatch, last_admin (details = JSON com as igrejas).
+-- Erros: not_authenticated, reauth_required (entrar de novo com a senha, há menos de 5 minutos),
+-- confirmation_mismatch, last_admin (details = JSON com as igrejas).
 
 create or replace function public.delete_my_account(p_confirm_email text) returns void
 language plpgsql security definer set search_path = '' as $$
@@ -92,6 +131,15 @@ begin
   select * into v_user from auth.users where id = v_uid;
   if v_user.id is null then
     raise exception 'not_authenticated' using errcode = '42501';
+  end if;
+  -- O login com senha e a hora dele vêm no token, assinado pelo Auth. Renovar o token não muda a hora.
+  if not exists (
+    select 1 from jsonb_array_elements(
+      case when jsonb_typeof(auth.jwt() -> 'amr') = 'array' then auth.jwt() -> 'amr' else '[]'::jsonb end) a
+    where a ->> 'method' = 'password'
+      and to_timestamp((a ->> 'timestamp')::double precision) > now() - interval '5 minutes'
+  ) then
+    raise exception 'reauth_required';
   end if;
   if lower(btrim(p_confirm_email)) is distinct from lower(v_user.email) then
     raise exception 'confirmation_mismatch';
@@ -133,6 +181,10 @@ begin
     update public.events set leader_member_id = null, leader_name = ''
       where leader_member_id = v_member.id and id = any (v_open);
     update public.events set leader_name = 'Conta excluída' where leader_member_id = v_member.id;
+    -- Cultos de uma passagem anterior pela equipe, já sem vínculo com o cadastro.
+    update public.events set leader_name = 'Conta excluída'
+      where organization_id = v_member.organization_id and leader_member_id is null
+        and lower(btrim(leader_name)) = lower(btrim(v_member.name));
 
     if exists (select 1 from public.event_members where member_id = v_member.id)
        or exists (select 1 from public.setlist_songs where lead_singer_member_id = v_member.id)
@@ -149,6 +201,17 @@ begin
     end if;
   end loop;
   perform set_config('app.account_deletion', '', true);
+
+  -- Registro de auditoria do login (guarda e-mail e IP). Sem permissão, a exclusão segue.
+  begin
+    delete from auth.audit_log_entries
+      where payload ->> 'actor_id' = v_uid::text
+        or payload -> 'traits' ->> 'user_id' = v_uid::text
+        or lower(payload ->> 'actor_username') = lower(v_user.email)
+        or lower(payload -> 'traits' ->> 'user_email') = lower(v_user.email);
+  exception when insufficient_privilege or undefined_table or undefined_column then
+    raise warning 'auditoria do login não apagada';
+  end;
 
   -- Em cascata: sessões, identidades, notificações, aceites e contadores.
   delete from auth.users where id = v_uid;
@@ -223,29 +286,40 @@ alter table private.error_log enable row level security;
 alter table private.error_rate enable row level security;
 revoke all on private.error_log, private.error_rate from public, anon, authenticated;
 
--- Tira o que costuma carregar dado pessoal ou código de acesso, e corta no tamanho.
+-- Tira o que costuma carregar dado pessoal ou código de acesso, e corta no tamanho (em bytes).
 create or replace function private.scrub(p_text text, p_max integer) returns text
 language plpgsql immutable set search_path = '' as $$
 declare
   s text := left(p_text, 8000);
 begin
+  -- Caracteres de controle e invisíveis saem antes, para não separar o que as regras procuram.
+  s := replace(replace(s, chr(9), ' '), chr(13), '');
+  s := regexp_replace(s, '[\x01-\x09\x0B-\x1F\x7F-\x9F\u200B-\u200F\u2028-\u202E\u2066-\u2069\uFEFF]', '', 'g');
+  s := replace(s, '%40', '@');
   -- Tudo depois de ? ou # em endereços, e parâmetros soltos.
   s := regexp_replace(s, '(https?://[^[:space:]?#)]*)[?#][^[:space:])]*', '\1', 'g');
   s := regexp_replace(s, '[?#&][A-Za-z_]+=[^[:space:])&#]*', '', 'g');
   s := regexp_replace(s, 'eyJ[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]*)*', '[token]', 'g');
   s := regexp_replace(s, '(bearer)[[:space:]]+[^[:space:]"'']+', '\1 [token]', 'gi');
-  s := regexp_replace(s, '(token|apikey|password|secret|senha)(["'']?[[:space:]]*[=:][[:space:]]*["'']?)[^[:space:]"'',&)}]+',
+  s := regexp_replace(s, '(token|apikey|password|secret|senha|code|codigo|código)(["'']?[[:space:]]*[=:][[:space:]]*["'']?)[^[:space:]"'',&)}]+',
     '\1\2[removido]', 'gi');
   s := regexp_replace(s, '=\([^)]*\)', '=([removido])', 'g');
-  s := regexp_replace(s, '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}', '[email]', 'g');
+  s := regexp_replace(s, '[^[:space:]@<>()"'',;:/=]+@[^[:space:]@<>()"'',;:/=]+\.[[:alpha:]]{2,}', '[email]', 'g');
   s := regexp_replace(s, '[A-Za-z0-9_-]{32,}', '[id]', 'g');
+  -- Código de convite solto: 8 letras maiúsculas e números.
+  s := regexp_replace(s, '\m(?=[A-HJ-NP-Z]*[2-9])[A-HJ-NP-Z2-9]{8}\M', '[codigo]', 'g');
   s := regexp_replace(s, '\+?[0-9][0-9 ().-]{7,}[0-9]', '[numero]', 'g');
-  return nullif(btrim(left(s, p_max)), '');
+  s := left(s, p_max);
+  while octet_length(s) > p_max loop
+    s := left(s, length(s) - greatest(1, (octet_length(s) - p_max) / 4));
+  end loop;
+  return nullif(btrim(s), '');
 end;
 $$;
 
 -- Devolve false quando não grava (limite ou mensagem vazia). Nunca dá erro para o app.
 -- Por hora: 20 por conta, 200 somando as contas e 30 somando quem não está logado.
+-- A tabela guarda no máximo 2000 registros de até 2,3 KB cada (poucos MB); os mais antigos saem.
 create or replace function public.log_error(
   p_message text,
   p_stack text default null,
@@ -258,6 +332,7 @@ declare
   v_uid uuid := (select id from auth.users where id = auth.uid());
   v_message text := private.scrub(p_message, 500);
   v_since timestamptz := now() - interval '1 hour';
+  v_id bigint;
 begin
   -- Sem fila: numa enxurrada, o que não couber é descartado.
   if v_message is null or not pg_try_advisory_xact_lock(hashtextextended('registro-de-erros', 0)) then
@@ -277,10 +352,30 @@ begin
 
   delete from private.error_log where created_at < now() - interval '30 days';
   insert into private.error_log (logged_in, source, message, stack, path, app_version)
-  values (v_uid is not null, private.scrub(p_source, 40), v_message, private.scrub(p_stack, 2000),
+  values (v_uid is not null, private.scrub(p_source, 40), v_message, private.scrub(p_stack, 1500),
     private.scrub(split_part(split_part(left(p_path, 2000), '?', 1), '#', 1), 200),
-    private.scrub(p_app_version, 40));
+    private.scrub(p_app_version, 40))
+  returning id into v_id;
+  delete from private.error_log where id <= v_id - 2000;
   return true;
+end;
+$$;
+
+-- ---------------------------------------------------------------- limpeza diária
+-- Cumpre os prazos mesmo sem uso do app. Sem o pg_cron, este arquivo continua valendo e a
+-- linha correspondente do conferir.sql fica "false".
+
+do $$
+begin
+  create extension if not exists pg_cron;
+  perform cron.schedule('4worship-limpeza', '17 6 * * *', $job$
+    delete from private.error_log where created_at < now() - interval '30 days';
+    delete from private.error_rate where at < date_trunc('hour', now());
+    delete from private.email_sends where sent_at < now() - interval '1 day';
+    delete from private.invite_attempts where attempted_at < now() - interval '1 hour';
+  $job$);
+exception when others then
+  raise warning 'limpeza diária não agendada: %', sqlerrm;
 end;
 $$;
 

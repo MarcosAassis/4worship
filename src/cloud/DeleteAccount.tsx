@@ -131,6 +131,11 @@ export function DeleteAccountDialog({
       const { error: failure } = await supabase!.rpc('delete_my_account', { p_confirm_email: typed });
       if (!failure) return await onDeleted();
       if (failure.message === 'not_authenticated') return await onDeleted();
+      // O servidor só exclui com um login por senha feito há menos de 5 minutos (o de agora há pouco).
+      if (failure.message === 'reauth_required') {
+        setPassword('');
+        return setError('Por segurança, digite a senha de novo e tente outra vez. Se continuar, saia da conta, entre e repita.');
+      }
       if (failure.message === 'confirmation_mismatch') return setError('O e-mail digitado não é o da sua conta.');
       if (failure.message === 'last_admin') {
         return setChurches(await churchesToSolve(JSON.parse(failure.details), userId));

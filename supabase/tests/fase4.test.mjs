@@ -35,6 +35,43 @@ test('excluir conta: precisa de login, confirmação e outro administrador', asy
   assert.equal(users(musico2.userId), '0');
 });
 
+test('excluir conta: exige login com senha há menos de 5 minutos', async () => {
+  const who = await signUp('reauth-f4');
+  const call = (amr) => sql(`begin; select set_config('request.jwt.claims', '${JSON.stringify({ sub: who.userId, role: 'authenticated', amr })}', true);
+    select public.delete_my_account('${who.email}'); rollback;`);
+  const now = Math.floor(Date.now() / 1000);
+  for (const amr of [undefined, [], [{ method: 'password', timestamp: now - 301 }], [{ method: 'otp', timestamp: now }]]) {
+    assert.throws(() => call(amr), /reauth_required/);
+  }
+  call([{ method: 'password', timestamp: now - 60 }]);
+  assert.equal(users(who.userId), '1');
+});
+
+test('sair ou ser removido tira o nome de líder; excluir depois não deixa rastro', async () => {
+  const C = await buildChurch('f4c');
+  const { admin, musico, musico2, musico3 } = C.who;
+  const led = async (who, name) => (await C.event({ date: day(-2), status: 'PUBLISHED', leader_member_id: who.memberId, leader_name: name }, [])).id;
+  const leaderOf = async (id) => ok(await admin.select('events', `&id=eq.${id}`))[0].leader_name;
+  const left = await led(musico, 'Teste musico');
+  const removed = await led(musico2, 'Teste musico2');
+  ok(await musico.rpc('leave_organization', { p_organization_id: C.id }));
+  ok(await admin.remove('members', `id=eq.${musico2.memberId}`));
+  assert.equal(await leaderOf(left), 'Ex-integrante');
+  assert.equal(await leaderOf(removed), 'Ex-integrante');
+
+  // Nome sem vínculo, como o que já existia, some na exclusão de quem voltou à equipe.
+  const name = ok(await admin.select('members', `&id=eq.${musico3.memberId}`))[0].name;
+  const orphan = (await C.event({ date: day(-4), status: 'PUBLISHED', leader_name: name }, [])).id;
+  ok(await musico3.rpc('accept_terms', { p_version: 'v1' }));
+  sql(`insert into auth.audit_log_entries (instance_id, id, payload, created_at, ip_address)
+    values ('00000000-0000-0000-0000-000000000000', gen_random_uuid(),
+      '{"actor_id":"${musico3.userId}","actor_username":"${musico3.email}"}', now(), '127.0.0.1')`);
+  ok(await remove(musico3));
+  assert.equal(await leaderOf(orphan), 'Conta excluída');
+  assert.equal(sql(`select count(*) from auth.audit_log_entries where payload::text like '%${musico3.email}%'`), '0');
+  ok(await admin.rpc('delete_organization', { p_organization_id: C.id, p_confirm_name: ok(await admin.select('organizations'))[0].name }));
+});
+
 test('excluir conta: apaga dados pessoais e mantém o histórico sem identificação', async () => {
   const { admin, lider, musico, musico2 } = A.who;
   const org = { organization_id: A.id };
@@ -89,6 +126,13 @@ test('excluir conta: apaga dados pessoais e mantém o histórico sem identifica�
   assert.equal(ok(await admin.select('events', `&id=eq.${past.id}`))[0].leader_name, 'Conta excluída');
   fails(await admin.insert('event_members', { ...org, event_id: future.id, member_id: id, instrument: 'Baixo' }), /member_removed/);
   denied(await admin.update('members', `id=eq.${id}`, { removed_at: null }));
+  const gone = { ...org, member_id: id };
+  fails(await admin.insert('unavailability', { ...gone, date: day(50) }), /member_removed/);
+  fails(await admin.insert('weekly_availability', { ...gone, day: 'QUARTA', available: false }), /member_removed/);
+  fails(await admin.rpc('set_no_show', { p_event_member_id: ok(await admin.select('event_members', `&member_id=eq.${id}`))[0].id }), /member_removed/);
+  fails(await admin.update('setlist_songs', `event_id=eq.${future.id}`, { lead_singer_member_id: id }), /member_removed/);
+  // O histórico continua editável.
+  ok(await admin.update('setlist_songs', `event_id=eq.${past.id}`, { lead_singer_member_id: id, assigned_key: 'D' }));
 
   // O login antigo, ainda não vencido, não serve mais.
   nothing(await musico.select('members'));
@@ -128,13 +172,27 @@ test('registro de erros: limpo, cortado, limitado e ilegível pela API', async (
   assert.match(row, /\|\/escalas$/);
   assert.equal(sql('select length(message) <= 500 and length(stack) <= 2000 from private.error_log'), 't');
   assert.equal(ok(await who.rpc('log_error', { p_message: '   ' })), false);
+  sql('delete from private.error_log');
+  ok(await who.rpc('log_error', {
+    p_message: 'a joao%40exemplo.com b joão@coração.com.br c mar\u0007ia@exemplo.com code=998877 codigo: ZZ99 convite ABCD2345',
+    p_stack: 'é'.repeat(3000),
+  }));
+  const clean = sql('select message from private.error_log');
+  for (const secret of ['joao', 'joão', 'maria', 'ia@', '998877', 'ZZ99', 'ABCD2345']) assert.ok(!clean.includes(secret), secret);
+  assert.equal(sql('select octet_length(stack) <= 1500 from private.error_log'), 't');
+  // Teto de linhas: as mais antigas saem.
+  sql(`insert into private.error_log (logged_in, message, created_at)
+    select false, 'velho', now() - interval '2 days' from generate_series(1, 2100)`);
+  ok(await who.rpc('log_error', { p_message: 'novo' }));
+  assert.equal(sql('select count(*) <= 2000 from private.error_log'), 't');
+  sql('delete from private.error_log; delete from private.error_rate');
 
   const send = async (c, n) => {
     const results = [];
     for (let i = 0; i < n; i++) results.push(ok(await c.rpc('log_error', { p_message: `erro ${i}` })));
     return results.filter(Boolean).length;
   };
-  assert.equal(await send(who, 22), 19);
+  assert.equal(await send(who, 22), 20);
   assert.equal(await send(anon, 32), 30);
   // O limite de quem não está logado não bloqueia quem está.
   assert.equal(await send(A.who.lider, 1), 1);

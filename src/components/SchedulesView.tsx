@@ -302,7 +302,7 @@ export const SchedulesView: React.FC<SchedulesViewProps> = ({
                             title={`${mem.user.name} - ${mem.instrument} (${mem.status === 'CONFIRMED' ? 'Confirmado' : mem.status === 'DECLINED' ? 'Recusou' : 'Pendente'})`}
                           >
                             <span className={`w-2 h-2 rounded-full ${statusDotColor}`} />
-                            <span className="font-semibold">{mem.user.name.split(' ')[0]}</span>
+                            <span className="font-semibold">{mem.user.removedAt ? mem.user.name : mem.user.name.split(' ')[0]}</span>
                             <span className="text-slate-400 font-normal">({mem.instrument.split(' ')[0]})</span>
                           </div>
                         );
