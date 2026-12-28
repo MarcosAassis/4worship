@@ -340,7 +340,7 @@ export function createAuthRouter(senders: Senders = defaultSenders): Router {
         const perKind = SUBSTITUTION_LIMITS[kind];
         if (
           (perKind && !consumeRateLimit(`push-kind:${who.userId}:${kind}`, perKind)) ||
-          !consumeRateLimit(`push:${who.userId}:${kind}:${id}`, 2)
+          !consumeRateLimit(`push:${who.userId}:${kind}:${id.toLowerCase()}`, 2)
         ) {
           return fail(res, 429, 'rate_limited', 'Aviso já enviado. Aguarde alguns minutos.');
         }
