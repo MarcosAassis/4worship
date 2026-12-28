@@ -156,3 +156,22 @@ test('assinatura nova de quem não é administrador não é aceita', async () =>
   assert.equal(ok(res), 'not_admin');
   assert.equal(sql("select count(*) from private.billing_accounts where subscription_id = 'sub_de_fora'"), '0');
 });
+
+test('toda assinatura já aceita é lembrada: aviso atrasado nunca vira not_admin', async () => {
+  const secret = 'segredo-de-cobranca-somente-de-teste-local';
+  const apply = async (subscription_id, status, payer) => ok(await client(null).rpc('billing_apply', {
+    p_secret: secret, p_organization_id: B.id,
+    p_data: { subscription_id, status, customer_id: 'cus_historico', payer_user_id: payer, observed_at: Date.now() },
+  }));
+  sql(`delete from private.billing_accounts where organization_id = '${B.id}'`);
+  sql(`insert into private.billing_customers (customer_id, organization_id, user_id)
+    values ('cus_historico', '${B.id}', null)`);
+  const payer = B.who.lider.userId;
+  assert.equal(await apply('sub_primeira', 'active', payer), 'ok');
+  assert.equal(await apply('sub_primeira', 'canceled', payer), 'ok');
+  assert.equal(await apply('sub_segunda', 'active', payer), 'ok');
+  sql(`update public.members set role = 'ADMIN' where id = '${B.who.musico.memberId}'`);
+  sql(`update public.members set role = 'MUSICIAN' where id = '${B.who.lider.memberId}'`);
+  assert.equal(await apply('sub_primeira', 'canceled', payer), 'stale');
+  assert.equal(await apply('sub_primeira', 'active', payer), 'stale');
+});

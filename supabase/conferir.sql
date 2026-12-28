@@ -79,8 +79,8 @@ union all select '15. fase 4: limpeza diária agendada',
       'select count(*) as n from cron.job where jobname = ''4worship-limpeza'' and active',
       false, true, '')))[1]::text = '1' end
 union all select '16. fase 4B: assinatura, isenções e chave geral fechadas na API',
-  (select count(*) = 5 from pg_class c where c.relnamespace = to_regnamespace('private')
-    and c.relname in ('billing_customers', 'billing_settings', 'billing_exemptions', 'billing_accounts', 'billing_jobs')
+  (select count(*) = 6 from pg_class c where c.relnamespace = to_regnamespace('private')
+    and c.relname in ('billing_accepted', 'billing_customers', 'billing_settings', 'billing_exemptions', 'billing_accounts', 'billing_jobs')
     and c.relrowsecurity
     and not has_table_privilege('anon', c.oid, 'select, insert, update, delete')
     and not has_table_privilege('authenticated', c.oid, 'select, insert, update, delete'))

@@ -45,11 +45,14 @@ create table if not exists private.billing_customers (
   customer_id text primary key,
   organization_id uuid not null references public.organizations (id) on delete cascade,
   user_id uuid references auth.users (id) on delete set null,
-  unique (organization_id, user_id),
-  -- Última assinatura deste cliente aceita para a igreja (as outras são canceladas sem cobrar).
-  subscription_id text
+  unique (organization_id, user_id)
 );
-alter table private.billing_customers add column if not exists subscription_id text;
+
+-- Todas as assinaturas já aceitas: nenhuma delas é cancelada como se fosse nova, nem estornada.
+create table if not exists private.billing_accepted (
+  subscription_id text primary key,
+  organization_id uuid not null references public.organizations (id) on delete cascade
+);
 
 -- Fila do que o servidor precisa desfazer no Stripe.
 create table if not exists private.billing_jobs (
@@ -64,9 +67,11 @@ alter table private.billing_settings enable row level security;
 alter table private.billing_exemptions enable row level security;
 alter table private.billing_accounts enable row level security;
 alter table private.billing_customers enable row level security;
+alter table private.billing_accepted enable row level security;
 alter table private.billing_jobs enable row level security;
 revoke all on private.billing_settings, private.billing_exemptions, private.billing_accounts,
-  private.billing_jobs, private.billing_customers from public, anon, authenticated;
+  private.billing_jobs, private.billing_customers,
+  private.billing_accepted from public, anon, authenticated;
 
 create or replace function private.queue_church_deleted() returns trigger
 language plpgsql security definer set search_path = '' as $$
@@ -397,7 +402,7 @@ begin
   select * into v_old from private.billing_accounts where organization_id = p_organization_id for update;
 
   v_admin := private.is_admin_user(p_organization_id, v_payer);
-  v_accepted := exists (select 1 from private.billing_customers
+  v_accepted := exists (select 1 from private.billing_accepted
     where organization_id = p_organization_id and subscription_id = v_sub);
   if v_old.subscription_id is distinct from v_sub and not v_admin and p_data ->> 'cancel_at' is null then
     if not v_accepted then
@@ -448,8 +453,8 @@ begin
     observed_at = v_seen,
     updated_at = now()
   where organization_id = p_organization_id;
-  update private.billing_customers set subscription_id = v_sub
-    where organization_id = p_organization_id and customer_id = p_data ->> 'customer_id';
+  insert into private.billing_accepted (subscription_id, organization_id) values (v_sub, p_organization_id)
+  on conflict (subscription_id) do nothing;
   -- Quem assinou já não é administrador (perdeu o papel antes de o aviso chegar).
   if v_status = any (v_alive) and p_data ->> 'cancel_at' is null
      and not v_admin then

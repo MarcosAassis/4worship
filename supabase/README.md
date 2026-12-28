@@ -235,7 +235,7 @@ Com os limites ligados, quem já está na equipe continua. Só não entra gente 
 ### 8.7 Passar do teste para o real
 
 1. No modo real, crie de novo os produtos, o webhook e o portal, e troque as cinco variáveis que mudarem (as quatro `STRIPE_*`).
-2. Apague as assinaturas de teste do banco: `delete from private.billing_accounts; delete from private.billing_customers; delete from private.billing_jobs;`
+2. Apague as assinaturas de teste do banco: `delete from private.billing_accounts; delete from private.billing_customers; delete from private.billing_accepted; delete from private.billing_jobs;`
 3. Ligue os limites (8.6) só quando quiser cobrar de verdade.
 
 ### Cancelamentos automáticos
