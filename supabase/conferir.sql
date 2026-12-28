@@ -14,10 +14,11 @@ union all select '3. visitante sem login não acessa tabelas',
     and c.relkind in ('r', 'v', 'm', 'p')
     and (has_any_column_privilege('anon', c.oid, 'select, insert, update')
       or has_table_privilege('anon', c.oid, 'delete')))
-union all select '4. visitante sem login só executa as 4 funções previstas',
+union all select '4. visitante sem login só executa as 5 funções previstas',
   not exists (select 1 from pg_proc p where p.pronamespace = 'public'::regnamespace
     and has_function_privilege('anon', p.oid, 'execute')
-    and p.proname not in ('view_rsvp', 'respond_rsvp', 'push_targets', 'remove_push_subscription'))
+    and p.proname not in ('view_rsvp', 'respond_rsvp', 'push_targets', 'remove_push_subscription',
+      'log_error'))
 union all select '5. correções: sempre um administrador e e-mail travado',
   (select count(*) = 3 from pg_trigger where tgrelid = to_regclass('public.members')
     and tgname in ('members_manter_admin_remover', 'members_manter_admin_alterar', 'members_email_da_conta')
@@ -48,5 +49,22 @@ union all select '10. correções da fase 2: limite de envio, resposta antes do 
     where oid = to_regprocedure('public.respond_to_event(uuid,public.attendance_status,text)')
     and prosrc like '%event_started%')
   and exists (select 1 from pg_trigger where tgname = 'event_members_falta' and tgenabled = 'O')
+union all select '11. fase 4: exclusão de conta só com login, com permissão e travas',
+  exists (select 1 from pg_proc p where p.oid = to_regprocedure('public.delete_my_account(text)')
+    and has_function_privilege('authenticated', p.oid, 'execute')
+    and not has_function_privilege('anon', p.oid, 'execute')
+    and has_table_privilege(p.proowner, 'auth.users', 'delete'))
+  and (select count(*) = 3 from pg_trigger where tgenabled = 'O'
+    and tgname in ('members_removido', 'event_members_removido', 'events_lider_removido'))
+union all select '12. fase 4: aceite dos termos só pela função, cada um lê o seu',
+  exists (select 1 from pg_class c where c.oid = to_regclass('public.terms_acceptances') and c.relrowsecurity
+    and not has_any_column_privilege('authenticated', c.oid, 'insert, update')
+    and not has_table_privilege('authenticated', c.oid, 'delete'))
+  and (select count(*) = 1 from pg_policies where schemaname = 'public' and tablename = 'terms_acceptances')
+union all select '13. fase 4: registro de erros fechado na API',
+  (select count(*) = 2 from pg_class c where c.relnamespace = to_regnamespace('private')
+    and c.relname in ('error_log', 'error_rate') and c.relrowsecurity
+    and not has_table_privilege('anon', c.oid, 'select, insert, update, delete')
+    and not has_table_privilege('authenticated', c.oid, 'select, insert, update, delete'))
 ) as itens
 order by split_part(item, '.', 1)::int;

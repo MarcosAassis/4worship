@@ -22,8 +22,9 @@ No menu **SQL Editor**, abra uma consulta nova. Faça isto com cada arquivo, **n
 4. `supabase/migrations/20261228000300_fase2.sql`
 5. `supabase/migrations/20261228000400_motivos_e_faltas.sql`
 6. `supabase/migrations/20261228000500_correcoes_fase2.sql`
+7. `supabase/migrations/20261228000600_conta_termos_erros.sql`
 
-**Já rodou os três primeiros?** Rode só o 4, o 5 e o 6, nessa ordem. Eles não apagam dados e podem ser rodados de novo. O 5 apenas muda os motivos de ausência de lugar. Se o editor avisar sobre operação destrutiva, é por causa dos comandos que retiram permissões ou refazem regras.
+**Já rodou os seis primeiros?** Rode só o 7. Ele não apaga dados e pode ser rodado de novo. Se o editor avisar sobre operação destrutiva, é por causa dos comandos que retiram permissões, refazem regras ou definem a exclusão de conta. Se algum dia rodar o 4 de novo, rode em seguida o 6 e o 7.
 
 Abra o arquivo, copie **todo** o conteúdo, cole no editor e clique em **Run**. Deve aparecer "Success". Se aparecer erro, pare e peça ajuda antes de continuar. Os arquivos 1 e 2 rodam uma única vez.
 
@@ -31,7 +32,7 @@ Abra o arquivo, copie **todo** o conteúdo, cole no editor e clique em **Run**. 
 
 ### Conferir
 
-Cole o conteúdo de `supabase/conferir.sql` em uma consulta nova e clique em **Run**. Ele só lê. O esperado são **10 linhas, todas com `ok = true`**. Se alguma vier `false`, não convide ninguém e peça ajuda.
+Cole o conteúdo de `supabase/conferir.sql` em uma consulta nova e clique em **Run**. Ele só lê. O esperado são **13 linhas, todas com `ok = true`**. Se alguma vier `false`, não convide ninguém e peça ajuda.
 
 ## 3. Ajustar o login
 
@@ -112,6 +113,31 @@ Depois apague essa consulta do editor. Sem essas variáveis, o app funciona norm
 - Endereços de site escritos em título, local ou nomes são retirados do e-mail de convite.
 - Depois que o culto começa, o músico não muda mais a resposta; a liderança pode. Marcar "não pode" apaga a falta.
 - **Fuso:** as datas usam o horário de São Paulo. Para mudar, altere `time_zone` da igreja.
+
+## 7. Conta, termos e erros
+
+**Excluir a própria conta** (LGPD): a pessoa faz pelo app, digitando o e-mail dela. Quem é o único administrador de uma igreja precisa antes passar o papel a outra pessoa ou apagar a igreja.
+
+| Apagado | Mantido, sem identificar a pessoa |
+|---|---|
+| Conta, sessões, notificações e aceite dos termos | Presença em cultos que já aconteceram, como "Conta excluída" |
+| Nome, e-mail, telefone, foto e instrumentos | Liderança e voz principal em cultos passados |
+| Disponibilidade, motivos, faltas, links e substituições | Músicas, cultos e textos da igreja |
+| Participação em cultos futuros e rascunhos | |
+
+- Sem histórico em culto passado, o cadastro some por inteiro.
+- Textos livres escritos por outras pessoas (observações, descrições) e cadastros sem conta feitos por outra igreja com o mesmo e-mail não são alterados.
+- O resumo (hash) do e-mail usado no limite de envio dura até um dia. Os registros de auditoria e os backups do Supabase seguem os prazos do plano contratado.
+
+**Aceite dos termos:** fica em `terms_acceptances` (versão e data).
+
+**Registro de erros:** só o dono do projeto lê, no **SQL Editor**:
+
+```sql
+select * from private.error_log order by created_at desc limit 100;
+```
+
+Não guarda quem foi. O banco retira e-mails, números longos, códigos e o que vem depois de `?` ou `#`, mas não reconhece nomes. Guarda 30 dias, com limite por hora.
 
 ## Testes (para quem desenvolve)
 
