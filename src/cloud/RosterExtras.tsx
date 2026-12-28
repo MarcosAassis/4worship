@@ -35,7 +35,7 @@ export function RosterExtras({
 
   return (
     <div className="mt-1 space-y-1 text-[11px] font-medium">
-      {member.noShowAt && (
+      {member.noShowAt && member.status !== 'DECLINED' && (
         <span className="inline-block rounded-md bg-rose-50 px-1.5 py-0.5 font-bold text-rose-700">Faltou sem avisar</span>
       )}
       {canManage && (

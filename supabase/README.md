@@ -21,8 +21,9 @@ No menu **SQL Editor**, abra uma consulta nova. Faça isto com cada arquivo, **n
 3. `supabase/migrations/20261228000200_correcoes_de_seguranca.sql`
 4. `supabase/migrations/20261228000300_fase2.sql`
 5. `supabase/migrations/20261228000400_motivos_e_faltas.sql`
+6. `supabase/migrations/20261228000500_correcoes_fase2.sql`
 
-**Já rodou os três primeiros?** Rode só o 4 e depois o 5. Eles não apagam dados e podem ser rodados de novo. O 5 apenas muda os motivos de ausência de lugar. Se o editor avisar sobre operação destrutiva, é por causa dos comandos que retiram permissões ou refazem regras.
+**Já rodou os três primeiros?** Rode só o 4, o 5 e o 6, nessa ordem. Eles não apagam dados e podem ser rodados de novo. O 5 apenas muda os motivos de ausência de lugar. Se o editor avisar sobre operação destrutiva, é por causa dos comandos que retiram permissões ou refazem regras.
 
 Abra o arquivo, copie **todo** o conteúdo, cole no editor e clique em **Run**. Deve aparecer "Success". Se aparecer erro, pare e peça ajuda antes de continuar. Os arquivos 1 e 2 rodam uma única vez.
 
@@ -30,7 +31,7 @@ Abra o arquivo, copie **todo** o conteúdo, cole no editor e clique em **Run**. 
 
 ### Conferir
 
-Cole o conteúdo de `supabase/conferir.sql` em uma consulta nova e clique em **Run**. Ele só lê. O esperado são **9 linhas, todas com `ok = true`**. Se alguma vier `false`, não convide ninguém e peça ajuda.
+Cole o conteúdo de `supabase/conferir.sql` em uma consulta nova e clique em **Run**. Ele só lê. O esperado são **10 linhas, todas com `ok = true`**. Se alguma vier `false`, não convide ninguém e peça ajuda.
 
 ## 3. Ajustar o login
 
@@ -107,7 +108,9 @@ Depois apague essa consulta do editor. Sem essas variáveis, o app funciona norm
 - **Link de confirmação:** responde sem login, vale para uma pessoa em um culto, até o culto começar (no máximo 90 dias). O banco guarda só um resumo do código.
 - **Período de restrições:** depois de fechado, o músico não altera as datas dentro dele; a liderança continua podendo.
 - **Substituição:** o escalado pede, o substituto (com conta) aceita, a liderança aprova.
-- **E-mails:** até 200 por conta por dia e 10 por dia para o mesmo endereço.
+- **E-mails:** até 200 por dia por conta e por igreja; nos primeiros 7 dias, 30. Para o mesmo endereço, 10 por conta e 20 no total (contas novas: 5, somando todas). O servidor ainda tem o teto `EMAIL_DAILY_LIMIT`, e cada conta ou igreja usa no máximo um quinto dele.
+- Endereços de site escritos em título, local ou nomes são retirados do e-mail de convite.
+- Depois que o culto começa, o músico não muda mais a resposta; a liderança pode. Marcar "não pode" apaga a falta.
 - **Fuso:** as datas usam o horário de São Paulo. Para mudar, altere `time_zone` da igreja.
 
 ## Testes (para quem desenvolve)

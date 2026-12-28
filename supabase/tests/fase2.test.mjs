@@ -93,7 +93,7 @@ test('falta: só liderança, culto de hoje ou passado, e pode desfazer', async (
   const { admin, lider, musico, musico2 } = A.who;
   const past = await A.event({ date: day(-3), status: 'PUBLISHED' });
   assert.equal(ok(await admin.select('events', `&id=eq.${past.id}`))[0].status, 'COMPLETED');
-  const today = await A.event({ date: day(0), status: 'PUBLISHED' });
+  const today = await A.event({ date: day(0), time: '23:59', status: 'PUBLISHED' });
   const future = await A.event({ date: day(2), status: 'PUBLISHED' });
   const draft = await A.event({ date: day(-1) });
   const mark = (who, id, value = true) => who.rpc('set_no_show', { p_event_member_id: id, p_no_show: value });
@@ -116,6 +116,8 @@ test('falta: só liderança, culto de hoje ou passado, e pode desfazer', async (
   assert.equal(ok(await info(lider, past.lines[0]))[0].no_show_at, null);
 
   ok(await musico.rpc('respond_to_event', { p_event_member_id: today.lines[0], p_status: 'DECLINED' }));
+  // Avisou antes do início: a falta marcada sai e não pode voltar.
+  assert.equal(ok(await info(lider, today.lines[0]))[0].no_show_at, null);
   fails(await mark(lider, today.lines[0]), /already_declined/);
 });
 
@@ -257,17 +259,47 @@ test('notificações: cada um cadastra o próprio aparelho; só o servidor lê o
   ok(await musico.remove('push_subscriptions', `endpoint=eq.${endpoint('musico')}`));
 });
 
-test('envio de e-mail: só liderança, destinatário do banco e limite diário', async () => {
-  const { admin, musico } = A.who;
-  const event = await A.event({ date: day(12), status: 'PUBLISHED' });
+test('envio de e-mail: só liderança, cota menor para conta nova e limite por destinatário', async () => {
+  const { admin, musico, musico2 } = A.who;
+  const event = await A.event({ date: day(12), status: 'PUBLISHED' }, [[musico, 'Baixo'], [musico2, 'Violão']]);
   const args = { p_organization_id: A.id, p_event_member_id: event.lines[0] };
   denied(await musico.rpc('reserve_email', args));
   denied(await B.who.admin.rpc('reserve_email', args));
   denied(await anon.rpc('reserve_email', args));
   assert.equal(ok(await admin.rpc('reserve_email', args)).email, musico.email);
   assert.equal(ok(await B.who.admin.rpc('reserve_email', { ...args, p_organization_id: B.id })).error, 'not_sendable');
-  for (let i = 0; i < 9; i += 1) ok(await admin.rpc('reserve_email', args));
-  assert.equal(ok(await admin.rpc('reserve_email', args)).error, 'daily_limit');
+
+  // Conta nova: 5 por dia para o mesmo endereço, somando todas as contas novas.
+  for (let i = 0; i < 4; i += 1) assert.equal(ok(await admin.rpc('reserve_email', args)).ok, true);
+  assert.equal(ok(await admin.rpc('reserve_email', args)).error, 'recipient_limit');
+  const other = ok(await B.who.admin.insert('members', { ...B.org, name: 'x', email: musico.email.toUpperCase() }))[0];
+  const otherEvent = await B.event({ date: day(12), status: 'PUBLISHED' }, [[{ memberId: other.id }, 'Baixo']]);
+  const fromB = { p_organization_id: B.id, p_event_member_id: otherEvent.lines[0] };
+  assert.equal(ok(await B.who.admin.rpc('reserve_email', fromB)).error, 'recipient_limit');
+
+  // 30 por dia na conta/igreja nova.
+  const second = { ...args, p_event_member_id: event.lines[1] };
+  sql(`insert into private.email_sends (user_id, organization_id, recipient_hash, is_new)
+       select '${admin.userId}', '${A.id}', sha256(convert_to(i::text, 'UTF8')), true from generate_series(1, 25) i`);
+  assert.equal(ok(await admin.rpc('reserve_email', second)).error, 'daily_limit');
+
+  // Conta e igreja antigas não são barradas pelo que as novas gastaram.
+  sql(`update auth.users set created_at = now() - interval '30 days' where id = '${admin.userId}';
+       update public.organizations set created_at = now() - interval '30 days' where id = '${A.id}'`);
+  assert.equal(ok(await admin.rpc('reserve_email', args)).ok, true);
+});
+
+test('depois que o culto começa, o músico não responde e a falta pode ser registrada', async () => {
+  const { admin, lider, musico } = A.who;
+  const past = await A.event({ date: day(-4), status: 'PUBLISHED' }, [[musico, 'Baixo'], [lider, 'Violão']]);
+  const [mine, leaders] = past.lines;
+  const respond = (who, id) => who.rpc('respond_to_event', { p_event_member_id: id, p_status: 'DECLINED', p_reason: 'tarde' });
+  fails(await respond(musico, mine), /event_started/);
+  ok(await lider.rpc('set_no_show', { p_event_member_id: mine }));
+  // A liderança altera; virando "não pode", a falta sai.
+  ok(await admin.update('event_members', `id=eq.${mine}`, { status: 'DECLINED' }));
+  assert.equal(ok(await admin.select('roster_private', `&event_member_id=eq.${mine}`))[0].no_show_at, null);
+  ok(await respond(lider, leaders));
 });
 
 test('apagar a igreja continua funcionando com os dados novos', async () => {

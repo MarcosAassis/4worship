@@ -62,6 +62,11 @@ export async function enablePush(publicKey: string): Promise<string | null> {
   }
 }
 
+/** Sem usar o banco: serve quando a sessão já acabou. O servidor apaga o endereço morto no próximo aviso. */
+export async function unsubscribeBrowser(): Promise<void> {
+  if (pushSupported()) await (await subscription())?.unsubscribe();
+}
+
 export async function disablePush(): Promise<void> {
   if (!pushSupported()) return;
   const current = await subscription();

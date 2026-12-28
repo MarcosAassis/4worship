@@ -57,7 +57,9 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(request)
         .then((response) => {
-          if (response.ok) event.waitUntil(store('/index.html', response.clone()));
+          // Um arquivo aberto direto no navegador não pode virar a página do app.
+          const isPage = (response.headers.get('content-type') || '').includes('text/html');
+          if (response.ok && isPage) event.waitUntil(store('/index.html', response.clone()));
           return response;
         })
         .catch(async () => (await caches.match('/index.html')) || Response.error()),

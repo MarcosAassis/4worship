@@ -24,13 +24,43 @@ export function escapeHtml(value: string): string {
     .replace(/'/g, '&#39;');
 }
 
+// Terminações que os programas de e-mail costumam transformar em link.
+const TLDS = 'com|net|org|br|io|ly|me|app|dev|link|info|biz|xyz|top|site|online|shop|click|live|co|us|pt|tk|ru|cn|gg|to|cc|ai';
+const LINKS = new RegExp(
+  [
+    String.raw`\b(?:https?|ftp|mailto|tel|sms|data|javascript):\S*`,
+    String.raw`\bwww\.\S+`,
+    String.raw`(?:[\p{L}\p{N}._%+-]+@)?(?:[\p{L}\p{N}-]+\.)+(?:${TLDS})(?![\p{L}\p{N}-])(?:[/?#:]\S*)?`,
+    String.raw`\b\d{1,3}(?:\.\d{1,3}){3}\b\S*`,
+  ].join('|'),
+  'giu',
+);
+
+/**
+ * Campo digitado por alguém que vai no e-mail: sem endereço que vire link, para o
+ * convite não servir de isca. O que sobrar com ponto colado ganha um espaço.
+ */
+export function plainText(value: string | null | undefined): string {
+  return (value ?? '')
+    .normalize('NFKC')
+    .replace(/\p{Cf}/gu, '')
+    .replace(/\u3002/g, '.')
+    .replace(/\s+/g, ' ')
+    .replace(LINKS, '[link removido]')
+    .replace(/\.(?=\p{L})/gu, '. ')
+    .trim()
+    .slice(0, 200);
+}
+
 /** Só https e só nos domínios esperados: o e-mail não leva link para qualquer site. */
 function trustedUrl(value: string | null | undefined, domains: string[]): string | null {
   if (!value) return null;
   try {
     const url = new URL(value);
     const trusted = domains.some((d) => url.hostname === d || url.hostname.endsWith(`.${d}`));
-    return url.protocol === 'https:' && trusted && !url.username ? url.href : null;
+    // O YouTube tem um endereço que redireciona para qualquer site.
+    const redirect = /^\/(redirect|attribution_link)/i.test(url.pathname);
+    return url.protocol === 'https:' && trusted && !redirect && !url.username ? url.href : null;
   } catch {
     return null;
   }
@@ -39,11 +69,11 @@ function trustedUrl(value: string | null | undefined, domains: string[]): string
 export const formatDate = (date: string) => date.split('-').reverse().join('/');
 
 export function inviteSubject(data: Pick<InviteData, 'title' | 'date'>): string {
-  return `Nova escala: ${data.title.replace(/\s+/g, ' ').slice(0, 120)} (${formatDate(data.date)})`;
+  return `Nova escala: ${plainText(data.title).slice(0, 120)} (${formatDate(data.date)})`;
 }
 
 export function inviteHtml(data: InviteData): string {
-  const e = escapeHtml;
+  const e = (value: string) => escapeHtml(plainText(value));
   const songs = data.setlist
     .map((song) => {
       const links = [
@@ -51,7 +81,7 @@ export function inviteHtml(data: InviteData): string {
         [trustedUrl(song.youtubeUrl, ['youtube.com', 'youtu.be']), 'YouTube'],
       ]
         .filter(([url]) => url)
-        .map(([url, label]) => ` · <a href="${e(url!)}">${label}</a>`)
+        .map(([url, label]) => ` · <a href="${escapeHtml(url!)}">${label}</a>`)
         .join('');
       return `<li>${e(song.title)} — ${e(song.artist)} (tom ${e(song.key)})${links}</li>`;
     })
@@ -67,7 +97,7 @@ Local: ${e(data.location || 'a definir')}<br>
 Função: <strong>${e(data.instrument)}</strong><br>
 Líder: ${e(data.leaderName || 'a definir')}</p>
 ${songs ? `<h3>Repertório</h3><ol>${songs}</ol>` : ''}
-<p style="text-align:center;margin:28px 0"><a href="${e(data.link)}" style="background:#4338ca;color:#fff;padding:14px 24px;border-radius:8px;text-decoration:none;font-weight:700">Responder ao convite</a></p>
+<p style="text-align:center;margin:28px 0"><a href="${escapeHtml(data.link)}" style="background:#4338ca;color:#fff;padding:14px 24px;border-radius:8px;text-decoration:none;font-weight:700">Responder ao convite</a></p>
 <p style="font-size:12px;color:#64748b">Não precisa de login. O link é pessoal: não encaminhe este e-mail.</p>
 </body></html>`;
 }

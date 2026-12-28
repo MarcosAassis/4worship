@@ -33,7 +33,7 @@ import * as api from './db';
 import { DeviceSettings } from './DeviceSettings';
 import { InviteReport, inviteSummary } from './InviteReport';
 import { dateLocked, Periods } from './Periods';
-import { disablePush } from './push';
+import { disablePush, unsubscribeBrowser } from './push';
 import { RosterExtras } from './RosterExtras';
 import { notify, sendInvites, sendTestEmail, type InviteOutcome } from './server';
 import {
@@ -46,7 +46,7 @@ import {
 } from './Substitutions';
 import { planImport } from './importData';
 import { ImportSection, type ImportResult } from './ImportSection';
-import { errorMessage, linkError, onAuth, openedFromRecovery, supabase } from './supabase';
+import { errorMessage, hasStoredSession, linkError, onAuth, openedFromRecovery, supabase } from './supabase';
 import { useOrgData } from './useOrgData';
 
 const ORG_KEY = '4worship_org';
@@ -88,6 +88,12 @@ function Cloud() {
       onAuth((event, next) => {
         if (event === 'PASSWORD_RECOVERY') setRecovering(true);
         if (event === 'SIGNED_OUT') setRecovering(false);
+        // Sem sessão (saída ou sessão vencida), este aparelho deixa de receber avisos.
+        // Uma sessão vencida ao abrir o app pode chegar só como INITIAL_SESSION.
+        // Sem internet a sessão continua guardada, e a inscrição é mantida.
+        if (!next && (event === 'SIGNED_OUT' || !hasStoredSession())) {
+          void unsubscribeBrowser().catch(() => undefined);
+        }
         setSession(next);
       }),
     [],
@@ -784,6 +790,7 @@ function Cloud() {
           memberExtras={memberExtras(detail)}
           onUnpublish={canManage ? () => void unpublish(detail) : undefined}
           today={today}
+          started={hasStarted(detail, org.timeZone)}
         />
       )}
 

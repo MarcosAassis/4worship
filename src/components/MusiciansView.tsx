@@ -162,7 +162,7 @@ export const MusiciansView: React.FC<MusiciansViewProps> = ({
         {filteredMusicians.map(musician => {
           const scalesCount = getMusicianScaleCount(musician.id);
           // Só chega para a liderança e a própria pessoa.
-          const noShows = events.filter(e => e.members.some(m => m.userId === musician.id && m.noShowAt)).length;
+          const noShows = events.filter(e => e.members.some(m => m.userId === musician.id && m.noShowAt && m.status !== 'DECLINED')).length;
           const cleanPhone = musician.phone ? musician.phone.replace(/\D/g, '') : null;
           const canEditAvailability = canManage || musician.id === currentUserId;
           const canEdit = canManage && (canEditMember?.(musician) ?? true);

@@ -34,6 +34,13 @@ const PUSH_KINDS = [
   'substitution_decided',
 ];
 
+// Pedir e cancelar gera um id novo a cada vez: o limite é por pessoa e tipo (15 min).
+const SUBSTITUTION_LIMITS: Record<string, number> = {
+  substitution_requested: 3,
+  substitution_accepted: 5,
+  substitution_decided: 20,
+};
+
 const isUuid = (value: unknown): value is string => typeof value === 'string' && UUID.test(value);
 
 /** Endereço do site usado nos links. Nunca vem do pedido. */
@@ -49,19 +56,31 @@ export function accountEmailMode(req: Request): EmailSendingMode {
   return emailSendingMode(req);
 }
 
-// Teto do servidor inteiro, além dos limites por conta guardados no banco.
+// Teto do servidor inteiro, além dos limites do banco. Cada conta e cada igreja
+// pode usar no máximo uma fatia dele. Só conta e-mail que sai de verdade.
 let day = '';
-let sentToday = 0;
-function withinDailyLimit(): boolean {
+const used = new Map<string, number>();
+
+export function resetDailyQuota(): void {
+  day = '';
+  used.clear();
+}
+
+function quota(userId: string, organizationId: string) {
   const today = new Date().toISOString().slice(0, 10);
   if (today !== day) {
+    used.clear();
     day = today;
-    sentToday = 0;
   }
-  const limit = Number(process.env.EMAIL_DAILY_LIMIT) || 500;
-  if (sentToday >= limit) return false;
-  sentToday += 1;
-  return true;
+  const total = Number(process.env.EMAIL_DAILY_LIMIT) || 500;
+  const share = Math.max(1, Math.floor(total / 5));
+  const slots: [string, number][] = [['total', total], [`u:${userId}`, share], [`o:${organizationId}`, share]];
+  const add = (n: number) => slots.forEach(([key]) => used.set(key, Math.max(0, (used.get(key) ?? 0) + n)));
+  return {
+    hasRoom: () => slots.every(([key, limit]) => (used.get(key) ?? 0) < limit),
+    take: () => add(1),
+    refund: () => add(-1),
+  };
 }
 
 function fail(res: Response, status: number, error: string, message: string) {
@@ -121,10 +140,20 @@ async function reserve({ config, token }: Session, organizationId: string, event
 
 type SendStatus = 'SENT' | 'SIMULATED' | 'FAILED' | 'SKIPPED';
 
-async function deliver(senders: Senders, mode: EmailSendingMode, input: SendEmailInput): Promise<SendStatus> {
+/** null = o teto do servidor acabou. A vaga é tomada antes e devolvida se nada sair. */
+async function deliver(
+  senders: Senders,
+  mode: EmailSendingMode,
+  slot: ReturnType<typeof quota>,
+  input: SendEmailInput,
+): Promise<SendStatus | null> {
   if (mode === 'simulated') return 'SIMULATED';
+  if (!slot.hasRoom()) return null;
+  slot.take();
   const result = await senders.email(input).catch(() => ({ success: false as const }));
-  return result.success ? ('isSimulated' in result && result.isSimulated ? 'SIMULATED' : 'SENT') : 'FAILED';
+  if (result.success && !('isSimulated' in result && result.isSimulated)) return 'SENT';
+  slot.refund();
+  return result.success ? 'SIMULATED' : 'FAILED';
 }
 
 export function createAuthRouter(senders: Senders = defaultSenders): Router {
@@ -192,7 +221,9 @@ export function createAuthRouter(senders: Senders = defaultSenders): Router {
 
       const results: { eventMemberId: string; status: SendStatus; error?: string }[] = [];
       for (const line of lines) {
-        if (!withinDailyLimit()) {
+        const slot = quota(who.userId, event.organization_id);
+        // Sem vaga no servidor, nem gasta a cota do banco.
+        if (mode === 'live' && !slot.hasRoom()) {
           results.push({ eventMemberId: line.id, status: 'SKIPPED', error: 'daily_limit' });
           continue;
         }
@@ -223,11 +254,15 @@ export function createAuthRouter(senders: Senders = defaultSenders): Router {
           // Depois do #: o código não vai para os registros de acesso do site.
           link: `${siteUrl()}/#rsvp=${link.data}`,
         };
-        const status = await deliver(senders, mode, {
+        const status = await deliver(senders, mode, slot, {
           to: recipient.email,
           subject: inviteSubject(data),
           html: inviteHtml(data),
         });
+        if (!status) {
+          results.push({ eventMemberId: line.id, status: 'SKIPPED', error: 'daily_limit' });
+          continue;
+        }
         if (status === 'SENT') {
           await supabaseFetch(who.config, who.token, `/rest/v1/event_members?id=eq.${line.id}`, {
             method: 'PATCH',
@@ -253,16 +288,18 @@ export function createAuthRouter(senders: Senders = defaultSenders): Router {
       if (!(await canManage(who, organizationId))) {
         return fail(res, 403, 'not_allowed', 'Só a liderança deste ministério envia e-mail.');
       }
-      if (!consumeRateLimit(`test:${who.userId}`, 3) || !withinDailyLimit()) {
+      const slot = quota(who.userId, organizationId);
+      if (!consumeRateLimit(`test:${who.userId}`, 3) || (mode === 'live' && !slot.hasRoom())) {
         return fail(res, 429, 'rate_limited', 'Muitos envios. Aguarde alguns minutos.');
       }
       const recipient = await reserve(who, organizationId);
       if (!recipient.ok) return fail(res, 409, recipient.error ?? 'not_allowed', 'Não foi possível enviar.');
-      const status = await deliver(senders, mode, {
+      const status = await deliver(senders, mode, slot, {
         to: recipient.email,
         subject: '4worship: e-mail de teste',
         html: '<p>O envio de e-mail do 4worship está funcionando.</p>',
       });
+      if (!status) return fail(res, 429, 'rate_limited', 'Limite diário de e-mails atingido.');
       res.json({ success: status !== 'FAILED', status });
     } catch (error) {
       next(error);
@@ -300,7 +337,11 @@ export function createAuthRouter(senders: Senders = defaultSenders): Router {
         if (!PUSH_KINDS.includes(kind) || !isUuid(id)) {
           return fail(res, 400, 'invalid_request', 'Requisição inválida.');
         }
-        if (!consumeRateLimit(`push:${who.userId}:${kind}:${id}`, 2)) {
+        const perKind = SUBSTITUTION_LIMITS[kind];
+        if (
+          (perKind && !consumeRateLimit(`push-kind:${who.userId}:${kind}`, perKind)) ||
+          !consumeRateLimit(`push:${who.userId}:${kind}:${id}`, 2)
+        ) {
           return fail(res, 429, 'rate_limited', 'Aviso já enviado. Aguarde alguns minutos.');
         }
         bearer = who.token;

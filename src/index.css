@@ -85,6 +85,10 @@ html.dark .text-rose-700,
 html.dark .text-rose-800 { color: #fda4af; }
 html.dark .border-rose-200 { border-color: rgb(244 63 94 / 0.3); }
 
+html.dark .text-emerald-900 { color: #a7f3d0; }
+html.dark .text-amber-900 { color: #fde68a; }
+html.dark .text-rose-900 { color: #fecdd3; }
+
 /* Cartão do código do ministério (degradê claro) e número do dia na escala. */
 html.dark .from-indigo-50\/80.to-white { background-image: none; background-color: #1c2438; }
 html.dark .text-indigo-950 { color: #eef2ff; }
@@ -102,6 +106,7 @@ html.dark .text-purple-700 { color: #d8b4fe; }
 html.dark .border-purple-200 { border-color: rgb(168 85 247 / 0.3); }
 
 html.dark .hover\:bg-slate-50:hover { background-color: #1c2438; }
+html.dark .hover\:bg-slate-50\/80:hover { background-color: rgb(28 36 56 / 0.8); }
 html.dark .hover\:bg-slate-100:hover { background-color: #243049; }
 html.dark .hover\:bg-white:hover { background-color: #1c2438; }
 html.dark .hover\:bg-rose-50:hover { background-color: rgb(244 63 94 / 0.12); }

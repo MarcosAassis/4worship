@@ -20,6 +20,9 @@ export function onAuth(listener: Listener): () => void {
   return () => data.subscription.unsubscribe();
 }
 
+/** A biblioteca apaga a sessão guardada quando ela deixa de valer. */
+export const hasStoredSession = () => Object.keys(localStorage).some((name) => /^sb-.+-auth-token$/.test(name));
+
 interface ApiError {
   code?: string;
   message?: string;
@@ -45,6 +48,7 @@ export function errorMessage(error: unknown): string {
   // Recusas das funções do banco (supabase/migrations).
   const refused: Record<string, string> = {
     past_date: 'A data já passou.',
+    event_started: 'O culto já começou: a resposta não pode mais ser alterada. Fale com a liderança.',
     future_date: 'A falta só pode ser registrada no dia do culto ou depois.',
     period_closed: 'O período dessa data está fechado. Fale com a liderança.',
     not_published: 'A escala não está publicada.',

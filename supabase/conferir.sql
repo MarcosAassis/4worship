@@ -41,5 +41,12 @@ union all select '9. fase 2: travas de publicação, período, substituição e 
   (select count(*) = 7 from pg_trigger where tgenabled = 'O' and tgname in
     ('organizations_fuso', 'events_publicacao', 'unavailability_periodo', 'event_members_substituicao',
      'event_members_motivo', 'unavailability_motivo', 'weekly_availability_notas'))
+union all select '10. correções da fase 2: limite de envio, resposta antes do culto e falta',
+  exists (select 1 from pg_proc where oid = to_regprocedure('public.reserve_email(uuid,uuid)')
+    and prosrc like '%recipient_limit%')
+  and exists (select 1 from pg_proc
+    where oid = to_regprocedure('public.respond_to_event(uuid,public.attendance_status,text)')
+    and prosrc like '%event_started%')
+  and exists (select 1 from pg_trigger where tgname = 'event_members_falta' and tgenabled = 'O')
 ) as itens
 order by split_part(item, '.', 1)::int;

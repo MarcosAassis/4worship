@@ -50,6 +50,8 @@ interface ScheduleDetailModalProps {
   onUnpublish?: () => void;
   /** Data de hoje no fuso da igreja: publicar antes dela não é possível. */
   today?: string;
+  /** Culto já começado: o músico não responde mais. */
+  started?: boolean;
 }
 
 const AVAILABLE_INSTRUMENTS: InstrumentType[] = [
@@ -84,6 +86,7 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
   memberExtras,
   onUnpublish,
   today,
+  started = false,
 }) => {
   const [activeTab, setActiveTab] = useState<'members' | 'setlist' | 'info'>('members');
   
@@ -207,6 +210,8 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
             ...m,
             status: newStatus,
             respondedAt: new Date().toISOString(),
+            // Quem avisou que não vai não tem falta.
+            noShowAt: newStatus === 'DECLINED' ? undefined : m.noShowAt,
           };
         }
         return m;
@@ -392,7 +397,11 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
                     Sua escala: {mine.instrument} ·{' '}
                     {mine.status === 'CONFIRMED' ? 'presença confirmada' : mine.status === 'DECLINED' ? 'você avisou que não pode' : 'aguardando sua resposta'}
                   </p>
-                  {declining === mine.id ? (
+                  {started ? (
+                    <p className="text-slate-600">
+                      O culto já começou: a resposta não pode mais ser alterada. Se precisar, fale com a liderança.
+                    </p>
+                  ) : declining === mine.id ? (
                     <div className="space-y-2">
                       <textarea
                         rows={2}

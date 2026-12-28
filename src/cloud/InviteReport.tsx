@@ -13,6 +13,7 @@ const REASONS: Record<string, string> = {
   no_email: 'sem e-mail válido no cadastro',
   not_sendable: 'o culto já começou ou a escala saiu do ar',
   daily_limit: 'limite diário de e-mails atingido',
+  recipient_limit: 'este endereço já recebeu o máximo de e-mails de hoje',
   link_failed: 'não foi possível criar o link',
 };
 

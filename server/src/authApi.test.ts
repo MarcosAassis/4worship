@@ -5,10 +5,10 @@ import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import webpush from 'web-push';
 import { createMusicApiApp } from './api';
-import type { Senders } from './authApi';
+import { resetDailyQuota, type Senders } from './authApi';
 import { resetRateLimit } from './rateLimit';
 import type { SendEmailInput } from './services/email';
-import { inviteHtml } from './services/inviteEmail';
+import { inviteHtml, inviteSubject, plainText } from './services/inviteEmail';
 import { isPushEndpoint } from './services/push';
 import { supabaseConfig } from './services/supabaseUser';
 
@@ -30,6 +30,8 @@ let role = 'ADMIN';
 let status = 'PUBLISHED';
 let calls: string[] = [];
 let targets: unknown[] = [];
+let reserveError = '';
+let lineCount = 1;
 
 const fake = http.createServer((req, res) => {
   let body = '';
@@ -48,13 +50,16 @@ const fake = http.createServer((req, res) => {
       return send([{
         organization_id: ORG, title: '<b>Culto</b>', date: '2030-01-06', time: '19:00:00', location: 'Salão',
         leader_name: 'Líder', status, organizations: { name: 'Ministério', church_name: null },
-        event_members: [{ id: LINE, instrument: 'Baixo' }],
+        event_members: Array.from({ length: lineCount }, () => ({ id: LINE, instrument: 'Baixo' })),
         setlist_songs: [{ position: 1, assigned_key: 'G', songs: { title: 'Canção', artist: 'Banda',
           cifra_club_url: 'https://www.cifraclub.com.br/x/', youtube_url: 'https://golpe.example.com/' } }],
       }]);
     }
     if (url.startsWith('/rest/v1/members')) return send([{ role }]);
-    if (url === '/rest/v1/rpc/reserve_email') return send({ ok: true, email: 'pessoa@example.com', name: 'Pessoa' });
+    if (url === '/rest/v1/rpc/reserve_email') {
+      return send(reserveError ? { ok: false, error: reserveError }
+        : { ok: true, email: 'pessoa@example.com', name: 'Pessoa' });
+    }
     if (url === '/rest/v1/rpc/create_rsvp_link') return send(LINK);
     if (url === '/rest/v1/rpc/push_targets') return send({ title: 'T', body: 'B', event_id: EVENT, targets });
     return send([]);
@@ -78,6 +83,9 @@ after(() => {
 
 beforeEach(() => {
   resetRateLimit();
+  resetDailyQuota();
+  reserveError = '';
+  lineCount = 1;
   for (const k of ENV) delete process.env[k];
   process.env.SUPABASE_URL = supabaseUrl;
   process.env.SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_teste';
@@ -185,6 +193,46 @@ describe('convites por e-mail', () => {
     });
   });
 
+  it('o teto do servidor só conta e-mail que saiu, com fatia por conta', async () => {
+    process.env.EMAIL_DAILY_LIMIT = '10'; // fatia de 2 por conta e por igreja
+    lineCount = 5;
+    const { mails, senders } = fakeSenders();
+    let failing = true;
+    const flaky: Senders = { ...senders, email: async (input) => (failing ? { success: false } : senders.email(input)) };
+    await withApi(flaky, async (post) => {
+      const statuses = async () =>
+        (await post('/email/invites', { eventId: EVENT })).body.results.map((r: { status: string }) => r.status);
+      reserveError = 'not_sendable';
+      assert.deepEqual(await statuses(), Array(5).fill('SKIPPED'));
+      reserveError = '';
+      assert.deepEqual(await statuses(), Array(5).fill('FAILED'));
+      failing = false;
+      assert.deepEqual(await statuses(), ['SENT', 'SENT', 'SKIPPED', 'SKIPPED', 'SKIPPED']);
+    });
+    assert.equal(mails.length, 2);
+  });
+
+  it('tira endereços dos campos que vão no e-mail e no assunto', () => {
+    for (const bad of [
+      'acesse http://golpe.example/x', 'www.golpe.tk', 'golpe.com.br/entrar', 'pix@golpe.net', '10.0.0.1/a',
+      'golpe\u200b.com', 'golpe\u3002com', 'golpe\uff0ecom',
+    ]) {
+      assert.doesNotMatch(plainText(bad), /golpe\.|http:|www\.|10\.0/, bad);
+    }
+    // Terminação fora da lista: separa o ponto, e não vira link.
+    assert.equal(plainText('golpe.qualquercoisa'), 'golpe. qualquercoisa');
+    assert.equal(plainText('Culto das 19.30h - Sr. João'), 'Culto das 19.30h - Sr. João');
+    const link = 'https://app.example.com/#rsvp=x';
+    const html = inviteHtml({
+      memberName: 'a.com', instrument: 'b.com', organizationName: 'c.com', churchName: 'd.com', title: 'e.com',
+      date: '2030-01-01', time: '10:00', location: 'f.com', leaderName: 'g.com', link,
+      setlist: [{ title: 'h.com', artist: 'i.com', key: 'C', youtubeUrl: 'https://www.youtube.com/redirect?q=x' }],
+    });
+    assert.doesNotMatch(html.replace(link, ''), /[a-i]\.com|redirect/);
+    assert.ok(html.includes(`href="${link}"`));
+    assert.doesNotMatch(inviteSubject({ title: 'ganhe em golpe.com', date: '2030-01-01' }), /golpe\.com/);
+  });
+
   it('só monta link para domínios esperados', () => {
     const html = inviteHtml({
       memberName: 'a', instrument: 'b', organizationName: 'c', title: 'd', date: '2030-01-01', time: '10:00',
@@ -221,6 +269,17 @@ describe('notificações', () => {
       assert.equal(res.body.error, 'push_disabled');
     });
     assert.equal(pushes.length, 0);
+  });
+
+  it('limita avisos de substituição por pessoa e tipo, mesmo com pedido novo', async () => {
+    enable();
+    const { senders } = fakeSenders();
+    await withApi(senders, async (post) => {
+      const notify = async (n: number) =>
+        (await post('/push/notify', { kind: 'substitution_requested', id: EVENT.replace(/.$/, String(n)) })).status;
+      for (let n = 0; n < 3; n += 1) assert.equal(await notify(n), 200);
+      assert.equal(await notify(3), 429);
+    });
   });
 
   it('envia só para serviços conhecidos e apaga aparelho que sumiu', async () => {

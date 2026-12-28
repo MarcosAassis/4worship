@@ -5,7 +5,7 @@ import { Calendar, Clock, MapPin, UserCheck } from 'lucide-react';
 import { CifraClubButton } from '../components/CifraClubButton';
 import { apiUrl } from '../services/apiBase';
 import { safeHttpUrl } from '../services/cifraClub';
-import { DEFAULT_TIME_ZONE, formatDate } from '../services/dates';
+import { DEFAULT_TIME_ZONE, formatDate, hasStarted } from '../services/dates';
 import { formatKey } from '../services/musicKeys';
 import logo from '../assets/4worship-horizontal-clara.svg';
 import logoDark from '../assets/4worship-horizontal-escura.svg';
@@ -65,6 +65,8 @@ export default function PublicRsvp({ token }: { token: string }) {
 
   const respond = async (status: 'CONFIRMED' | 'DECLINED') => {
     if (page.kind !== 'ready' || busy) return;
+    // A tela pode ter ficado aberta até depois do início.
+    if (hasStarted(page.invite.event, page.invite.event.time_zone)) return setPage({ ...page });
     setBusy(true);
     setMessage(null);
     try {
@@ -125,6 +127,7 @@ export default function PublicRsvp({ token }: { token: string }) {
 
   const { invite } = page;
   const { event } = invite;
+  const started = hasStarted(event, event.time_zone);
   const otherZone = event.time_zone !== Intl.DateTimeFormat().resolvedOptions().timeZone;
   return shell(
     <>
@@ -155,9 +158,15 @@ export default function PublicRsvp({ token }: { token: string }) {
             ? 'Sua presença está confirmada.'
             : invite.status === 'DECLINED'
               ? 'Você avisou que não pode ir.'
-              : 'Você vai poder servir neste culto?'}
+              : started
+                ? 'Sem resposta registrada.'
+                : 'Você vai poder servir neste culto?'}
         </p>
-        {declining ? (
+        {started ? (
+          <p className="text-sm text-slate-600">
+            O culto já começou: a resposta não pode mais ser alterada. Se precisar, fale com a liderança.
+          </p>
+        ) : declining ? (
           <div className="space-y-2 text-left">
             <label className="block text-xs font-bold text-slate-700" htmlFor="rsvp-reason">
               Motivo (só a liderança e você veem)
