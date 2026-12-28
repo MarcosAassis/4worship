@@ -8,6 +8,7 @@ import {
 } from './services/email';
 import { clientIp, consumeRateLimit, trustProxyHops } from './rateLimit';
 import { originAllowed } from './cors';
+import { createDataRouter } from './dataStore';
 
 const MAX_SEARCHES = 60;
 
@@ -143,6 +144,8 @@ export function createMusicApiApp(service?: MusicSearchService) {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', trustProxyHops());
+  // Antes do leitor geral: os dados têm um limite de tamanho próprio.
+  app.use(createDataRouter());
   app.use(express.json({ limit: '800kb' }));
   app.use(createMusicApiRouter(service ?? MusicSearchService.fromEnv()));
   app.use(jsonErrorHandler);

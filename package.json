@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "start": "tsx server/index.ts",
     "server": "tsx server/index.ts",
-    "test": "tsx --test server/src/services/musicMatching.test.ts server/src/services/providers.test.ts server/src/security.test.ts src/services/musicKeys.test.ts src/services/songUpdates.test.ts",
+    "test": "tsx --test server/src/services/musicMatching.test.ts server/src/services/providers.test.ts server/src/security.test.ts server/src/dataStore.test.ts src/services/musicKeys.test.ts src/services/songUpdates.test.ts",
     "clean": "rm -rf dist",
     "lint": "tsc --noEmit"
   },

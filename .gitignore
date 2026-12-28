@@ -1,4 +1,6 @@
 node_modules/
+data/dados.json
+data/dados.json.tmp
 build/
 dist/
 coverage/

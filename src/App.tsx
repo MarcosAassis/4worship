@@ -36,6 +36,7 @@ import { SettingsModal } from './components/SettingsModal';
 import { AuthOnboarding } from './components/AuthOnboarding';
 import { ResendEmailService } from './services/resendService';
 import { SessionStore } from './services/sessionStore';
+import { loadDataFile, saveDataFile } from './services/dataFile';
 import { generateInviteCode } from './services/inviteCode';
 import { applySongToEvents, todayIso } from './services/songUpdates';
 import { AppTheme, applyTheme } from './theme';
@@ -96,6 +97,29 @@ export default function App() {
   useEffect(() => {
     applyTheme(theme);
   }, [theme]);
+
+  // Repertório e escalas vêm do arquivo JSON quando o servidor local o oferece.
+  const [dataSource, setDataSource] = useState<'loading' | 'file' | 'memory'>('loading');
+
+  useEffect(() => {
+    loadDataFile().then((data) => {
+      if (data) {
+        setSongs(data.songs);
+        setEvents(data.events);
+      }
+      setDataSource(data ? 'file' : 'memory');
+    });
+  }, []);
+
+  useEffect(() => {
+    if (dataSource !== 'file') return;
+    saveDataFile('songs', songs).then((ok) => !ok && showToast('Não foi possível salvar o repertório.'));
+  }, [dataSource, songs]);
+
+  useEffect(() => {
+    if (dataSource !== 'file') return;
+    saveDataFile('events', events).then((ok) => !ok && showToast('Não foi possível salvar as escalas.'));
+  }, [dataSource, events]);
 
   const handleChangeTheme = (next: AppTheme) => {
     setTheme(next);
@@ -391,6 +415,8 @@ export default function App() {
     (acc, evt) => acc + evt.members.filter((m) => m.status === 'PENDING').length,
     0
   );
+
+  if (dataSource === 'loading') return null;
 
   if (!currentUser || !activeOrg) {
     return (

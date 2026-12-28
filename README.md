@@ -12,6 +12,10 @@ npm run dev
 
 A API (`/api/...`) sobe junto com o Vite. Não defina `VITE_API_URL` no local.
 
+## Dados de teste
+
+No computador local, repertório e escalas são salvos em `data/dados.json`, criado a partir de `data/dados-iniciais.json`. Para recomeçar, apague o `data/dados.json`. No app publicado isso fica desligado.
+
 ## Produção (Vercel + Render + Resend)
 
 ### 1. Render — API

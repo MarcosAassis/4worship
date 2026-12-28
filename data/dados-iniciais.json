@@ -1,0 +1,576 @@
+{
+  "songs": [
+    {
+      "id": "sng_1",
+      "title": "Bondade de Deus (Goodness of God)",
+      "artist": "Isaías Saad / Bethel Worship",
+      "defaultKey": "G",
+      "bpm": 70,
+      "timeSignature": "4/4",
+      "cifraClubUrl": "https://www.cifraclub.com.br/isaias-saad/bondade-de-deus/",
+      "youtubeUrl": "https://www.youtube.com/watch?v=n0FBb654ItE",
+      "tags": [
+        "Adoração",
+        "Gratidão",
+        "Congregacional"
+      ],
+      "technicalNotes": "Começar com dedilhado suave no violão e piano. Bateria entra no refrão 1 marcando o bumbo. Dinâmica crescente até a ponte (Tua fidelidade...).",
+      "organizationId": "org_1",
+      "updatedAt": "2026-08-20T14:30:00Z"
+    },
+    {
+      "id": "sng_2",
+      "title": "A Ele a Glória",
+      "artist": "Gabriela Rocha",
+      "defaultKey": "C",
+      "bpm": 68,
+      "timeSignature": "4/4",
+      "cifraClubUrl": "https://www.cifraclub.com.br/gabriela-rocha/a-ele-a-gloria/",
+      "youtubeUrl": "https://www.youtube.com/watch?v=Fj2F5pTzQxI",
+      "tags": [
+        "Exaltação",
+        "Clássico",
+        "Ceia"
+      ],
+      "technicalNotes": "Orquestração de cordas no pad do teclado. Tom original em C, mas Débora canta em D. Guitarra faz ambiência com delay pontilhado.",
+      "organizationId": "org_1",
+      "updatedAt": "2026-08-18T10:15:00Z"
+    },
+    {
+      "id": "sng_3",
+      "title": "Leão",
+      "artist": "Gabriela Rocha & Morada",
+      "defaultKey": "E",
+      "bpm": 74,
+      "timeSignature": "4/4",
+      "cifraClubUrl": "https://www.cifraclub.com.br/gabriela-rocha/leao/",
+      "youtubeUrl": "https://www.youtube.com/watch?v=s2_9w_01QxU",
+      "tags": [
+        "Poder",
+        "Celebração",
+        "Guerra"
+      ],
+      "technicalNotes": "Bateria com bumbo pesado no 1 e 3. Na ministração, manter apenas o baixo pedal em E e pad aberto.",
+      "organizationId": "org_1",
+      "updatedAt": "2026-08-22T08:00:00Z"
+    },
+    {
+      "id": "sng_4",
+      "title": "Ousado Amor (Reckless Love)",
+      "artist": "Isaías Saad",
+      "defaultKey": "F#m",
+      "bpm": 66,
+      "timeSignature": "6/8",
+      "cifraClubUrl": "https://www.cifraclub.com.br/isaias-saad/ousado-amor/",
+      "youtubeUrl": "https://www.youtube.com/watch?v=O12k_QJ1Xy0",
+      "tags": [
+        "Amor de Deus",
+        "Adoração"
+      ],
+      "technicalNotes": "Ritmo em compasso 6/8. Cuidado com o tempo da virada na bateria antes do refrão.",
+      "organizationId": "org_1",
+      "updatedAt": "2026-08-15T16:20:00Z"
+    },
+    {
+      "id": "sng_5",
+      "title": "Ruja o Leão / Que Se Abram os Céus",
+      "artist": "Talita Catanzaro / Central 3",
+      "defaultKey": "D",
+      "bpm": 72,
+      "timeSignature": "4/4",
+      "cifraClubUrl": "https://www.cifraclub.com.br/central-3/ruja-o-leao/",
+      "youtubeUrl": "https://www.youtube.com/watch?v=wX-yZ4k7l-g",
+      "tags": [
+        "Avivamento",
+        "Celebração"
+      ],
+      "technicalNotes": "Música de transição para o momento da mensagem pastoral.",
+      "organizationId": "org_1",
+      "updatedAt": "2026-08-10T12:00:00Z"
+    }
+  ],
+  "events": [
+    {
+      "id": "evt_1",
+      "organizationId": "org_1",
+      "title": "Culto de Celebração de Domingo - Noite",
+      "description": "Culto principal com Santa Ceia e ministração especial de louvor.",
+      "date": "2026-09-06",
+      "time": "19:00",
+      "endTime": "21:00",
+      "location": "Nave Principal - Altar Central",
+      "leaderId": "usr_1",
+      "leaderName": "Rafael Exemplo",
+      "status": "PUBLISHED",
+      "generalNotes": "Passagem de som pontualmente às 17h30. Vestimenta da equipe: Preto e tons de azul marinho.",
+      "members": [
+        {
+          "id": "mem_1",
+          "userId": "usr_1",
+          "user": {
+            "id": "usr_1",
+            "name": "Rafael Exemplo",
+            "email": "rafael.exemplo@exemplo.com.br",
+            "phone": "+55 00 90000-0001",
+            "role": "ADMIN",
+            "organizationId": "org_1",
+            "instruments": [
+              "Vocal Líder",
+              "Violão",
+              "Guitarra"
+            ],
+            "weeklyAvailability": [
+              {
+                "day": "DOMINGO_MANHA",
+                "available": true,
+                "notes": "Disponível sempre"
+              },
+              {
+                "day": "DOMINGO_NOITE",
+                "available": true,
+                "notes": "Disponível sempre"
+              },
+              {
+                "day": "QUARTA",
+                "available": true,
+                "notes": "Apenas após as 19:30"
+              },
+              {
+                "day": "SABADO",
+                "available": true,
+                "notes": "Ensaios à tarde"
+              }
+            ],
+            "blockedDates": [],
+            "createdAt": "2025-01-10T10:00:00Z"
+          },
+          "instrument": "Vocal Líder",
+          "status": "CONFIRMED",
+          "token": "tok_rafael_99812a",
+          "notifiedAt": "2026-08-30T10:00:00Z",
+          "respondedAt": "2026-08-30T10:05:00Z"
+        },
+        {
+          "id": "mem_2",
+          "userId": "usr_2",
+          "user": {
+            "id": "usr_2",
+            "name": "Débora Silveira",
+            "email": "debora.silveira@exemplo.com.br",
+            "phone": "+55 00 90000-0002",
+            "role": "TEAM_LEADER",
+            "organizationId": "org_1",
+            "instruments": [
+              "Vocal Líder",
+              "Teclado / Piano"
+            ],
+            "weeklyAvailability": [
+              {
+                "day": "DOMINGO_MANHA",
+                "available": true
+              },
+              {
+                "day": "DOMINGO_NOITE",
+                "available": true
+              },
+              {
+                "day": "QUARTA",
+                "available": false,
+                "notes": "Aula na faculdade"
+              },
+              {
+                "day": "SABADO",
+                "available": true
+              }
+            ],
+            "blockedDates": [
+              "2026-09-14"
+            ],
+            "createdAt": "2025-01-15T11:00:00Z"
+          },
+          "instrument": "Backing Vocal",
+          "status": "CONFIRMED",
+          "token": "tok_debora_44821b",
+          "notifiedAt": "2026-08-30T10:00:00Z",
+          "respondedAt": "2026-08-30T11:20:00Z"
+        },
+        {
+          "id": "mem_3",
+          "userId": "usr_3",
+          "user": {
+            "id": "usr_3",
+            "name": "Lucas Drummond",
+            "email": "lucas.drummond@exemplo.com.br",
+            "phone": "+55 00 90000-0003",
+            "role": "MUSICIAN",
+            "organizationId": "org_1",
+            "instruments": [
+              "Bateria",
+              "Percussão"
+            ],
+            "weeklyAvailability": [
+              {
+                "day": "DOMINGO_MANHA",
+                "available": true
+              },
+              {
+                "day": "DOMINGO_NOITE",
+                "available": true
+              },
+              {
+                "day": "QUARTA",
+                "available": true
+              },
+              {
+                "day": "SABADO",
+                "available": true
+              }
+            ],
+            "blockedDates": [],
+            "createdAt": "2025-02-01T14:00:00Z"
+          },
+          "instrument": "Bateria",
+          "status": "CONFIRMED",
+          "token": "tok_lucas_11902c",
+          "notifiedAt": "2026-08-30T10:00:00Z",
+          "respondedAt": "2026-08-30T10:45:00Z"
+        },
+        {
+          "id": "mem_4",
+          "userId": "usr_4",
+          "user": {
+            "id": "usr_4",
+            "name": "Gabriel Martins",
+            "email": "gabriel.bass@exemplo.com.br",
+            "phone": "+55 00 90000-0004",
+            "role": "MUSICIAN",
+            "organizationId": "org_1",
+            "instruments": [
+              "Baixo"
+            ],
+            "weeklyAvailability": [
+              {
+                "day": "DOMINGO_MANHA",
+                "available": true
+              },
+              {
+                "day": "DOMINGO_NOITE",
+                "available": true
+              },
+              {
+                "day": "QUARTA",
+                "available": false,
+                "notes": "Plantão no trabalho"
+              },
+              {
+                "day": "SABADO",
+                "available": false
+              }
+            ],
+            "blockedDates": [
+              "2026-09-07"
+            ],
+            "createdAt": "2025-02-10T16:00:00Z"
+          },
+          "instrument": "Baixo",
+          "status": "DECLINED",
+          "declineReason": "Ficarei de plantão emergencial no hospital no domingo à noite.",
+          "token": "tok_gabriel_33918d",
+          "notifiedAt": "2026-08-30T10:00:00Z",
+          "respondedAt": "2026-08-30T12:15:00Z"
+        },
+        {
+          "id": "mem_5",
+          "userId": "usr_6",
+          "user": {
+            "id": "usr_6",
+            "name": "Felipe Santana",
+            "email": "felipe.keys@exemplo.com.br",
+            "phone": "+55 00 90000-0006",
+            "role": "MUSICIAN",
+            "organizationId": "org_1",
+            "instruments": [
+              "Teclado / Piano"
+            ],
+            "weeklyAvailability": [
+              {
+                "day": "DOMINGO_MANHA",
+                "available": false,
+                "notes": "Escalado na igreja filial"
+              },
+              {
+                "day": "DOMINGO_NOITE",
+                "available": true
+              },
+              {
+                "day": "QUARTA",
+                "available": true
+              },
+              {
+                "day": "SABADO",
+                "available": true
+              }
+            ],
+            "blockedDates": [],
+            "createdAt": "2025-03-12T13:00:00Z"
+          },
+          "instrument": "Teclado / Piano",
+          "status": "PENDING",
+          "token": "tok_felipe_77812e",
+          "notifiedAt": "2026-08-30T10:00:00Z"
+        },
+        {
+          "id": "mem_6",
+          "userId": "usr_7",
+          "user": {
+            "id": "usr_7",
+            "name": "Samuel Guimarães",
+            "email": "samuel.audio@exemplo.com.br",
+            "phone": "+55 00 90000-0007",
+            "role": "MUSICIAN",
+            "organizationId": "org_1",
+            "instruments": [
+              "Mesa de Som (Áudio)",
+              "Transmissão / Live"
+            ],
+            "weeklyAvailability": [
+              {
+                "day": "DOMINGO_MANHA",
+                "available": true
+              },
+              {
+                "day": "DOMINGO_NOITE",
+                "available": true
+              },
+              {
+                "day": "QUARTA",
+                "available": true
+              },
+              {
+                "day": "SABADO",
+                "available": true
+              }
+            ],
+            "blockedDates": [],
+            "createdAt": "2025-03-20T10:00:00Z"
+          },
+          "instrument": "Mesa de Som (Áudio)",
+          "status": "CONFIRMED",
+          "token": "tok_samuel_88190f",
+          "notifiedAt": "2026-08-30T10:00:00Z",
+          "respondedAt": "2026-08-30T10:12:00Z"
+        }
+      ],
+      "setlist": [
+        {
+          "id": "set_1",
+          "songId": "sng_3",
+          "song": {
+            "id": "sng_3",
+            "title": "Leão",
+            "artist": "Gabriela Rocha & Morada",
+            "defaultKey": "E",
+            "bpm": 74,
+            "timeSignature": "4/4",
+            "cifraClubUrl": "https://www.cifraclub.com.br/gabriela-rocha/leao/",
+            "youtubeUrl": "https://www.youtube.com/watch?v=s2_9w_01QxU",
+            "tags": [
+              "Poder",
+              "Celebração",
+              "Guerra"
+            ],
+            "technicalNotes": "Bateria com bumbo pesado no 1 e 3. Na ministração, manter apenas o baixo pedal em E e pad aberto.",
+            "organizationId": "org_1",
+            "updatedAt": "2026-08-22T08:00:00Z"
+          },
+          "assignedKey": "E",
+          "leadSingerId": "usr_1",
+          "order": 1,
+          "customNotes": "Abertura vibrante com solo de guitarra na introdução."
+        },
+        {
+          "id": "set_2",
+          "songId": "sng_1",
+          "song": {
+            "id": "sng_1",
+            "title": "Bondade de Deus (Goodness of God)",
+            "artist": "Isaías Saad / Bethel Worship",
+            "defaultKey": "G",
+            "bpm": 70,
+            "timeSignature": "4/4",
+            "cifraClubUrl": "https://www.cifraclub.com.br/isaias-saad/bondade-de-deus/",
+            "youtubeUrl": "https://www.youtube.com/watch?v=n0FBb654ItE",
+            "tags": [
+              "Adoração",
+              "Gratidão",
+              "Congregacional"
+            ],
+            "technicalNotes": "Começar com dedilhado suave no violão e piano. Bateria entra no refrão 1 marcando o bumbo. Dinâmica crescente até a ponte (Tua fidelidade...).",
+            "organizationId": "org_1",
+            "updatedAt": "2026-08-20T14:30:00Z"
+          },
+          "assignedKey": "G",
+          "leadSingerId": "usr_1",
+          "order": 2,
+          "customNotes": "Transição suave sem interrupção de bateria."
+        },
+        {
+          "id": "set_3",
+          "songId": "sng_2",
+          "song": {
+            "id": "sng_2",
+            "title": "A Ele a Glória",
+            "artist": "Gabriela Rocha",
+            "defaultKey": "C",
+            "bpm": 68,
+            "timeSignature": "4/4",
+            "cifraClubUrl": "https://www.cifraclub.com.br/gabriela-rocha/a-ele-a-gloria/",
+            "youtubeUrl": "https://www.youtube.com/watch?v=Fj2F5pTzQxI",
+            "tags": [
+              "Exaltação",
+              "Clássico",
+              "Ceia"
+            ],
+            "technicalNotes": "Orquestração de cordas no pad do teclado. Tom original em C, mas Débora canta em D. Guitarra faz ambiência com delay pontilhado.",
+            "organizationId": "org_1",
+            "updatedAt": "2026-08-18T10:15:00Z"
+          },
+          "assignedKey": "D",
+          "leadSingerId": "usr_2",
+          "order": 3,
+          "customNotes": "Momento de Santa Ceia. Débora assume o vocal principal."
+        }
+      ],
+      "createdAt": "2026-08-29T14:00:00Z"
+    },
+    {
+      "id": "evt_2",
+      "organizationId": "org_1",
+      "title": "Culto de Quarta-Feira - Noite de Oração",
+      "description": "Culto de oração e estudo bíblico no templo.",
+      "date": "2026-09-09",
+      "time": "19:30",
+      "endTime": "21:00",
+      "location": "Nave Principal",
+      "leaderId": "usr_2",
+      "leaderName": "Débora Silveira",
+      "status": "DRAFT",
+      "generalNotes": "Formato acústico simplificado (Voz, Violão, Teclado e Cajón).",
+      "members": [
+        {
+          "id": "mem_7",
+          "userId": "usr_2",
+          "user": {
+            "id": "usr_2",
+            "name": "Débora Silveira",
+            "email": "debora.silveira@exemplo.com.br",
+            "phone": "+55 00 90000-0002",
+            "role": "TEAM_LEADER",
+            "organizationId": "org_1",
+            "instruments": [
+              "Vocal Líder",
+              "Teclado / Piano"
+            ],
+            "weeklyAvailability": [
+              {
+                "day": "DOMINGO_MANHA",
+                "available": true
+              },
+              {
+                "day": "DOMINGO_NOITE",
+                "available": true
+              },
+              {
+                "day": "QUARTA",
+                "available": false,
+                "notes": "Aula na faculdade"
+              },
+              {
+                "day": "SABADO",
+                "available": true
+              }
+            ],
+            "blockedDates": [
+              "2026-09-14"
+            ],
+            "createdAt": "2025-01-15T11:00:00Z"
+          },
+          "instrument": "Vocal Líder",
+          "status": "PENDING",
+          "token": "tok_debora_q9120"
+        },
+        {
+          "id": "mem_8",
+          "userId": "usr_1",
+          "user": {
+            "id": "usr_1",
+            "name": "Rafael Exemplo",
+            "email": "rafael.exemplo@exemplo.com.br",
+            "phone": "+55 00 90000-0001",
+            "role": "ADMIN",
+            "organizationId": "org_1",
+            "instruments": [
+              "Vocal Líder",
+              "Violão",
+              "Guitarra"
+            ],
+            "weeklyAvailability": [
+              {
+                "day": "DOMINGO_MANHA",
+                "available": true,
+                "notes": "Disponível sempre"
+              },
+              {
+                "day": "DOMINGO_NOITE",
+                "available": true,
+                "notes": "Disponível sempre"
+              },
+              {
+                "day": "QUARTA",
+                "available": true,
+                "notes": "Apenas após as 19:30"
+              },
+              {
+                "day": "SABADO",
+                "available": true,
+                "notes": "Ensaios à tarde"
+              }
+            ],
+            "blockedDates": [],
+            "createdAt": "2025-01-10T10:00:00Z"
+          },
+          "instrument": "Violão",
+          "status": "PENDING",
+          "token": "tok_rafael_q1193"
+        }
+      ],
+      "setlist": [
+        {
+          "id": "set_4",
+          "songId": "sng_4",
+          "song": {
+            "id": "sng_4",
+            "title": "Ousado Amor (Reckless Love)",
+            "artist": "Isaías Saad",
+            "defaultKey": "F#m",
+            "bpm": 66,
+            "timeSignature": "6/8",
+            "cifraClubUrl": "https://www.cifraclub.com.br/isaias-saad/ousado-amor/",
+            "youtubeUrl": "https://www.youtube.com/watch?v=O12k_QJ1Xy0",
+            "tags": [
+              "Amor de Deus",
+              "Adoração"
+            ],
+            "technicalNotes": "Ritmo em compasso 6/8. Cuidado com o tempo da virada na bateria antes do refrão.",
+            "organizationId": "org_1",
+            "updatedAt": "2026-08-15T16:20:00Z"
+          },
+          "assignedKey": "F#m",
+          "order": 1,
+          "customNotes": "Acústico intimista"
+        }
+      ],
+      "createdAt": "2026-08-30T16:00:00Z"
+    }
+  ]
+}
