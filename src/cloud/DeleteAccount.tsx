@@ -4,10 +4,11 @@ import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { CONTACT_EMAIL } from '../config/legal';
+import { GoogleButton } from '../components/GoogleButton';
 import { loadBilling, renews, RENEWAL_WARNING, syncBilling } from './billing';
 import { churchPhotoFiles, photoFiles, removePhotoFiles } from './db';
 import { isMissing } from './TermsGate';
-import { errorMessage, supabase } from './supabase';
+import { errorMessage, recentGoogleLogin, startGoogle, supabase } from './supabase';
 
 interface Church {
   id: string;
@@ -108,6 +109,8 @@ export function DeleteAccountDialog({
   onChurchChanged,
   onDeleted,
   onClose,
+  identities,
+  returned,
 }: {
   userId: string;
   email: string;
@@ -116,11 +119,18 @@ export function DeleteAccountDialog({
   onChurchChanged: () => void;
   onDeleted: () => Promise<void>;
   onClose: () => void;
+  /** Formas de entrar da conta ('email', 'google'). */
+  identities: string[];
+  /** Voltando do Google, aonde a pessoa foi para confirmar quem é. */
+  returned?: { confirmed?: boolean; error?: string };
 }) {
+  // Quem tem senha confirma com ela; quem só entra pelo Google confirma entrando de novo por lá.
+  const [method, setMethod] = useState<'checking' | 'password' | 'google' | 'unavailable' | 'failed'>('checking');
+  const [confirmed, setConfirmed] = useState(false);
   const [password, setPassword] = useState('');
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(returned?.error ?? null);
   const [churches, setChurches] = useState<Church[]>([]);
   const [solved, setSolved] = useState(false);
   const [pays, setPays] = useState(false);
@@ -134,6 +144,30 @@ export function DeleteAccountDialog({
     })();
   }, [userId]);
 
+  useEffect(() => {
+    void (async () => {
+      const { data, error: failure } = await supabase!.rpc('has_password');
+      // Banco sem a migração: só dá para excluir pelo app com login por senha.
+      if (failure) {
+        return setMethod(!isMissing(failure) ? 'failed' : identities.includes('email') ? 'password' : 'unavailable');
+      }
+      if (data) return setMethod('password');
+      setConfirmed(Boolean(returned?.confirmed) || (await recentGoogleLogin()));
+      setMethod('google');
+    })();
+  }, [userId]);
+
+  const reconfirm = async () => {
+    setBusy(true);
+    setError(null);
+    await flush();
+    const failure = await startGoogle({ deleteUserId: userId }, email);
+    if (failure) {
+      setError(failure);
+      setBusy(false);
+    }
+  };
+
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (typed.trim().toLowerCase() !== email.toLowerCase()) {
@@ -143,9 +177,11 @@ export function DeleteAccountDialog({
     setError(null);
     setSolved(false);
     try {
-      const login = await supabase!.auth.signInWithPassword({ email, password });
-      if (login.error) {
-        return setError(login.error.code === 'invalid_credentials' ? 'Senha incorreta.' : errorMessage(login.error));
+      if (method === 'password') {
+        const login = await supabase!.auth.signInWithPassword({ email, password });
+        if (login.error) {
+          return setError(login.error.code === 'invalid_credentials' ? 'Senha incorreta.' : errorMessage(login.error));
+        }
       }
       await flush();
       // Os nomes dos arquivos são lidos antes: com a conta excluída, a lista não existe mais.
@@ -159,7 +195,11 @@ export function DeleteAccountDialog({
         return await onDeleted();
       }
       if (failure.message === 'not_authenticated') return await onDeleted();
-      // O servidor só exclui com um login por senha feito há menos de 5 minutos (o de agora há pouco).
+      // O servidor só exclui com um login feito há menos de 5 minutos.
+      if (failure.message === 'reauth_required' && method === 'google') {
+        setConfirmed(false);
+        return setError('Por segurança, confirme com o Google de novo.');
+      }
       if (failure.message === 'reauth_required') {
         setPassword('');
         return setError('Por segurança, digite a senha de novo e tente outra vez. Se continuar, saia da conta, entre e repita.');
@@ -230,20 +270,50 @@ export function DeleteAccountDialog({
                 {RENEWAL_WARNING}
               </p>
             )}
-            <label className="block text-xs font-bold text-slate-700">
-              Sua senha
-              <input type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className={`${field} mt-1`} />
-            </label>
-            <label className="block text-xs font-bold text-slate-700">
-              Digite o seu e-mail ({email})
-              <input type="email" required autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} className={`${field} mt-1`} />
-            </label>
+            {method === 'checking' && <p className="text-xs text-slate-500">Carregando…</p>}
+            {method === 'failed' && (
+              <p role="alert" className="text-xs font-semibold text-rose-700">
+                Sem resposta do servidor. Feche e tente de novo.
+              </p>
+            )}
+            {method === 'unavailable' && (
+              <p role="alert" className="text-xs font-semibold text-rose-700">
+                A exclusão pelo app ainda não está disponível para contas do Google. Peça pelo e-mail {CONTACT_EMAIL}.
+              </p>
+            )}
+            {method === 'password' && (
+              <label className="block text-xs font-bold text-slate-700">
+                Sua senha
+                <input type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className={`${field} mt-1`} />
+              </label>
+            )}
+            {method === 'google' && !confirmed && (
+              <div className="space-y-2">
+                <p className="text-xs text-slate-600">
+                  Para excluir, confirme que é você entrando de novo com o Google ({email}). Depois, digite o seu e-mail.
+                </p>
+                <GoogleButton disabled={busy} onClick={() => void reconfirm()}>
+                  Confirmar com Google
+                </GoogleButton>
+              </div>
+            )}
+            {method === 'google' && confirmed && (
+              <p role="status" className="text-xs font-semibold text-emerald-700">
+                Identidade confirmada com o Google.
+              </p>
+            )}
+            {(method === 'password' || (method === 'google' && confirmed)) && (
+              <label className="block text-xs font-bold text-slate-700">
+                Digite o seu e-mail ({email})
+                <input type="email" required autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} className={`${field} mt-1`} />
+              </label>
+            )}
             {error && <p role="alert" className="text-xs font-semibold text-rose-700">{error}</p>}
             <div className="flex flex-wrap justify-end gap-2">
               <button type="button" onClick={onClose} disabled={busy} className="rounded-xl px-4 py-2 text-xs font-semibold text-slate-600">
                 Cancelar
               </button>
-              <button type="submit" disabled={busy} className={danger}>
+              <button type="submit" disabled={busy || !(method === 'password' || (method === 'google' && confirmed))} className={danger}>
                 {busy ? 'Aguarde…' : 'Excluir definitivamente'}
               </button>
             </div>

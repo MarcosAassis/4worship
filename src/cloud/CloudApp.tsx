@@ -58,7 +58,19 @@ import {
 } from './Substitutions';
 import { planImport } from './importData';
 import { ImportSection, type ImportResult } from './ImportSection';
-import { endIfDeleted, errorMessage, planLimit, hasStoredSession, linkError, onAuth, openedFromRecovery, supabase } from './supabase';
+import {
+  endIfDeleted,
+  errorMessage,
+  googleEnabled,
+  googleReturn,
+  planLimit,
+  hasStoredSession,
+  linkError,
+  onAuth,
+  openedFromRecovery,
+  startGoogle,
+  supabase,
+} from './supabase';
 import { useOrgData } from './useOrgData';
 
 const ORG_KEY = '4worship_org';
@@ -120,6 +132,10 @@ function Cloud() {
   const userId = session?.user.id ?? null;
   const terms = useTerms(session?.user);
   const [deletingAccount, setDeletingAccount] = useState(false);
+  // Voltou do Google para terminar a exclusão desta conta.
+  const resumeDelete = useRef(googleReturn?.deleteUserId);
+  const [google, setGoogle] = useState(false);
+  useEffect(() => void googleEnabled().then(setGoogle), []);
   const [farewell, setFarewell] = useState<string | null>(null);
   const [memberships, setMemberships] = useState<api.Membership[] | null>(null);
   const [membershipError, setMembershipError] = useState<string | null>(null);
@@ -153,7 +169,7 @@ function Cloud() {
     // Quem abriu um link de convite vai para a tela do código, mesmo já tendo ministério.
     setChoosing(Boolean(userId && localStorage.getItem(CODE_KEY)));
     setChooserNotice(null);
-    setDeletingAccount(false);
+    setDeletingAccount(Boolean(userId && userId === resumeDelete.current));
     void loadMemberships();
   }, [loadMemberships, userId]);
 
@@ -173,6 +189,14 @@ function Cloud() {
     window.clearTimeout(toastTimer.current);
     toastTimer.current = window.setTimeout(() => setToast(null), 5000);
   }, []);
+
+  // Escolheu outra conta no Google: nada é excluído, e a pessoa fica sabendo.
+  useEffect(() => {
+    if (!userId || !resumeDelete.current || userId === resumeDelete.current) return;
+    resumeDelete.current = undefined;
+    setFarewell('Você entrou com outra conta do Google. Nenhuma conta foi excluída.');
+    showToast('Você entrou com outra conta do Google. Nenhuma conta foi excluída.');
+  }, [userId, showToast]);
 
   const store = useOrgData(userId ? orgId : null, showToast, useCallback(() => void loadMemberships(), [loadMemberships]));
   const { data } = store;
@@ -236,7 +260,9 @@ function Cloud() {
   }, [userId, orgId]);
 
   // Toque na notificação: abre a escala de /?eventId=.
-  const [linkedEvent, setLinkedEvent] = useState(() => new URLSearchParams(window.location.search).get('eventId'));
+  const [linkedEvent, setLinkedEvent] = useState(
+    () => new URLSearchParams(window.location.search).get('eventId') ?? googleReturn?.eventId ?? null,
+  );
   useEffect(() => {
     const onMessage = (message: MessageEvent) => {
       if (message.data?.type !== 'open') return;
@@ -266,7 +292,13 @@ function Cloud() {
     SessionStore.setTheme(next);
   };
 
+  const closeDeletion = () => {
+    resumeDelete.current = undefined;
+    setDeletingAccount(false);
+  };
+
   const logout = async () => {
+    resumeDelete.current = undefined;
     await store.flushAll();
     // A conta que sai não continua recebendo aviso neste aparelho.
     await disablePush().catch(() => undefined);
@@ -287,7 +319,7 @@ function Cloud() {
     localStorage.removeItem(ORG_KEY);
     forgetCode();
     await supabase!.auth.signOut({ scope: 'local' });
-    setDeletingAccount(false);
+    closeDeletion();
   };
 
   const metadata = session?.user.user_metadata as { name?: string; phone?: string } | undefined;
@@ -332,8 +364,17 @@ function Cloud() {
       setFarewell(null);
       const { error } = await supabase!.auth.signInWithPassword({ email, password });
       if (!error) return null;
+      if (google && error.code === 'invalid_credentials') {
+        return `${errorMessage(error)} Se você usa o Google, toque em “Entrar com Google”.`;
+      }
       return error.code === 'email_not_confirmed' ? 'confirm' : errorMessage(error);
     },
+    signInWithGoogle: google
+      ? () => {
+          setFarewell(null);
+          return startGoogle({ eventId: linkedEvent ?? undefined });
+        }
+      : undefined,
     signUp: async (name, email, password, phone) => {
       const { data: result, error } = await supabase!.auth.signUp({
         email,
@@ -464,7 +505,15 @@ function Cloud() {
           flush={store.flushAll}
           onChurchChanged={() => void loadMemberships(orgId ?? undefined)}
           onDeleted={accountDeleted}
-          onClose={() => setDeletingAccount(false)}
+          onClose={closeDeletion}
+          identities={(session.user.identities ?? []).map((identity) => identity.provider)}
+          returned={
+            session.user.id === resumeDelete.current
+              ? linkError
+                ? { error: linkError }
+                : { confirmed: true }
+              : undefined
+          }
         />
       )}
     </>

@@ -21,6 +21,7 @@ import { SessionStore } from '../services/sessionStore';
 import logoOnDark from '../assets/4worship-horizontal-escura.svg';
 import { compressImageFile } from '../theme';
 import { TermsCheckbox } from './TermsCheckbox';
+import { GoogleButton } from './GoogleButton';
 
 type Step = 'login' | 'choice' | 'create' | 'join' | 'confirm' | 'forgot' | 'newPassword';
 
@@ -31,6 +32,8 @@ export interface RemoteAuth {
   resendConfirmation: (email: string) => Promise<string | null>;
   requestReset: (email: string) => Promise<string | null>;
   setPassword: (password: string) => Promise<string | null>;
+  /** Ausente quando o projeto não tem o login com Google ligado. */
+  signInWithGoogle?: () => Promise<string | null>;
   createMinistry: (input: { name: string; churchName?: string; city: string; logoUrl?: string; type: MinistryType }) => Promise<string | null>;
   /** O banco recebeu a migração 001200: dá para escolher o tipo. */
   ministryTypes: boolean;
@@ -298,6 +301,22 @@ export const AuthOnboarding: React.FC<AuthOnboardingProps> = ({
                   Criar conta
                 </button>
               </div>
+
+              {remote?.signInWithGoogle && (
+                <div className="space-y-3">
+                  <GoogleButton
+                    disabled={busy}
+                    onClick={() => {
+                      setAuthError(null);
+                      setNotice(null);
+                      void withBusy(async () => setAuthError(await remote.signInWithGoogle!()));
+                    }}
+                  >
+                    {authMode === 'login' ? 'Entrar com Google' : 'Cadastrar com Google'}
+                  </GoogleButton>
+                  <p className="text-center text-[11px] font-semibold text-white/40">ou com e-mail e senha</p>
+                </div>
+              )}
 
               <form onSubmit={authMode === 'login' ? submitLogin : submitRegister} className="space-y-3">
                 {authMode === 'register' && (

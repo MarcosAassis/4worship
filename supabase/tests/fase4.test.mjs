@@ -47,6 +47,23 @@ test('excluir conta: exige login com senha há menos de 5 minutos', async () => 
   assert.equal(users(who.userId), '1');
 });
 
+test('excluir conta sem senha (Google): vale o login pelo provedor; com senha, não', async () => {
+  const who = await signUp('google-f4');
+  const call = (amr) => sql(`begin; select set_config('request.jwt.claims', '${JSON.stringify({ sub: who.userId, role: 'authenticated', amr })}', true);
+    select public.delete_my_account('${who.email}'); rollback;`);
+  const now = Math.floor(Date.now() / 1000);
+  const oauth = [{ method: 'oauth', timestamp: now - 60 }];
+  assert.equal(ok(await who.rpc('has_password')), true);
+  assert.throws(() => call(oauth), /reauth_required/);
+  sql(`update auth.users set encrypted_password = null where id = '${who.userId}'`);
+  assert.equal(ok(await who.rpc('has_password')), false);
+  for (const amr of [undefined, [{ method: 'oauth', timestamp: now - 301 }], [{ method: 'password', timestamp: now }], [{ method: 'otp', timestamp: now }]]) {
+    assert.throws(() => call(amr), /reauth_required/);
+  }
+  call(oauth);
+  denied(await client().rpc('has_password'));
+});
+
 test('sair ou ser removido tira o nome de líder; excluir depois não deixa rastro', async () => {
   const C = await buildChurch('f4c');
   const { admin, musico, musico2, musico3 } = C.who;

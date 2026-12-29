@@ -30,6 +30,9 @@ No menu **SQL Editor**, abra uma consulta nova. Faça isto com cada arquivo, **n
 12. `supabase/migrations/20261228001100_mais_funcoes.sql`
 13. `supabase/migrations/20261228001200_tipos_de_ministerio.sql`
 14. `supabase/migrations/20261228001300_avisos_aniversarios_fotos.sql`
+15. `supabase/migrations/20261228001400_login_com_google.sql`
+
+**Já rodou até o 14 (001300)?** Rode só o 15 (001400). Ele não apaga registros e pode ser rodado de novo. Ele é necessário para o login com Google: sem ele, quem entra só pelo Google não consegue excluir a conta pelo app. Quem tem senha continua como antes. Se algum dia rodar o 7 (000600) de novo, rode o 15 em seguida. Depois rode o `conferir.sql`.
 
 **Já rodou até o 13 (001200)?** Rode só o 14 (001300). Ele não apaga registros e pode ser rodado de novo. Ele cria os avisos, os aniversários (só dia e mês) e a foto de perfil, inclusive o armazenamento **privado** `member-photos` (até 300 KB por arquivo, só JPEG). Enquanto não rodar, o app funciona como antes, sem essas três funções (o metrônomo e o atalho de indisponibilidades não dependem dele). Depois rode o `conferir.sql`.
 
@@ -53,7 +56,7 @@ Abra o arquivo, copie **todo** o conteúdo, cole no editor e clique em **Run**. 
 
 ### Conferir
 
-Cole o conteúdo de `supabase/conferir.sql` em uma consulta nova e clique em **Run**. Ele só lê. O esperado são **24 linhas, todas com `ok = true`**. Se alguma vier `false`, não convide ninguém e peça ajuda.
+Cole o conteúdo de `supabase/conferir.sql` em uma consulta nova e clique em **Run**. Ele só lê. O esperado são **25 linhas, todas com `ok = true`**. Se alguma vier `false`, não convide ninguém e peça ajuda.
 
 ## 3. Ajustar o login
 
@@ -66,6 +69,8 @@ No menu **Authentication**:
    - Ligue a proteção contra senhas vazadas (**Prevent use of leaked passwords**), se o seu plano oferecer.
    - **Não ligue o CAPTCHA** por enquanto: o app ainda não envia a verificação, e ninguém conseguiria entrar.
 3. Em **URL Configuration**, coloque o endereço do site em **Site URL** e também em **Redirect URLs**. É para onde os links de confirmação e de nova senha levam.
+
+   **Entrar com Google (opcional).** Em **Sign In / Providers > Google**, ligue o provedor com o Client ID e o Client Secret do Google Cloud (o segredo fica só no painel). No Google Cloud, o endereço de retorno autorizado é o que o Supabase mostra nessa tela. O endereço do site precisa estar em **Redirect URLs** (passo 3). O botão só aparece no app quando o provedor está ligado.
 4. O e-mail que vem pronto no Supabase é só para testes: envia pouco e apenas para quem é da sua conta. Antes de convidar a equipe, configure um **SMTP próprio** (o Resend serve). A senha do SMTP fica só no painel do Supabase.
 
 ## 4. Quais chaves vão onde
@@ -139,7 +144,7 @@ Depois apague essa consulta do editor. Sem essas variáveis, o app funciona norm
 
 ## 7. Conta, termos e erros
 
-**Excluir a própria conta** (LGPD): a pessoa faz pelo app, entrando de novo com a senha (vale por 5 minutos) e digitando o e-mail dela. Quem é o único administrador de uma igreja precisa antes passar o papel a outra pessoa ou apagar a igreja.
+**Excluir a própria conta** (LGPD): a pessoa faz pelo app, entrando de novo com a senha (ou, se a conta não tem senha, com o Google; vale por 5 minutos) e digitando o e-mail dela. Quem é o único administrador de uma igreja precisa antes passar o papel a outra pessoa ou apagar a igreja.
 
 | Apagado | Mantido, sem identificar a pessoa |
 |---|---|

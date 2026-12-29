@@ -163,5 +163,11 @@ union all select '24. avisos, aniversários e fotos (arquivo 001300)',
   and (select count(*) = 2 and bool_and(has_function_privilege('authenticated', p.oid, 'execute')
       and not has_function_privilege('anon', p.oid, 'execute'))
     from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in ('has_group_extras', 'photo_leftovers'))
+union all select '25. login com Google: exclusão de quem não tem senha (arquivo 001400)',
+  exists (select 1 from pg_proc p where p.oid = to_regprocedure('public.has_password()')
+    and has_function_privilege('authenticated', p.oid, 'execute')
+    and not has_function_privilege('anon', p.oid, 'execute'))
+  and exists (select 1 from pg_proc where oid = to_regprocedure('public.delete_my_account(text)')
+    and prosrc like '%''oauth'' else ''password''%')
 ) as itens
 order by split_part(item, '.', 1)::int;

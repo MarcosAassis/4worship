@@ -3,15 +3,96 @@ import { createClient, type AuthChangeEvent, type Session } from '@supabase/supa
 const url = import.meta.env.VITE_SUPABASE_URL ?? '';
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? '';
 
+/** O que precisa sobreviver à ida ao Google e à volta (mesma aba). */
+export interface GoogleReturn {
+  /** Escala do link que estava aberto (?eventId=). */
+  eventId?: string;
+  /** A ida foi para confirmar a identidade antes de excluir esta conta. */
+  deleteUserId?: string;
+}
+
+const GOOGLE_KEY = '4worship_google';
+
+/** Lê uma vez a marca deixada antes de sair para o Google. Vale por 10 minutos. */
+function takeGoogleReturn(): GoogleReturn | null {
+  try {
+    const saved = sessionStorage.getItem(GOOGLE_KEY);
+    sessionStorage.removeItem(GOOGLE_KEY);
+    const { at, ...rest } = JSON.parse(saved ?? 'null') ?? {};
+    return Date.now() - at < 10 * 60_000 ? rest : null;
+  } catch {
+    return null;
+  }
+}
+
 // Lido antes de criar o cliente, que consome e apaga o trecho depois do #.
 const hash = new URLSearchParams(window.location.hash.slice(1));
+const query = new URLSearchParams(window.location.search);
+const fromUrl = (name: string) => hash.get(name) ?? query.get(name);
 export const openedFromRecovery = hash.get('type') === 'recovery';
-export const linkError = hash.get('error_code') || hash.get('error')
-  ? 'Este link não vale mais. Peça um novo.'
-  : null;
+export const googleReturn = takeGoogleReturn();
+const failed = fromUrl('error_code') || fromUrl('error');
+export const linkError = !failed
+  ? null
+  : !googleReturn
+    ? 'Este link não vale mais. Peça um novo.'
+    : fromUrl('error_code') === 'provider_email_needs_verification'
+      ? 'O Google informou que este e-mail ainda não foi verificado. Verifique-o ou entre com e-mail e senha.'
+      : fromUrl('error') === 'access_denied' && !fromUrl('error_code')
+        ? 'A entrada com o Google foi cancelada.'
+        : 'Não foi possível entrar com o Google. Tente de novo.';
+// Recarregar a página não repete o aviso.
+if (failed && googleReturn) window.history.replaceState({}, '', window.location.pathname);
 
 /** null quando falta a chave pública: o app avisa em vez de quebrar. */
 export const supabase = key ? createClient(url, key) : null;
+
+let googleSetting: Promise<boolean> | null = null;
+
+/** O projeto tem o login com Google ligado? Sem resposta, o botão não aparece. */
+export function googleEnabled(): Promise<boolean> {
+  googleSetting ??= fetch(`${url}/auth/v1/settings`, { headers: { apikey: key } })
+    .then(async (response) => {
+      if (!response.ok) throw new Error();
+      return (await response.json()).external?.google === true;
+    })
+    .catch(() => {
+      googleSetting = null;
+      return false;
+    });
+  return googleSetting;
+}
+
+/** Sai para o Google e volta para o endereço do app. Devolve a mensagem de erro, ou null. */
+export async function startGoogle(
+  keep: GoogleReturn,
+  /** Para confirmar quem é: a conta esperada. */
+  email?: string,
+): Promise<string | null> {
+  if (!navigator.onLine) return 'Sem conexão com o servidor. Confira a internet.';
+  sessionStorage.setItem(GOOGLE_KEY, JSON.stringify({ ...keep, at: Date.now() }));
+  const { error } = await supabase!.auth.signInWithOAuth({
+    provider: 'google',
+    options: {
+      redirectTo: window.location.origin,
+      // Sempre pergunta qual conta: aparelho compartilhado não entra sozinho na de outra pessoa.
+      queryParams: { prompt: 'select_account', ...(email ? { login_hint: email } : {}) },
+    },
+  });
+  return error ? errorMessage(error) : null;
+}
+
+/** Há quanto tempo a pessoa entrou pelo Google nesta sessão: menos de 5 minutos? */
+export async function recentGoogleLogin(): Promise<boolean> {
+  const { data } = await supabase!.auth.getSession();
+  try {
+    const payload = data.session!.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    const { amr } = JSON.parse(atob(payload)) as { amr?: { method: string; timestamp: number }[] };
+    return Boolean(amr?.some((a) => a.method === 'oauth' && Date.now() / 1000 - a.timestamp < 270));
+  } catch {
+    return false;
+  }
+}
 
 type Listener = (event: AuthChangeEvent, session: Session | null) => void;
 

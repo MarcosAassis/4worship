@@ -24,7 +24,7 @@ export const Terms: React.FC = () => (
     <Section title="3. Sua conta">
       <List
         items={[
-          'Informe dados verdadeiros e guarde a sua senha. O que for feito com a sua conta é de sua responsabilidade.',
+          'Informe dados verdadeiros e proteja a sua senha (ou a sua conta Google, se entrar por ela). O que for feito com a sua conta é de sua responsabilidade.',
           'Quem cria um ministério vira administrador e decide quem entra e o papel de cada pessoa.',
           'O código de convite dá acesso aos dados da equipe: envie só para quem deve entrar.',
         ]}
