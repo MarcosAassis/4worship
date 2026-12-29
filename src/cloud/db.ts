@@ -679,10 +679,29 @@ export async function photoFiles(orgId: string, memberId: string): Promise<strin
   return (data ?? []).map((file) => `${orgId}/${memberId}/${file.name}`);
 }
 
+/** Todos os nomes de uma pasta, de 100 em 100. Falha devolve o que já veio. */
+async function listAll(folder: string): Promise<string[]> {
+  const names: string[] = [];
+  for (let offset = 0; ; offset += 100) {
+    const { data } = await db().storage.from(PHOTOS).list(folder, { limit: 100, offset });
+    names.push(...(data ?? []).map((item) => item.name));
+    if ((data?.length ?? 0) < 100) return names;
+  }
+}
+
+/** Arquivos da igreja inteira, inclusive de quem já saiu. */
+export async function churchPhotoFiles(orgId: string): Promise<string[]> {
+  const folders = await listAll(orgId);
+  const files = await Promise.all(folders.map((folder) => photoFiles(orgId, folder)));
+  return files.flat();
+}
+
 /** Apaga arquivos de foto. O que não sair agora fica para a limpeza, sem interromper a ação. */
 export async function removePhotoFiles(paths: string[]) {
   paths.forEach((path) => links.delete(path));
-  if (paths.length) await db().storage.from(PHOTOS).remove(paths).catch(() => undefined);
+  for (let from = 0; from < paths.length; from += 100) {
+    await db().storage.from(PHOTOS).remove(paths.slice(from, from + 100)).catch(() => undefined);
+  }
 }
 
 /** Apaga sobras (envio pela metade, saída sem internet) que esta conta pode apagar. */
@@ -703,7 +722,8 @@ export async function savePhoto(orgId: string, memberId: string, photo: Blob) {
       await mustAffect(table().insert({ organization_id: orgId, member_id: memberId, path }).select('member_id'));
     }
   } catch (failure) {
-    await removePhotoFiles([path]);
+    // Só apaga quando o banco recusou. Sem resposta (rede), ele pode ter gravado: a limpeza resolve depois.
+    if ((failure as { code?: string }).code) await removePhotoFiles([path]);
     throw failure;
   }
   await removePhotoFiles(old);

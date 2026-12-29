@@ -177,11 +177,11 @@ function Cloud() {
   const store = useOrgData(userId ? orgId : null, showToast, useCallback(() => void loadMemberships(), [loadMemberships]));
   const { data } = store;
 
-  // Fotos que sobraram de uma saída ou exclusão sem internet.
-  const extrasOrg = data?.extras ? data.org.id : null;
+  // Fotos que sobraram de uma saída ou exclusão sem internet. Também sem ministério: a igreja pode ter sido apagada.
+  const shownExtras = data?.extras ? data.org.id : null;
   useEffect(() => {
-    if (extrasOrg) void api.cleanPhotoLeftovers();
-  }, [extrasOrg]);
+    if (userId) void api.cleanPhotoLeftovers();
+  }, [userId, shownExtras]);
 
   // Ministério da tela agora: o que ficou em andamento no anterior não aparece neste.
   const shownOrg = useRef(orgId);

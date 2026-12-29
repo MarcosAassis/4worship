@@ -155,7 +155,7 @@ Depois apague essa consulta do editor. Sem essas variáveis, o app funciona norm
 - Ao sair ou ser removida da equipe, a pessoa deixa de aparecer como líder dos cultos: o nome vira "Ex-integrante".
 - Se a auditoria não puder ser apagada (linha 14 do `conferir.sql` em `false`), a conta é excluída mesmo assim.
 
-**Fotos de perfil:** o app apaga o arquivo ao remover ou trocar a foto, sair da equipe, remover alguém, excluir a conta ou apagar a igreja. Quem apaga é o próprio aparelho, sem chave secreta: se a internet cair bem nessa hora (ou a conta for apagada pelo painel), o arquivo pode sobrar. A sobra não aparece para a equipe, e o app tenta de novo quando quem a enviou ou a liderança abre o ministério. Sobras de uma conta ou igreja que não existe mais só o dono do projeto apaga. Para listar:
+**Fotos de perfil:** o app apaga o arquivo ao remover ou trocar a foto, sair da equipe, remover alguém, excluir a conta ou apagar a igreja. Quem apaga é o próprio aparelho, sem chave secreta: se a internet cair bem nessa hora (ou a conta for apagada pelo painel), o arquivo pode sobrar. A sobra não aparece para a equipe, e o app tenta de novo quando quem a enviou ou a liderança abre o ministério. Ao apagar uma igreja, os arquivos saem depois que a exclusão dá certo, e quem a apagou continua podendo apagá-los. Sobras de uma conta que não existe mais só o dono do projeto apaga. Se o `conferir.sql` der `false` na linha 24, o gatilho que limita os envios (`member_photos_limite`) pode não ter sido criado: peça ajuda. Para listar:
 
 ```sql
 select name, created_at from storage.objects

@@ -97,8 +97,9 @@ export const Privacy: React.FC = () => (
       </p>
       <List
         items={[
-          'Apagados: conta, nome, e-mail, telefone, foto, aniversário, avisos que você publicou, instrumentos, disponibilidade, motivos, faltas, links, substituições, notificações, aceite dos termos, participação em cultos futuros e rascunhos, e o registro de login no banco.',
+          'Apagados: conta, nome, e-mail, telefone, foto, aniversário, avisos que você publicou nas equipes em que ainda está, instrumentos, disponibilidade, motivos, faltas, links, substituições, notificações, aceite dos termos, participação em cultos futuros e rascunhos, e o registro de login no banco.',
           'Mantidos sem o seu nome: presença, liderança e voz principal em cultos que já aconteceram, como “Conta excluída”.',
+          'Os avisos que você publicou em equipes que já deixou continuam, sem o seu nome.',
           'Não são alterados: textos livres (observações e descrições), inclusive nomes digitados neles, nem cadastros sem conta feitos por outra igreja.',
           'A foto pode ser removida a qualquer momento e é apagada ao sair da equipe, ser removido ou excluir a conta. Se a conexão falhar nesse momento, o arquivo, que a equipe deixa de ver, é apagado depois ou a pedido pelo contato acima.',
           'O aniversário sai quando você o remove ou deixa a equipe. Ao sair da equipe, os avisos que você publicou continuam, como “Ex-integrante”.',

@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { CONTACT_EMAIL } from '../config/legal';
 import { loadBilling, renews, RENEWAL_WARNING, syncBilling } from './billing';
-import { photoFiles, removePhotoFiles } from './db';
+import { churchPhotoFiles, photoFiles, removePhotoFiles } from './db';
 import { isMissing } from './TermsGate';
 import { errorMessage, supabase } from './supabase';
 
@@ -38,16 +38,17 @@ const ChurchChoice: React.FC<{ church: Church; onSolved: () => void }> = ({ chur
   const call = async (name: string, args: Record<string, unknown>) => {
     setBusy(true);
     setError(null);
-    // Depois de apagada a igreja, ninguém mais teria permissão para apagar as fotos dela.
-    if (name === 'delete_organization') {
-      const { data } = await supabase!.from('members').select('id').eq('organization_id', church.id);
-      const files = await Promise.all((data ?? []).map((m) => photoFiles(church.id, m.id as string)));
-      await removePhotoFiles(files.flat());
-    }
     const { error: failure } = await supabase!.rpc(name, args);
+    if (failure) {
+      setBusy(false);
+      return setError(errorMessage(failure));
+    }
+    if (name === 'delete_organization') {
+      // Só depois de a igreja sair: o banco libera os arquivos dela para quem a apagou.
+      await removePhotoFiles(await churchPhotoFiles(church.id));
+      syncBilling();
+    }
     setBusy(false);
-    if (failure) return setError(errorMessage(failure));
-    if (name === 'delete_organization') syncBilling();
     onSolved();
   };
 

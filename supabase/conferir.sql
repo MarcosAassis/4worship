@@ -154,6 +154,12 @@ union all select '24. avisos, aniversários e fotos (arquivo 001300)',
       false, true, '')))[1]::text = '1', false)
   and (select count(*) = 4 from pg_trigger where tgenabled = 'O'
     and tgname in ('notices_autor', 'notices_limite', 'members_extras_excluidos', 'members_avisos_excluidos'))
+  and exists (select 1 from pg_trigger where tgenabled = 'O' and tgname = 'member_photos_limite'
+    and tgrelid = to_regclass('storage.objects'))
+  and exists (select 1 from pg_trigger where tgenabled = 'O' and tgname = 'organizations_apagada'
+    and tgrelid = to_regclass('public.organizations'))
+  and exists (select 1 from pg_class c where c.oid = to_regclass('private.deleted_organizations') and c.relrowsecurity
+    and not has_table_privilege('authenticated', c.oid, 'select, insert, update, delete'))
   and (select count(*) = 2 and bool_and(has_function_privilege('authenticated', p.oid, 'execute')
       and not has_function_privilege('anon', p.oid, 'execute'))
     from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in ('has_group_extras', 'photo_leftovers'))

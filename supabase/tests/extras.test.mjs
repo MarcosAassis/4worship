@@ -153,17 +153,58 @@ test('excluir a conta apaga aniversário, foto e avisos, com e sem histórico', 
   }
 });
 
-test('apagar a igreja leva as linhas; o administrador apaga os arquivos antes', async () => {
+const list = async (person, prefix) =>
+  (await storage(person, 'POST', 'object/list/member-photos', JSON.stringify({ prefix, limit: 100 }), 'application/json')).body.map((item) => item.name);
+
+test('apagar a igreja: os arquivos só ficam livres depois, e para quem a apagou', async () => {
   const other = await buildChurch('extras-apagar');
-  const { admin: boss, musico: member } = other.who;
-  const name = nameFor(member, other.id);
-  ok(await upload(member, name));
-  ok(await member.insert('member_photos', { organization_id: other.id, member_id: member.memberId, path: name }));
+  const { admin: boss, lider: second, musico: member, musico2: left } = other.who;
+  const names = [];
+  for (const person of [member, left]) {
+    const name = nameFor(person, other.id);
+    ok(await upload(person, name));
+    names.push(name);
+  }
+  ok(await member.insert('member_photos', { organization_id: other.id, member_id: member.memberId, path: names[0] }));
+  ok(await left.rpc('leave_organization', { p_organization_id: other.id }));
   ok(await boss.insert('notices', { organization_id: other.id, body: 'Fim' }));
-  ok(await remove(boss, [name]));
-  assert.ok(!exists(name));
-  ok(await boss.rpc('delete_organization', { p_organization_id: other.id, p_confirm_name: ok(await boss.select('organizations', `&id=eq.${other.id}`))[0].name }));
+  const title = ok(await boss.select('organizations', `&id=eq.${other.id}`))[0].name;
+  fails(await boss.rpc('delete_organization', { p_organization_id: other.id, p_confirm_name: 'errado' }), /name_mismatch/);
+  assert.ok(names.every(exists));
+  ok(await boss.rpc('delete_organization', { p_organization_id: other.id, p_confirm_name: title }));
   assert.equal(sql(`select count(*) from public.notices where organization_id = '${other.id}'`), '0');
+  for (const person of [second, fora.who.admin]) {
+    assert.deepEqual(await list(person, other.id), []);
+    assert.ok(!ok(await person.rpc('photo_leftovers')).some((n) => names.includes(n)));
+    await remove(person, names);
+  }
+  assert.ok(names.every(exists), 'outros não apagam');
+  assert.equal((await list(boss, other.id)).length, 2, 'uma pasta por pessoa, inclusive de quem saiu');
+  assert.equal(ok(await boss.rpc('photo_leftovers')).filter((n) => names.includes(n)).length, 2);
+  ok(await remove(boss, names));
+  assert.ok(!names.some(exists));
+});
+
+const signedUpload = async (person, name) => {
+  const res = await storage(person, 'POST', `object/upload/sign/member-photos/${name}`, '{}', 'application/json');
+  assert.ok(res.status < 300, JSON.stringify(res.body));
+  return () => storage(null, 'PUT', res.body.url.slice(1), JPEG);
+};
+
+test('link de envio assinado não fura o limite de 5, nem em paralelo, nem depois de removido', async () => {
+  const church = await buildChurch('extras-assinado');
+  const { admin: boss, musico: member, musico2: removed } = church.who;
+  const uploads = [];
+  for (let i = 0; i < 9; i += 1) uploads.push(await signedUpload(member, nameFor(member, church.id)));
+  const results = await Promise.all(uploads.map((send) => send()));
+  assert.equal(results.filter((r) => r.status < 300).length, 5, JSON.stringify(results.map((r) => r.status)));
+  assert.equal(sql(`select count(*) from storage.objects where bucket_id = 'member-photos' and name like '${church.id}/${member.memberId}/%'`), '5');
+
+  const name = nameFor(removed, church.id);
+  const later = await signedUpload(removed, name);
+  ok(await boss.remove('members', `id=eq.${removed.memberId}`));
+  assert.ok((await later()).status >= 400, 'envio depois da remoção');
+  assert.ok(!exists(name));
 });
 
 test('pode rodar de novo sem perder nada', async () => {
