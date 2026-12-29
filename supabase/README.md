@@ -29,10 +29,13 @@ No menu **SQL Editor**, abra uma consulta nova. Faça isto com cada arquivo, **n
 11. `supabase/migrations/20261228001000_mudanca_de_funcao.sql`
 12. `supabase/migrations/20261228001100_mais_funcoes.sql`
 13. `supabase/migrations/20261228001200_tipos_de_ministerio.sql`
+14. `supabase/migrations/20261228001300_avisos_aniversarios_fotos.sql`
+
+**Já rodou até o 13 (001200)?** Rode só o 14 (001300). Ele não apaga registros e pode ser rodado de novo. Ele cria os avisos, os aniversários (só dia e mês) e a foto de perfil, inclusive o armazenamento **privado** `member-photos` (até 300 KB por arquivo, só JPEG). Enquanto não rodar, o app funciona como antes, sem essas três funções (o metrônomo e o atalho de indisponibilidades não dependem dele). Depois rode o `conferir.sql`.
 
 **Já rodou até o 12 (001100)?** Rode só o 13 (001200). Ele não apaga registros e pode ser rodado de novo. Com ele dá para escolher o tipo do ministério (Música, Teatro, Mídia, Dança ou Outros); os ministérios que já existem ficam como Música. Enquanto não rodar, o app funciona como antes, sem a escolha do tipo, e nada se perde. Se algum dia rodar o 11 ou o 12 de novo, rode o 13 em seguida. O servidor (convites por e-mail) também precisa estar atualizado.
 
-**Já rodou até o 11 (001000)?** Rode o 12 (001100) e depois o 13. Ele não apaga registros e pode ser rodado de novo. Ele libera as funções novas (Ministro, Líder, Pastor, Coordenador Musical, Violino, Flauta, Trompete, Iluminação, Fotografia e Vídeo). Enquanto não rodar, o app oferece só as funções antigas e nada se perde. Essas funções servem para a escala: não mudam o que cada pessoa pode fazer no app.
+**Já rodou até o 11 (001000)?** Rode o 12 (001100), o 13 e o 14. Ele não apaga registros e pode ser rodado de novo. Ele libera as funções novas (Ministro, Líder, Pastor, Coordenador Musical, Violino, Flauta, Trompete, Iluminação, Fotografia e Vídeo). Enquanto não rodar, o app oferece só as funções antigas e nada se perde. Essas funções servem para a escala: não mudam o que cada pessoa pode fazer no app.
 
 **Já rodou até o 10 (000900)?** Rode só o 11 (001000). Ele não apaga registros e pode ser rodado de novo. Com ele, trocar a função de quem já respondeu volta a presença para pendente e a pessoa é avisada, e o link de confirmação continua valendo. Enquanto não rodar, o app funciona, mas perde: o link enviado antes para de valer quando a função muda (gere outro), o aviso de mudança some ao recarregar e não aparece para a pessoa, não há notificação, e a volta para pendente só acontece quando a troca é feita nesta versão do app. O aviso no celular também exige o servidor atualizado.
 
@@ -50,7 +53,7 @@ Abra o arquivo, copie **todo** o conteúdo, cole no editor e clique em **Run**. 
 
 ### Conferir
 
-Cole o conteúdo de `supabase/conferir.sql` em uma consulta nova e clique em **Run**. Ele só lê. O esperado são **23 linhas, todas com `ok = true`**. Se alguma vier `false`, não convide ninguém e peça ajuda.
+Cole o conteúdo de `supabase/conferir.sql` em uma consulta nova e clique em **Run**. Ele só lê. O esperado são **24 linhas, todas com `ok = true`**. Se alguma vier `false`, não convide ninguém e peça ajuda.
 
 ## 3. Ajustar o login
 
@@ -123,6 +126,8 @@ Depois apague essa consulta do editor. Sem essas variáveis, o app funciona norm
 - Ao remover alguém da equipe, troque o código de convite, senão a pessoa consegue voltar.
 - A igreja sempre tem pelo menos um administrador. Para apagar a conta do único administrador, antes passe o papel a outra pessoa ou apague a igreja.
 - Cada conta pode criar até 5 ministérios.
+- **Avisos:** líder e administrador publicam e apagam (até 500 letras; ficam os 100 mais recentes).
+- **Aniversário e foto:** cada um informa ou apaga o seu; o administrador pode apagar.
 - O banco não tem campo para cifras nem letras.
 - **Link de confirmação:** responde sem login, vale para uma pessoa em um culto, até o culto começar (no máximo 90 dias). O banco guarda só um resumo do código.
 - **Período de restrições:** depois de fechado, o músico não altera as datas dentro dele; a liderança continua podendo.
@@ -149,6 +154,16 @@ Depois apague essa consulta do editor. Sem essas variáveis, o app funciona norm
 - Os logs da plataforma e os backups do Supabase seguem os prazos do plano contratado. Os e-mails já enviados ficam nas caixas de quem recebeu e no histórico do Resend.
 - Ao sair ou ser removida da equipe, a pessoa deixa de aparecer como líder dos cultos: o nome vira "Ex-integrante".
 - Se a auditoria não puder ser apagada (linha 14 do `conferir.sql` em `false`), a conta é excluída mesmo assim.
+
+**Fotos de perfil:** o app apaga o arquivo ao remover ou trocar a foto, sair da equipe, remover alguém, excluir a conta ou apagar a igreja. Quem apaga é o próprio aparelho, sem chave secreta: se a internet cair bem nessa hora (ou a conta for apagada pelo painel), o arquivo pode sobrar. A sobra não aparece para a equipe, e o app tenta de novo quando quem a enviou ou a liderança abre o ministério. Sobras de uma conta ou igreja que não existe mais só o dono do projeto apaga. Para listar:
+
+```sql
+select name, created_at from storage.objects
+where bucket_id = 'member-photos' and name not in (select path from public.member_photos)
+order by created_at;
+```
+
+Apague os arquivos listados em **Storage > member-photos** (apagar a linha pelo SQL não apaga o arquivo).
 
 **Aceite dos termos:** fica em `terms_acceptances` (versão e data).
 

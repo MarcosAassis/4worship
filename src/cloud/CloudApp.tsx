@@ -13,6 +13,7 @@ import type {
 import { AppShell } from '../components/AppShell';
 import { AuthOnboarding, type RemoteAuth } from '../components/AuthOnboarding';
 import { AutoScheduleModal } from '../components/AutoScheduleModal';
+import { Group, type GroupData } from '../components/group';
 import { FunctionChanges } from '../components/FunctionChanges';
 import { canSuggestFor, ORIGINAL_INSTRUMENTS } from '../services/autoSchedule';
 import { FunctionOptions, MinistryKind } from '../components/functionOptions';
@@ -175,6 +176,12 @@ function Cloud() {
 
   const store = useOrgData(userId ? orgId : null, showToast, useCallback(() => void loadMemberships(), [loadMemberships]));
   const { data } = store;
+
+  // Fotos que sobraram de uma saída ou exclusão sem internet.
+  const extrasOrg = data?.extras ? data.org.id : null;
+  useEffect(() => {
+    if (extrasOrg) void api.cleanPhotoLeftovers();
+  }, [extrasOrg]);
 
   // Ministério da tela agora: o que ficou em andamento no anterior não aparece neste.
   const shownOrg = useRef(orgId);
@@ -405,7 +412,11 @@ function Cloud() {
       if (!confirm(`Sair de ${name}? Você deixa de ver as escalas e precisará do código para voltar.${warning}`)) return;
       try {
         await store.flushAll();
+        // Os nomes dos arquivos são lidos antes; só quem enviou os apaga depois de sair.
+        const mine = memberships?.find((m) => m.organizationId === id)?.memberId;
+        const photos = mine ? await api.photoFiles(id, mine) : [];
         await api.leaveOrganization(id);
+        await api.removePhotoFiles(photos);
         syncBilling();
         setChooserNotice(null);
         if (id === orgId) {
@@ -815,7 +826,29 @@ function Cloud() {
     return result;
   };
 
+  const group: GroupData = {
+    me,
+    team,
+    today,
+    canManage,
+    isAdmin: me.role === 'ADMIN',
+    extras: data.extras,
+    notices: data.notices,
+    publishNotice: (body) => {
+      // O mesmo id numa nova tentativa não publica duas vezes.
+      const id = uuid();
+      return store.commit(() => api.insertNotice(id, org.id, body));
+    },
+    deleteNotice: (id) => store.commit(() => api.deleteNotice(id)),
+    saveBirthday: (user, value) => store.commit(() => api.saveBirthday(org.id, user.id, value)),
+    savePhoto: (user, photo) =>
+      store.commit(() => (photo ? api.savePhoto(org.id, user.id, photo) : api.deletePhoto(org.id, user.id))),
+    updateMember: store.saveMember,
+    unavailability,
+  };
+
   return (
+    <Group.Provider value={group}>
     <MinistryKind.Provider value={type}>
     <FunctionOptions.Provider value={functionOptions}>
     <div key={org.id} className="min-h-screen selection:bg-indigo-500 selection:text-white">
@@ -933,7 +966,9 @@ function Cloud() {
               const warning = member ? await payerWarning(member) : '';
               if (shownOrg.current !== org.id) return;
               if (!confirm(`Remover este membro? Ele sai das escalas. Depois, gere um novo código para que não volte.${warning}`)) return;
+              const photos = data.extras ? await api.photoFiles(org.id, id) : [];
               if (await store.commit(() => api.deleteMember(id))) {
+                await api.removePhotoFiles(photos);
                 syncBilling();
                 showToast('Membro removido.');
               }
@@ -1148,6 +1183,7 @@ function Cloud() {
     </div>
     </FunctionOptions.Provider>
     </MinistryKind.Provider>
+    </Group.Provider>
   );
 
   async function regenerate() {

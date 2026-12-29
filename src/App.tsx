@@ -19,6 +19,7 @@ import {
   EmailNotificationLog,
   AttendanceStatus,
   AppTab,
+  Notice,
 } from './types';
 import { AppShell } from './components/AppShell';
 import { DashboardOverview } from './components/DashboardOverview';
@@ -34,6 +35,7 @@ import { NewSongModal } from './components/NewSongModal';
 import { NewMusicianModal } from './components/NewMusicianModal';
 import { SettingsModal } from './components/SettingsModal';
 import { AuthOnboarding } from './components/AuthOnboarding';
+import { Group, type GroupData } from './components/group';
 import { AutoScheduleModal } from './components/AutoScheduleModal';
 import { FunctionChanges } from './components/FunctionChanges';
 import { ResendEmailService } from './services/resendService';
@@ -47,6 +49,25 @@ import { FunctionOptions, MinistryKind } from './components/functionOptions';
 import { functionsOf, hasRepertoire, ministryType, say, typeChangeWarnings, typeInfo } from './services/ministry';
 import { describePublishResult } from './services/publishResult';
 import { AppTheme, applyTheme } from './theme';
+
+const NOTICES_KEY = '4worship_avisos';
+type LocalNotice = Notice & { organizationId: string };
+
+function loadNotices(): LocalNotice[] {
+  try {
+    return JSON.parse(localStorage.getItem(NOTICES_KEY) ?? '[]') as LocalNotice[];
+  } catch {
+    return [];
+  }
+}
+
+const dataUrl = (blob: Blob) =>
+  new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as string);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
 
 export default function App() {
   const persisted = SessionStore.load();
@@ -70,6 +91,7 @@ export default function App() {
   const [emailLogs, setEmailLogs] = useState<EmailNotificationLog[]>(INITIAL_EMAIL_LOGS);
 
   const [currentTab, setCurrentTab] = useState<AppTab>('home');
+  const [notices, setNotices] = useState(loadNotices);
 
   const [selectedDetailEvent, setSelectedDetailEvent] = useState<WorshipEvent | null>(null);
   const [previewEmailEvent, setPreviewEmailEvent] = useState<WorshipEvent | null>(null);
@@ -449,7 +471,38 @@ export default function App() {
     );
   }
 
+  const saveNotices = (next: LocalNotice[]) => {
+    localStorage.setItem(NOTICES_KEY, JSON.stringify(next));
+    setNotices(next);
+    return true;
+  };
+  const group: GroupData = {
+    me: currentUser,
+    team: orgUsers,
+    today: todayIso(),
+    canManage,
+    isAdmin: currentUser.role === 'ADMIN',
+    extras: true,
+    notices: notices.filter((n) => n.organizationId === activeOrg.id),
+    publishNotice: async (body) =>
+      saveNotices([
+        { id: `aviso_${Date.now()}`, organizationId: activeOrg.id, body, authorId: currentUser.id, createdAt: new Date().toISOString() },
+        ...notices,
+      ]),
+    deleteNotice: async (id) => saveNotices(notices.filter((n) => n.id !== id)),
+    saveBirthday: async (user, value) => {
+      handleUpdateMusician({ ...user, birthday: value ?? undefined });
+      return true;
+    },
+    savePhoto: async (user, photo) => {
+      handleUpdateMusician({ ...user, photoUrl: photo ? await dataUrl(photo) : undefined });
+      return true;
+    },
+    updateMember: handleUpdateMusician,
+  };
+
   return (
+    <Group.Provider value={group}>
     <MinistryKind.Provider value={type}>
     <FunctionOptions.Provider value={functionsOf(type)}>
     <div className="min-h-screen selection:bg-indigo-500 selection:text-white">
@@ -659,5 +712,6 @@ export default function App() {
     </div>
     </FunctionOptions.Provider>
     </MinistryKind.Provider>
+    </Group.Provider>
   );
 }

@@ -4,6 +4,8 @@ import { Check, DoorOpen, LogOut, Plus, Settings, X } from 'lucide-react';
 import { MinistryType, Organization, User } from '../types';
 import { roleLabels, say, typeInfo } from '../services/ministry';
 import { MinistryLogo } from './MinistryLogo';
+import { Avatar } from './Avatar';
+import type { Tool, ToolId } from './GroupSheets';
 import type { MinistryOption } from './MinistrySwitcher';
 import { swipeDirection, type Point } from '../services/swipe';
 
@@ -11,6 +13,9 @@ interface SideMenuProps {
   user: User;
   activeOrg: Organization;
   type: MinistryType;
+  /** Atalhos: avisos, aniversariantes, metrônomo, indisponibilidades e perfil. */
+  tools: Tool[];
+  onTool: (id: ToolId) => void;
   /** Ministérios da conta; vazio no modo local, que tem um só. */
   ministries: MinistryOption[];
   onSelect: (id: string) => void;
@@ -28,6 +33,8 @@ export const SideMenu: React.FC<SideMenuProps> = ({
   user,
   activeOrg,
   type,
+  tools,
+  onTool,
   ministries,
   onSelect,
   onOther,
@@ -82,9 +89,7 @@ export const SideMenu: React.FC<SideMenuProps> = ({
     >
       <div className="shrink-0 border-b border-slate-200 bg-slate-50 px-4 pb-4 pt-[calc(1rem+env(safe-area-inset-top))]">
         <div className="flex items-start gap-3">
-          <span aria-hidden className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-sm font-bold text-white">
-            {name.split(' ').filter(Boolean).map((part) => part[0]).slice(0, 2).join('').toUpperCase()}
-          </span>
+          <Avatar user={user} className="h-12 w-12 rounded-xl bg-indigo-600 text-sm text-white" />
           <div className="min-w-0 flex-1">
             <p className="break-words text-sm font-extrabold text-slate-900">{name}</p>
             {user.email && <p className="break-all text-[11px] text-slate-500">{user.email}</p>}
@@ -128,6 +133,16 @@ export const SideMenu: React.FC<SideMenuProps> = ({
         <button type="button" onClick={run(onOther)} className={`${item} text-indigo-700`}>
           <Plus className="h-4 w-4" /> Entrar em outro ou criar
         </button>
+        {tools.length > 0 && (
+          <div className="mt-2 pt-2">
+            <p className="px-3 pt-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">Atalhos</p>
+            {tools.map(({ id, label, icon: Icon }) => (
+              <button key={id} type="button" aria-haspopup="dialog" onClick={run(() => onTool(id))} className={`${item} text-slate-700`}>
+                <Icon className="h-4 w-4 text-indigo-600" /> {label}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       <div className="safe-area-pb shrink-0 space-y-1 border-t border-slate-200 p-2">

@@ -73,6 +73,23 @@ export interface User {
   removedAt?: string;
   /** Motivo de cada data bloqueada: só chega para a liderança e a própria pessoa. */
   blockedReasons?: Record<string, string>;
+  /** Aniversário: só dia e mês, informado pela própria pessoa. */
+  birthday?: Birthday;
+  /** Foto de perfil: link temporário (nuvem) ou imagem embutida (modo local). */
+  photoUrl?: string;
+}
+
+export interface Birthday {
+  day: number;
+  month: number;
+}
+
+/** Aviso curto da liderança para o grupo. */
+export interface Notice {
+  id: string;
+  body: string;
+  authorId?: string;
+  createdAt: string;
 }
 
 export interface Organization {

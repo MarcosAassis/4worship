@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useContext, useEffect, useRef, useState } from 'react';
 import {
   LayoutDashboard,
   CalendarDays,
@@ -11,6 +11,7 @@ import {
   Moon,
   ChevronsUpDown,
   ChevronRight,
+  CircleUser,
 } from 'lucide-react';
 import { AppTab, Organization, User } from '../types';
 import { hasRepertoire, ministryType, roleLabels, say } from '../services/ministry';
@@ -19,6 +20,9 @@ import { MinistryLogo } from './MinistryLogo';
 import { MinistrySwitcher, type MinistryOption } from './MinistrySwitcher';
 import { SideMenu } from './SideMenu';
 import { ownsSwipe, swipeDirection, type Point } from '../services/swipe';
+import { Avatar } from './Avatar';
+import { Group } from './group';
+import { GroupSheet, groupTools, LatestNotice, type ToolId } from './GroupSheets';
 import logoOnLight from '../assets/4worship-horizontal-clara.svg';
 import logoOnDark from '../assets/4worship-horizontal-escura.svg';
 
@@ -94,6 +98,13 @@ export const AppShell: React.FC<AppShellProps> = ({
   const swipeStart = useRef<Point | null>(null);
   const type = ministryType(activeOrg.type);
   const repertoire = hasRepertoire(type);
+  const group = useContext(Group);
+  const tools = group ? groupTools(type, group.extras) : [];
+  const [toolId, setToolId] = useState<ToolId | null>(null);
+  // Pode sumir com a janela aberta (o tipo mudou em outro aparelho).
+  const tool = tools.find((t) => t.id === toolId);
+  // A foto e o aviso mais recente vêm da mesma fonte das janelas.
+  const me = group?.me ?? currentUser;
   const page =
     type === 'music'
       ? PAGE_TITLES[currentTab]
@@ -112,14 +123,6 @@ export const AppShell: React.FC<AppShellProps> = ({
       document.title = before;
     };
   }, [type]);
-  const initials = currentUser.name
-    .split(' ')
-    .filter((n) => n && n !== '(Você)')
-    .map((n) => n[0])
-    .slice(0, 2)
-    .join('')
-    .toUpperCase();
-
   const visibleNav = NAV.map((section) => ({
     ...section,
     items: section.items.filter((item) => {
@@ -199,6 +202,36 @@ export const AppShell: React.FC<AppShellProps> = ({
           })}
         </div>
       ))}
+      {tools.length > 0 && (
+        <div className="space-y-1">
+          <p
+            className={`px-3 pt-4 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] ${
+              isDark ? 'text-white/35' : 'text-slate-400'
+            }`}
+          >
+            Atalhos
+          </p>
+          {tools
+            .filter((t) => t.id !== 'profile')
+            .map(({ id, label, icon: Icon }) => (
+              <button
+                key={id}
+                type="button"
+                aria-haspopup="dialog"
+                onClick={() => {
+                  setToolId(id);
+                  setUserMenuOpen(false);
+                }}
+                className={`flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm font-medium transition ${
+                  isDark ? 'text-white/60 hover:bg-white/5 hover:text-white' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900'
+                }`}
+              >
+                <Icon className={`h-4 w-4 ${isDark ? 'text-white/45' : 'text-slate-400'}`} />
+                <span>{label}</span>
+              </button>
+            ))}
+        </div>
+      )}
     </>
   );
 
@@ -269,15 +302,12 @@ export const AppShell: React.FC<AppShellProps> = ({
                 isDark ? 'hover:bg-white/5' : 'hover:bg-slate-50'
               }`}
             >
-              <div
-                className={`flex h-8 w-8 items-center justify-center rounded-xl text-[11px] font-bold ${
-                  isDark
-                    ? 'bg-indigo-500/30 text-indigo-100'
-                    : 'bg-indigo-100 text-indigo-700'
+              <Avatar
+                user={me}
+                className={`h-8 w-8 rounded-xl text-[11px] ${
+                  isDark ? 'bg-indigo-500/30 text-indigo-100' : 'bg-indigo-100 text-indigo-700'
                 }`}
-              >
-                {initials}
-              </div>
+              />
               <div className="min-w-0 flex-1 text-left">
                 <p className={`truncate text-xs font-semibold ${isDark ? 'text-white' : 'text-slate-900'}`}>
                   {currentUser.name.replace(' (Você)', '')}
@@ -295,6 +325,19 @@ export const AppShell: React.FC<AppShellProps> = ({
                     : 'border-slate-200 bg-white'
                 }`}
               >
+                {tools.some((t) => t.id === 'profile') && (
+                  <button
+                    onClick={() => { setToolId('profile'); setUserMenuOpen(false); }}
+                    className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs ${
+                      isDark
+                        ? 'text-white/70 hover:bg-white/5 hover:text-white'
+                        : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                    }`}
+                  >
+                    <CircleUser className="h-3.5 w-3.5" />
+                    Meu perfil
+                  </button>
+                )}
                 <button
                   onClick={() => { onOpenSettings(); setUserMenuOpen(false); }}
                   className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs ${
@@ -407,15 +450,18 @@ export const AppShell: React.FC<AppShellProps> = ({
         </header>
 
         <main className="flex-1 px-4 py-5 sm:px-6 md:px-8 md:py-7 pb-24 md:pb-8">
+          {currentTab === 'home' && <LatestNotice onOpen={() => setToolId('notices')} />}
           {children}
         </main>
       </div>
 
       {menuOpen && (
         <SideMenu
-          user={currentUser}
+          user={me}
           activeOrg={activeOrg}
           type={type}
+          tools={tools}
+          onTool={setToolId}
           ministries={ministries}
           onSelect={(id) => onSelectMinistry?.(id)}
           onOther={() => (onOtherMinistry ?? onLeaveMinistry)()}
@@ -425,6 +471,8 @@ export const AppShell: React.FC<AppShellProps> = ({
           onClose={() => setMenuOpen(false)}
         />
       )}
+
+      {tool && <GroupSheet key={tool.id} tool={tool} onClose={() => setToolId(null)} />}
 
       {switching && (
         <MinistrySwitcher

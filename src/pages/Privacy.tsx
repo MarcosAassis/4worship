@@ -21,7 +21,10 @@ export const Privacy: React.FC = () => (
         items={[
           'Conta: nome, e-mail, telefone (opcional) e senha, guardada apenas em forma cifrada (hash) pelo serviço de login.',
           'Igreja e ministério: nome, igreja, cidade, imagem, fuso horário e código de convite.',
-          'Equipe: nome, e-mail, telefone, foto (endereço da imagem), instrumentos e papel. A liderança pode cadastrar uma pessoa que ainda não tem conta.',
+          'Equipe: nome, e-mail, telefone, foto, instrumentos e papel. A liderança pode cadastrar uma pessoa que ainda não tem conta.',
+          'Foto de perfil, se você enviar: um quadrado pequeno, gerado no seu aparelho, sem os dados escondidos da foto original (como o local). Fica em armazenamento privado.',
+          'Aniversário, se você informar: só o dia e o mês, sem o ano.',
+          'Avisos: o texto que a liderança publica para a equipe, com o autor e a data. Cada equipe guarda os 100 mais recentes.',
           'Agenda: disponibilidade, datas em que não pode, motivos e observações que você escrever.',
           'Escalas: funções, confirmações, recusas e motivos, faltas, pedidos de substituição e repertório.',
           'Links de confirmação: guardamos só um resumo (hash) do código.',
@@ -46,7 +49,8 @@ export const Privacy: React.FC = () => (
       <p>
         Pessoas de outra igreja não veem os dados da sua. Dentro da equipe, os membros veem as escalas, o repertório, o
         cadastro dos colegas (inclusive e-mail e telefone) e as datas de indisponibilidade deles, mas não os
-        motivos. Registros antigos de disponibilidade semanal continuam guardados, sem uso. Motivos de ausência e faltas de outras pessoas ficam visíveis apenas para a
+        motivos. A equipe também vê a sua foto, o dia do seu aniversário e os avisos; a foto e o aniversário só você
+        cadastra, e o administrador pode removê-los. Nada disso aparece no link de confirmação. Registros antigos de disponibilidade semanal continuam guardados, sem uso. Motivos de ausência e faltas de outras pessoas ficam visíveis apenas para a
         liderança. Quem recebe um link de confirmação vê aquele culto e o repertório. Quem
         administra o serviço tem acesso técnico ao banco para manutenção e suporte.
       </p>
@@ -93,9 +97,11 @@ export const Privacy: React.FC = () => (
       </p>
       <List
         items={[
-          'Apagados: conta, nome, e-mail, telefone, foto, instrumentos, disponibilidade, motivos, faltas, links, substituições, notificações, aceite dos termos, participação em cultos futuros e rascunhos, e o registro de login no banco.',
+          'Apagados: conta, nome, e-mail, telefone, foto, aniversário, avisos que você publicou, instrumentos, disponibilidade, motivos, faltas, links, substituições, notificações, aceite dos termos, participação em cultos futuros e rascunhos, e o registro de login no banco.',
           'Mantidos sem o seu nome: presença, liderança e voz principal em cultos que já aconteceram, como “Conta excluída”.',
           'Não são alterados: textos livres (observações e descrições), inclusive nomes digitados neles, nem cadastros sem conta feitos por outra igreja.',
+          'A foto pode ser removida a qualquer momento e é apagada ao sair da equipe, ser removido ou excluir a conta. Se a conexão falhar nesse momento, o arquivo, que a equipe deixa de ver, é apagado depois ou a pedido pelo contato acima.',
+          'O aniversário sai quando você o remove ou deixa a equipe. Ao sair da equipe, os avisos que você publicou continuam, como “Ex-integrante”.',
           'O resumo (hash) do e-mail usado no limite de envio dura até cerca de 2 dias.',
           'Assinatura: apagar a igreja a cancela. Se quem paga deixar de ser administrador ou excluir a conta, a renovação é cancelada e pedimos ao Stripe a retirada do cartão e do e-mail. O Stripe mantém os registros de pagamento pelo prazo exigido por lei e pelas regras dele.',
           'O registro de erros dura cerca de 30 dias, sem identificar a conta; a limpeza automática dos textos pode não reconhecer nomes.',

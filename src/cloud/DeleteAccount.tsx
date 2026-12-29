@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { CONTACT_EMAIL } from '../config/legal';
 import { loadBilling, renews, RENEWAL_WARNING, syncBilling } from './billing';
+import { photoFiles, removePhotoFiles } from './db';
 import { isMissing } from './TermsGate';
 import { errorMessage, supabase } from './supabase';
 
@@ -37,6 +38,12 @@ const ChurchChoice: React.FC<{ church: Church; onSolved: () => void }> = ({ chur
   const call = async (name: string, args: Record<string, unknown>) => {
     setBusy(true);
     setError(null);
+    // Depois de apagada a igreja, ninguém mais teria permissão para apagar as fotos dela.
+    if (name === 'delete_organization') {
+      const { data } = await supabase!.from('members').select('id').eq('organization_id', church.id);
+      const files = await Promise.all((data ?? []).map((m) => photoFiles(church.id, m.id as string)));
+      await removePhotoFiles(files.flat());
+    }
     const { error: failure } = await supabase!.rpc(name, args);
     setBusy(false);
     if (failure) return setError(errorMessage(failure));
@@ -140,8 +147,13 @@ export function DeleteAccountDialog({
         return setError(login.error.code === 'invalid_credentials' ? 'Senha incorreta.' : errorMessage(login.error));
       }
       await flush();
+      // Os nomes dos arquivos são lidos antes: com a conta excluída, a lista não existe mais.
+      const mine = await supabase!.from('members').select('id, organization_id').eq('user_id', userId);
+      const photos = (await Promise.all((mine.data ?? []).map((m) => photoFiles(m.organization_id, m.id)))).flat();
       const { error: failure } = await supabase!.rpc('delete_my_account', { p_confirm_email: typed });
       if (!failure) {
+        // A sessão deste aparelho ainda vale por instantes e é quem enviou os arquivos.
+        await removePhotoFiles(photos);
         syncBilling();
         return await onDeleted();
       }

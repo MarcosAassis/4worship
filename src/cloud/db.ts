@@ -3,6 +3,7 @@ import type {
   AvailabilitySchedule,
   DayOfWeek,
   MinistryType,
+  Notice,
   Organization,
   Song,
   Substitution,
@@ -10,6 +11,7 @@ import type {
   UserRole,
   WorshipEvent,
 } from '../types';
+import { uuid } from '../services/ids';
 import { safeCoverUrl } from '../services/songMedia';
 import {
   diffEvent,
@@ -45,6 +47,9 @@ export interface OrgData {
   substitutions: Substitution[];
   /** A migração 001100 rodou: o cadastro aceita as funções novas. */
   extraFunctions: boolean;
+  /** A migração 001300 rodou: avisos, aniversários e fotos. */
+  extras: boolean;
+  notices: Notice[];
 }
 
 const db = () => supabase!;
@@ -131,6 +136,44 @@ function songColumns(song: Song) {
   };
 }
 
+const PHOTOS = 'member-photos';
+/** Validade curta: o link para de abrir pouco depois de a pessoa perder o acesso. */
+const LINK_SECONDS = 900;
+/** Reaproveita o link enquanto vale, para a foto não ser baixada de novo a cada atualização. */
+const links = new Map<string, { url: string; until: number }>();
+
+async function photoLinks(paths: string[]): Promise<Map<string, string>> {
+  const now = Date.now();
+  const missing = paths.filter((path) => (links.get(path)?.until ?? 0) - now < 180_000);
+  if (missing.length) {
+    const { data } = await db().storage.from(PHOTOS).createSignedUrls(missing, LINK_SECONDS);
+    for (const item of data ?? []) {
+      if (item.signedUrl && item.path) links.set(item.path, { url: item.signedUrl, until: now + LINK_SECONDS * 1000 });
+    }
+  }
+  return new Map(paths.filter((path) => links.has(path)).map((path) => [path, links.get(path)!.url]));
+}
+
+/** Avisos, aniversários e fotos. Sem a migração 001300, nada disso existe. */
+async function loadExtras(orgId: string) {
+  const extras = (await db().rpc('has_group_extras')).data === true;
+  if (!extras) return { extras, notices: [] as Notice[], birthdays: new Map(), photos: new Map<string, string>() };
+  const [noticeRows, birthdayRows, photoRows] = await Promise.all([
+    all('notices', orgId, '*', ['created_at', 'id']),
+    all('member_birthdays', orgId, 'member_id, day, month', ['member_id']),
+    all('member_photos', orgId, 'member_id, path', ['member_id']),
+  ]);
+  const urls = await photoLinks(photoRows.map((p) => p.path));
+  return {
+    extras,
+    notices: noticeRows
+      .map((n): Notice => ({ id: n.id, body: n.body, authorId: n.author_member_id ?? undefined, createdAt: n.created_at }))
+      .reverse(),
+    birthdays: new Map(birthdayRows.map((b) => [b.member_id, { day: b.day, month: b.month }])),
+    photos: new Map<string, string>(photoRows.filter((p) => urls.has(p.path)).map((p) => [p.member_id, urls.get(p.path)!])),
+  };
+}
+
 export async function loadOrg(orgId: string): Promise<OrgData | null> {
   const orgRow = await run<Row>(db().from('organizations').select('*').eq('id', orgId).maybeSingle());
   if (!orgRow) return null;
@@ -138,7 +181,7 @@ export async function loadOrg(orgId: string): Promise<OrgData | null> {
   const [
     invites, members, songRows, eventRows, rosterRows, setlistRows, blocked, weekly,
     // Reservado: as regras do banco só devolvem o que a conta pode ler.
-    rosterPrivate, blockedReasons, weeklyNotes, periodRows, substitutionRows, substitutionReasons, extra,
+    rosterPrivate, blockedReasons, weeklyNotes, periodRows, substitutionRows, substitutionReasons, extra, group,
   ] = await Promise.all([
     run(db().from('organization_invites').select('code, updated_at').eq('organization_id', orgId)),
     all('members', orgId, '*', ['name', 'id']),
@@ -156,6 +199,7 @@ export async function loadOrg(orgId: string): Promise<OrgData | null> {
     all('substitution_reasons', orgId, 'substitution_id, reason', ['substitution_id']),
     // Sem a migração a função não existe e o erro vira "não".
     db().rpc('has_extra_functions').then(({ data }) => data === true),
+    loadExtras(orgId),
   ]);
 
   const reasonByBlock = new Map(blockedReasons.map((r) => [r.unavailability_id, r.reason]));
@@ -196,6 +240,8 @@ export async function loadOrg(orgId: string): Promise<OrgData | null> {
       createdAt: row.created_at,
       hasAccount: Boolean(row.user_id),
       removedAt: row.removed_at ?? undefined,
+      birthday: group.birthdays.get(row.id),
+      photoUrl: group.photos.get(row.id),
     };
   });
 
@@ -264,6 +310,8 @@ export async function loadOrg(orgId: string): Promise<OrgData | null> {
       type: orgRow.type ?? undefined,
     },
     extraFunctions: extra,
+    extras: group.extras,
+    notices: group.notices,
     users,
     songs,
     events,
@@ -607,3 +655,61 @@ export const cancelSubstitution = (id: string) =>
 
 export const updateTimeZone = (orgId: string, timeZone: string) =>
   mustAffect(db().from('organizations').update({ time_zone: timeZone }).eq('id', orgId).select('id'));
+
+// ---------------------------------------------------------------- avisos, aniversários e fotos
+
+export const insertNotice = (id: string, orgId: string, body: string) =>
+  mustAffect(db().from('notices').insert({ id, organization_id: orgId, body }).select('id'));
+
+export const deleteNotice = (id: string) => mustAffect(db().from('notices').delete().eq('id', id).select('id'));
+
+export async function saveBirthday(orgId: string, memberId: string, value: { day: number; month: number } | null) {
+  const table = () => db().from('member_birthdays');
+  if (!value) return mustAffect(table().delete().eq('member_id', memberId).select('member_id'));
+  // Sem upsert: a permissão de alterar não inclui as colunas-chave.
+  const updated = await run(table().update(value).eq('member_id', memberId).select('member_id'));
+  if (!updated.length) {
+    await mustAffect(table().insert({ organization_id: orgId, member_id: memberId, ...value }).select('member_id'));
+  }
+}
+
+/** Arquivos guardados de um cadastro (a foto atual e alguma sobra). Falha vira lista vazia. */
+export async function photoFiles(orgId: string, memberId: string): Promise<string[]> {
+  const { data } = await db().storage.from(PHOTOS).list(`${orgId}/${memberId}`);
+  return (data ?? []).map((file) => `${orgId}/${memberId}/${file.name}`);
+}
+
+/** Apaga arquivos de foto. O que não sair agora fica para a limpeza, sem interromper a ação. */
+export async function removePhotoFiles(paths: string[]) {
+  paths.forEach((path) => links.delete(path));
+  if (paths.length) await db().storage.from(PHOTOS).remove(paths).catch(() => undefined);
+}
+
+/** Apaga sobras (envio pela metade, saída sem internet) que esta conta pode apagar. */
+export async function cleanPhotoLeftovers() {
+  const { data } = await db().rpc('photo_leftovers');
+  await removePhotoFiles((data ?? []) as string[]);
+}
+
+export async function savePhoto(orgId: string, memberId: string, photo: Blob) {
+  const path = `${orgId}/${memberId}/${uuid()}.jpg`;
+  const old = await photoFiles(orgId, memberId);
+  const { error } = await db().storage.from(PHOTOS).upload(path, photo, { contentType: 'image/jpeg' });
+  if (error) throw error;
+  try {
+    const table = () => db().from('member_photos');
+    const updated = await run(table().update({ path }).eq('member_id', memberId).select('member_id'));
+    if (!updated.length) {
+      await mustAffect(table().insert({ organization_id: orgId, member_id: memberId, path }).select('member_id'));
+    }
+  } catch (failure) {
+    await removePhotoFiles([path]);
+    throw failure;
+  }
+  await removePhotoFiles(old);
+}
+
+export async function deletePhoto(orgId: string, memberId: string) {
+  await mustAffect(db().from('member_photos').delete().eq('member_id', memberId).select('member_id'));
+  await removePhotoFiles(await photoFiles(orgId, memberId));
+}

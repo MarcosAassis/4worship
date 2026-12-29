@@ -142,5 +142,20 @@ union all select '23. tipos de ministério (arquivo 001200)',
     and p.proname in ('create_ministry', 'set_ministry_type', 'has_ministry_types'))
   and exists (select 1 from pg_proc where oid = to_regprocedure('public.view_rsvp(text)')
     and prosrc like '%ministry_type%')
+union all select '24. avisos, aniversários e fotos (arquivo 001300)',
+  (select count(*) = 3 from pg_class where relnamespace = 'public'::regnamespace and relrowsecurity
+    and relname in ('notices', 'member_birthdays', 'member_photos'))
+  and (select count(*) = 11 from pg_policies where schemaname = 'public'
+    and tablename in ('notices', 'member_birthdays', 'member_photos'))
+  and (select count(*) = 3 from pg_policies where schemaname = 'storage' and tablename = 'objects'
+    and policyname in ('member_photos_objeto_ler', 'member_photos_objeto_enviar', 'member_photos_objeto_apagar'))
+  and coalesce((xpath('/row/n/text()', query_to_xml(
+      'select count(*) as n from storage.buckets where id = ''member-photos'' and not public and file_size_limit <= 307200 and allowed_mime_types = array[''image/jpeg'']',
+      false, true, '')))[1]::text = '1', false)
+  and (select count(*) = 4 from pg_trigger where tgenabled = 'O'
+    and tgname in ('notices_autor', 'notices_limite', 'members_extras_excluidos', 'members_avisos_excluidos'))
+  and (select count(*) = 2 and bool_and(has_function_privilege('authenticated', p.oid, 'execute')
+      and not has_function_privilege('anon', p.oid, 'execute'))
+    from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in ('has_group_extras', 'photo_leftovers'))
 ) as itens
 order by split_part(item, '.', 1)::int;

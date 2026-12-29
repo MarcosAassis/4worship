@@ -4,7 +4,8 @@ import { User, UserRole, WorshipEvent } from '../types';
 import { roleLabels, say } from '../services/ministry';
 import { MinistryKind } from './functionOptions';
 import { groupDates, confirmationCount } from '../services/roster';
-import { initials } from '../services/songMedia';
+import { Avatar } from './Avatar';
+import { PersonExtras } from './PersonExtras';
 import { rangeLabel, UnavailabilityEditor } from './UnavailabilityEditor';
 
 export const ROLE_STYLES: Record<UserRole, string> = {
@@ -74,9 +75,7 @@ export const MemberProfile: React.FC<MemberProfileProps> = ({
       </button>
 
       <div className="flex flex-col items-center gap-1.5 text-center">
-        <span aria-hidden className="flex h-16 w-16 items-center justify-center rounded-2xl bg-indigo-600 text-xl font-bold text-white">
-          {initials(member.name)}
-        </span>
+        <Avatar user={member} className="h-16 w-16 rounded-2xl bg-indigo-600 text-xl text-white" />
         <h2 className="max-w-full break-words text-lg font-extrabold text-slate-900">{member.name}</h2>
         <p className="flex flex-wrap items-center justify-center gap-1.5 text-[11px] text-slate-500">
           <span className={`rounded-md border px-1.5 py-0.5 font-bold ${ROLE_STYLES[member.role]}`}>{labels[member.role]}</span>
@@ -107,6 +106,8 @@ export const MemberProfile: React.FC<MemberProfileProps> = ({
           </div>
         ))}
       </dl>
+
+      <PersonExtras member={member} />
 
       <section aria-label="Funções" className={block}>
         <div className="flex items-center justify-between gap-2">

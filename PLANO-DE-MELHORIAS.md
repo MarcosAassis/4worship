@@ -210,14 +210,19 @@ Nada vai para o `main` sem a sua aprovação.
 
 Ideias para depois. Nenhuma começa sem pedido.
 
-1. **Avisos:** o líder publica um recado para o grupo, e todos veem no app. Pede tabela nova no banco.
-2. **Aniversariantes:** data de aniversário (só dia e mês) na ficha e lista do mês. É dado pessoal: opcional, e entra na Política de Privacidade.
-3. **Foto de perfil:** cada pessoa envia a sua. Pede armazenamento de imagens, limite de tamanho e atualização da Privacidade.
-4. **Metrônomo:** ferramenta simples para os ministérios de música e dança. Não usa o banco.
-5. **Indisponibilidades no menu:** atalho no menu lateral para registrar a ausência, sem passar pela Equipe.
-6. **Panorama de escalas:** números por período (quantas escalas, confirmações e faltas).
+1. **Panorama de escalas:** números por período (quantas escalas, confirmações e faltas).
 
 Feito: os tipos de ministério (música, teatro, mídia, dança e outros).
+
+### Feito, ainda não publicado
+
+1. **Avisos:** líder e administrador publicam e apagam; o mais recente aparece no Início.
+2. **Aniversariantes:** só dia e mês, opcional, com a lista do mês.
+3. **Foto de perfil:** opcional, em armazenamento privado.
+4. **Metrônomo:** para os ministérios de música e dança.
+5. **Indisponibilidades no menu:** atalho direto.
+
+Para publicar: rodar a migração `20261228001300` no Supabase, conferir as 24 linhas do `conferir.sql` e publicar o site. A Política de Privacidade mudou, então todos aceitam os termos de novo.
 
 ## Segunda onda de melhorias (publicada)
 
