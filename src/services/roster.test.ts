@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { InstrumentType, ScheduleMember, User, WorshipEvent } from '../types';
-import { changeFunction, applyChoices, defaultInstrument, servingSummary, unavailability } from './roster';
+import { changeFunction, changeWarnings, applyChoices, defaultInstrument, servingSummary, unavailability } from './roster';
 
 const user = (id: string, extra: Partial<User> = {}): User => ({
   id, name: id, email: '', phone: '', role: 'MUSICIAN', organizationId: 'o', instruments: ['Violão'],
@@ -51,19 +51,19 @@ test('função sugerida e linhas novas sem repetir', () => {
   assert.equal(defaultInstrument(user('x', { instruments: [] }), [], ['Bateria']), 'Bateria');
 
   const target = event('t', '2027-01-03', [line('ana', 'Violão', { status: 'CONFIRMED' })]);
-  const roles = (instruments: (InstrumentType | '')[], from = target) =>
+  const roles = (instruments: InstrumentType[], from = target) =>
     applyChoices([{ userId: 'ana', instruments }, { userId: 'saiu', instruments: ['Baixo'] }], [ana], from, ids)
       .map((m) => [m.id, m.instrument, m.status]);
   // Uma função nova substitui a anterior, na mesma linha.
   assert.deepEqual(roles(['Backing Vocal']), [['ana-Violão', 'Backing Vocal', 'PENDING']]);
   // Duas marcadas: fica com as duas e a confirmada não muda.
-  const both = roles(['Violão', 'Backing Vocal', 'Backing Vocal', '']);
+  const both = roles(['Violão', 'Backing Vocal', 'Backing Vocal']);
   assert.deepEqual(both.map((m) => m.slice(1)), [['Violão', 'CONFIRMED'], ['Backing Vocal', 'PENDING']]);
   // De duas para uma, a outra sai.
   const two = event('t', '2027-01-03', [line('ana'), line('ana', 'Baixo'), line('bia')]);
   assert.deepEqual(roles(['Baixo'], two).map((m) => m[0]), ['ana-Baixo', 'bia-Violão']);
   // Sem função escolhida, nada muda.
-  assert.deepEqual(roles(['']), [['ana-Violão', 'Violão', 'CONFIRMED']]);
+  assert.deepEqual(roles([]), [['ana-Violão', 'Violão', 'CONFIRMED']]);
 });
 
 test('mudar a função: quem respondeu volta a pendente; culto já começado mantém', () => {
@@ -74,4 +74,18 @@ test('mudar a função: quem respondeu volta a pendente; culto já começado man
   assert.equal(changeFunction(moved, 'Violão', false).previousInstrument, undefined);
   assert.equal(changeFunction(line('ana'), 'Baixo', false).previousInstrument, undefined);
   assert.equal(changeFunction(confirmed, 'Baixo', true).status, 'CONFIRMED');
+});
+
+test('avisos antes de perder confirmação, link ou substituição', () => {
+  const opts = { started: false, published: false };
+  const confirmed = line('ana', 'Violão', { status: 'CONFIRMED' });
+  const moved = changeFunction(confirmed, 'Baixo', false);
+  assert.match(changeWarnings([confirmed], [moved], opts)[0], /Violão → Baixo.*Pendente/);
+  assert.deepEqual(changeWarnings([confirmed], [moved], { ...opts, started: true }), []);
+  assert.match(changeWarnings([confirmed], [], opts)[0], /deixa de ser Violão/);
+  const draft = line('ana');
+  assert.deepEqual(changeWarnings([draft], [], opts), []);
+  assert.deepEqual(changeWarnings([draft], [draft], { ...opts, openRequests: new Set([draft.id]) }), []);
+  assert.match(changeWarnings([draft], [], { ...opts, openRequests: new Set([draft.id]) })[0], /substituição/);
+  assert.equal(changeWarnings([{ ...draft, linkedAt: 'x' }], [], opts).length, 1);
 });

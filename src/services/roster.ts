@@ -7,8 +7,7 @@ export const RECENT_DAYS = 60;
 
 export interface Choice {
   userId: string;
-  /** '' enquanto a função não foi escolhida. */
-  instruments: (InstrumentType | '')[];
+  instruments: InstrumentType[];
 }
 
 export const heldInstruments = (event: WorshipEvent, userId: string): InstrumentType[] =>
@@ -101,7 +100,7 @@ export function applyChoices(
   let members = event.members;
   for (const { userId, instruments } of choices) {
     const user = users.find((u) => u.id === userId && !u.removedAt);
-    const chosen = [...new Set(instruments)].filter((i): i is InstrumentType => Boolean(i));
+    const chosen = [...new Set(instruments)];
     if (!user || !chosen.length) continue;
     const held = members.filter((m) => m.userId === userId);
     const missing = chosen.filter((i) => !held.some((m) => m.instrument === i));
@@ -116,6 +115,25 @@ export function applyChoices(
     ];
   }
   return members;
+}
+
+/** O que se perde ao passar de `current` para `next`: uma frase por linha afetada. */
+export function changeWarnings(
+  current: ScheduleMember[],
+  next: ScheduleMember[],
+  { started, published, openRequests }: { started: boolean; published: boolean; openRequests?: Set<string> },
+): string[] {
+  return current.flatMap((old) => {
+    const now = next.find((m) => m.id === old.id);
+    const request = openRequests?.has(old.id) ? ' O pedido de substituição será cancelado.' : '';
+    if (!now) {
+      const loses = old.status !== 'PENDING' || old.noShowAt || old.notifiedAt || old.linkedAt || published || request;
+      return loses ? [`${old.user.name} deixa de ser ${old.instrument}: a resposta e o link dessa função se perdem.${request}`] : [];
+    }
+    if (now.instrument === old.instrument) return [];
+    const again = !started && old.status !== 'PENDING' ? ' A presença volta para Pendente e será preciso confirmar de novo.' : '';
+    return again || request ? [`${old.user.name}: ${old.instrument} → ${now.instrument}.${again}${request}`] : [];
+  });
 }
 
 export const functionChangeText = (member: ScheduleMember) =>

@@ -63,16 +63,11 @@ export const NewEventModal: React.FC<NewEventModalProps> = ({
     setlist: [],
     createdAt: '',
   };
-  const incomplete = chosen.some((c) => c.instruments.some((i) => !i));
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim() || !date || !time) {
       alert('Preencha os campos obrigatórios.');
-      return;
-    }
-    if (incomplete) {
-      setPicking(true);
       return;
     }
 
@@ -232,11 +227,6 @@ export const NewEventModal: React.FC<NewEventModalProps> = ({
                 onChange={setChosen}
               />
             )}
-            {incomplete && (
-              <p role="alert" className="font-semibold text-amber-800">
-                Escolha a função de cada pessoa marcada.
-              </p>
-            )}
           </section>
 
           {/* Footer */}
@@ -250,7 +240,7 @@ export const NewEventModal: React.FC<NewEventModalProps> = ({
             </button>
             <button
               type="submit"
-              disabled={saving || incomplete}
+              disabled={saving}
               className="flex items-center space-x-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-4 py-2 rounded-xl shadow-xs transition touch-manipulation active:scale-95"
             >
               <Plus className="w-4 h-4" />

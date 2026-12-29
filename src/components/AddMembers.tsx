@@ -3,7 +3,7 @@ import { Check, Plus } from 'lucide-react';
 import type { ScheduleMember, User, WorshipEvent } from '../types';
 import { newId } from '../services/ids';
 import { hasStarted } from '../services/dates';
-import { applyChoices, unavailability, type Choice } from '../services/roster';
+import { applyChoices, changeWarnings, unavailability, type Choice } from '../services/roster';
 import { MemberPicker } from './MemberPicker';
 
 interface AddMembersProps {
@@ -46,26 +46,13 @@ export const AddMembers: React.FC<AddMembersProps> = ({
   const moved = members.filter((m) => current.some((old) => old.id === m.id && old.instrument !== m.instrument));
   const gone = current.filter((old) => !members.some((m) => m.id === old.id));
   const nothing = !fresh.length && !moved.length && !gone.length;
-  const incomplete = chosen.some((c) => c.instruments.some((i) => !i));
   const conflicts = chosen.filter((c) => {
     const user = users.find((u) => u.id === c.userId);
     return user && unavailability(user, event, events);
   }).length;
 
   const confirmChoices = () => {
-    const warnings = [
-      ...moved.map((m) => {
-        const old = current.find((o) => o.id === m.id)!;
-        const again = !started && old.status !== 'PENDING' ? ' A presença volta para Pendente.' : '';
-        const request = openRequests?.has(m.id) ? ' O pedido de substituição será cancelado.' : '';
-        return again || request ? `${m.user.name}: ${old.instrument} → ${m.instrument}.${again}${request}` : '';
-      }),
-      ...gone.map((m) =>
-        m.status !== 'PENDING' || m.noShowAt || m.notifiedAt || m.linkedAt || event.status !== 'DRAFT'
-          ? `${m.user.name} deixa de ser ${m.instrument}: a resposta e o link dessa função se perdem.`
-          : '',
-      ),
-    ].filter(Boolean);
+    const warnings = changeWarnings(current, members, { started, published: event.status !== 'DRAFT', openRequests });
     if (warnings.length && !confirm(`${warnings.join('\n')}\n\nContinuar?`)) return;
     onSave(members);
     moved.filter((m) => m.previousInstrument).forEach((m) => onFunctionChanged?.(m.id));
@@ -99,7 +86,6 @@ export const AddMembers: React.FC<AddMembersProps> = ({
           {conflicts === 1 ? '1 pessoa marcada está indisponível.' : `${conflicts} pessoas marcadas estão indisponíveis.`}
         </p>
       )}
-      {incomplete && <p className="text-[11px] font-semibold text-amber-800">Escolha a função de cada pessoa marcada.</p>}
       {added > 0 && (
         <p role="status" className="text-[11px] font-semibold text-emerald-700">
           {added === 1 ? '1 pessoa adicionada à escala.' : `${added} pessoas adicionadas à escala.`}
@@ -116,7 +102,7 @@ export const AddMembers: React.FC<AddMembersProps> = ({
       <button
         type="button"
         onClick={confirmChoices}
-        disabled={nothing || incomplete}
+        disabled={nothing}
         className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-indigo-700 disabled:opacity-50"
       >
         <Check className="h-4 w-4" />

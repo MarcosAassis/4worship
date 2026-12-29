@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { AlertTriangle, Plus, Search, X } from 'lucide-react';
+import { AlertTriangle, Search } from 'lucide-react';
 import type { InstrumentType, User, WorshipEvent } from '../types';
 import { INSTRUMENTS } from '../services/autoSchedule';
 import { formatDate } from '../services/dates';
@@ -13,6 +13,7 @@ import {
   type Choice,
   type Serving,
 } from '../services/roster';
+import { FunctionsButton, FunctionsDialog } from './FunctionsDialog';
 
 interface MemberPickerProps {
   users: User[];
@@ -44,6 +45,8 @@ function servingText({ count, last, next }: Serving, today: string): string {
 export const MemberPicker: React.FC<MemberPickerProps> = ({ users, event, events, today, chosen, onChange }) => {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('');
+  /** Pessoa com a janela de funções aberta. */
+  const [editing, setEditing] = useState<string | null>(null);
 
   const team = users.filter((u) => !u.removedAt);
   const wantedBy = (key: string): InstrumentType[] =>
@@ -74,28 +77,31 @@ export const MemberPicker: React.FC<MemberPickerProps> = ({ users, event, events
         a.user.name.localeCompare(b.user.name, 'pt-BR'),
     );
 
-  const update = (userId: string, instruments: Choice['instruments']) =>
-    onChange(
-      instruments.length
-        ? chosen.map((c) => (c.userId === userId ? { ...c, instruments } : c))
-        : chosen.filter((c) => c.userId !== userId),
-    );
-  const toggle = (user: User, held: InstrumentType[]) =>
-    onChange(
-      chosen.some((c) => c.userId === user.id)
-        ? chosen.filter((c) => c.userId !== user.id)
-        : [
-            ...chosen,
-            // Quem já está na escala começa com o que tem: trocar aqui substitui.
-            { userId: user.id, instruments: held.length ? [...held] : [defaultInstrument(user, held, wanted)] },
-          ],
-    );
+  const pick = (userId: string, instruments: InstrumentType[]) => {
+    const others = chosen.filter((c) => c.userId !== userId);
+    if (!instruments.length) onChange(others);
+    else if (others.length === chosen.length) onChange([...chosen, { userId, instruments }]);
+    else onChange(chosen.map((c) => (c.userId === userId ? { userId, instruments } : c)));
+  };
+  // Com uma função só e fora da escala não há o que perguntar: marca direto.
+  const toggle = (user: User, held: InstrumentType[]) => {
+    if (chosen.some((c) => c.userId === user.id)) pick(user.id, []);
+    else if (!held.length && user.instruments.length === 1) pick(user.id, [user.instruments[0]]);
+    else setEditing(user.id);
+  };
+
+  const edited = team.find((u) => u.id === editing);
+  const editedHeld = edited ? heldInstruments(event, edited.id) : [];
+  const initialFor = (user: User, held: InstrumentType[]) =>
+    chosen.find((c) => c.userId === user.id)?.instruments ??
+    // Quem já está na escala começa com o que tem: trocar aqui substitui.
+    (held.length ? held : [defaultInstrument(user, held, wanted)].filter((i): i is InstrumentType => Boolean(i)));
 
   return (
     <div
       className="space-y-2"
-      // Dentro do cadastro da escala, Enter na busca, na caixa ou na função não pode criar o culto.
-      onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLElement).matches('input, select') && e.preventDefault()}
+      // Dentro do cadastro da escala, Enter na busca ou na caixa não pode criar o culto.
+      onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLElement).matches('input') && e.preventDefault()}
     >
       <div className="relative">
         <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
@@ -174,61 +180,8 @@ export const MemberPicker: React.FC<MemberPickerProps> = ({ users, event, events
               </label>
 
               {choice && (
-                <div className="space-y-1.5 pl-6">
-                  {choice.instruments.map((instrument, index) => {
-                    const taken = choice.instruments.filter((_, i) => i !== index);
-                    const others = INSTRUMENTS.filter((i) => !user.instruments.includes(i));
-                    const option = (i: InstrumentType) => (
-                      <option key={i} value={i} disabled={taken.includes(i)}>
-                        {i}
-                      </option>
-                    );
-                    return (
-                      <div key={index} className="flex items-center gap-1.5">
-                        <select
-                          aria-label={`Função de ${user.name} neste culto`}
-                          value={instrument}
-                          onChange={(e) =>
-                            update(
-                              user.id,
-                              choice.instruments.map((v, i) => (i === index ? (e.target.value as InstrumentType) : v)),
-                            )
-                          }
-                          className={`w-full min-w-0 rounded-lg border bg-white px-2 py-1.5 text-xs font-bold text-indigo-700 ${
-                            instrument ? 'border-slate-200' : 'border-amber-400'
-                          }`}
-                        >
-                          <option value="">Escolha a função…</option>
-                          {user.instruments.length > 0 && (
-                            <optgroup label="Funções da pessoa">{user.instruments.map(option)}</optgroup>
-                          )}
-                          <optgroup label="Outras funções">{others.map(option)}</optgroup>
-                        </select>
-                        {choice.instruments.length > 1 && (
-                          <button
-                            type="button"
-                            aria-label={`Tirar esta função de ${user.name}`}
-                            onClick={() => update(user.id, choice.instruments.filter((_, i) => i !== index))}
-                            className="shrink-0 rounded-lg p-1.5 text-slate-500"
-                          >
-                            <X className="h-4 w-4" />
-                          </button>
-                        )}
-                      </div>
-                    );
-                  })}
-                  {held.length > 0 && (
-                    <p className="text-[11px] text-slate-500">
-                      Fica com o que estiver escolhido aqui. Para servir em duas funções, use “Outra função”.
-                    </p>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => update(user.id, [...choice.instruments, ''])}
-                    className="flex items-center gap-1 py-0.5 text-[11px] font-bold text-indigo-700"
-                  >
-                    <Plus className="h-3 w-3" /> Outra função
-                  </button>
+                <div className="pl-6">
+                  <FunctionsButton name={user.name} instruments={choice.instruments} onClick={() => setEditing(user.id)} />
                 </div>
               )}
             </li>
@@ -240,6 +193,26 @@ export const MemberPicker: React.FC<MemberPickerProps> = ({ users, event, events
           </li>
         )}
       </ul>
+
+      {edited && (
+        <FunctionsDialog
+          key={edited.id}
+          name={edited.name}
+          own={edited.instruments}
+          initial={initialFor(edited, editedHeld)}
+          hint={
+            editedHeld.length
+              ? `Já na escala: ${editedHeld.join(', ')}. Fica só com o que estiver marcado; vale depois de salvar.`
+              : 'Marque mais de uma só se a pessoa for servir em todas.'
+          }
+          emptyLabel="Desmarcar pessoa"
+          onConfirm={(instruments) => {
+            pick(edited.id, instruments);
+            setEditing(null);
+          }}
+          onCancel={() => setEditing(null)}
+        />
+      )}
     </div>
   );
 };
