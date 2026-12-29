@@ -62,8 +62,8 @@ function PushSection() {
         <>
           <p className="text-xs text-slate-500">
             {state.on
-              ? 'Ativadas: você recebe aviso de escala nova e de substituição.'
-              : 'Receba aviso de escala nova e de substituição.'}
+              ? 'Ativadas: você recebe aviso de escala nova, ensaio, recados, substituição e lembrete na véspera.'
+              : 'Receba aviso de escala nova, ensaio, recados, substituição e lembrete na véspera.'}
           </p>
           <button
             type="button"

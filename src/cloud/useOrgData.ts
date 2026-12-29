@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { User, WorshipEvent } from '../types';
 import * as api from './db';
+import { rehearsalChanged } from './diff';
+import { notifyRehearsal } from './server';
 import { errorMessage } from './supabase';
 
 interface PendingEvent {
@@ -99,7 +101,10 @@ export function useOrgData(orgId: string | null, showToast: (msg: string) => voi
       const change = pending.current.get(id);
       if (!change) return queue.current.then(() => true);
       pending.current.delete(id);
-      return write(() => api.saveEventChanges(change.prev, change.next));
+      return write(() => api.saveEventChanges(change.prev, change.next)).then((ok) => {
+        if (ok && rehearsalChanged(change.prev, change.next)) notifyRehearsal(id);
+        return ok;
+      });
     },
     [write],
   );

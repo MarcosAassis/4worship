@@ -62,6 +62,13 @@ const fake = http.createServer((req, res) => {
     }
     if (url === '/rest/v1/rpc/create_rsvp_link') return send(LINK);
     if (url === '/rest/v1/rpc/push_targets') return send({ title: 'T', body: 'B', event_id: EVENT, targets });
+    if (url === '/rest/v1/rpc/push_rehearsal') return send({ title: 'Ensaio', body: 'B', event_id: EVENT, targets });
+    if (url === '/rest/v1/rpc/push_notice') return send({ title: 'Aviso', body: 'B', event_id: null, targets });
+    if (url === '/rest/v1/rpc/push_sweep') {
+      return JSON.parse(body).p_ticket === LINK
+        ? send([{ title: 'Lembrete', body: 'B', event_id: EVENT, targets }])
+        : send({ message: 'not_allowed' }, 403);
+    }
     return send([]);
   });
 });
@@ -297,5 +304,33 @@ describe('notificações', () => {
     });
     assert.ok(pushes.every((endpoint) => isPushEndpoint(endpoint)));
     assert.ok(calls.some((c) => c.includes('remove_push_subscription') && c.includes('velho')));
+  });
+
+  it('ensaio e recado usam as funções próprias; recado abre o início', async () => {
+    enable();
+    targets = [target('novo')];
+    const payloads: string[] = [];
+    const senders: Senders = { email: async () => ({ success: true }), push: async (_t, p) => (payloads.push(p), 'sent') };
+    await withApi(senders, async (post) => {
+      assert.equal((await post('/push/notify', { kind: 'rehearsal_changed', id: EVENT })).body.sent, 1);
+      assert.equal((await post('/push/notify', { kind: 'notice_published', id: EVENT })).body.sent, 1);
+      assert.equal((await post('/push/notify', { kind: 'notice_published', id: EVENT }, null)).status, 401);
+    });
+    assert.deepEqual(payloads.map((p) => JSON.parse(p).url), [`/?eventId=${EVENT}`, '/']);
+  });
+
+  it('agendamento: exige o passe, que o banco confere', async () => {
+    const { pushes, senders } = fakeSenders();
+    await withApi(senders, async (post) => {
+      assert.equal((await post('/push/sweep', { ticket: LINK }, null)).status, 503);
+      enable();
+      targets = [target('novo')];
+      for (const ticket of [undefined, 'x', 'A'.repeat(64)]) {
+        assert.equal((await post('/push/sweep', { ticket }, null)).status, 400);
+      }
+      assert.equal((await post('/push/sweep', { ticket: 'b'.repeat(64) }, null)).status, 403);
+      assert.deepEqual((await post('/push/sweep', { ticket: LINK }, null)).body, { success: true, sent: 1, failed: 0 });
+    });
+    assert.equal(pushes.length, 1);
   });
 });

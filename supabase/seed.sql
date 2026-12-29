@@ -28,3 +28,6 @@ insert into public.event_members (organization_id, event_id, member_id, instrume
 insert into public.setlist_songs (organization_id, event_id, song_id, assigned_key, position) values
   ('00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000031',
    '00000000-0000-4000-8000-000000000021', 'G', 1);
+
+-- No local, o agendamento não chama o servidor da internet.
+select private.set_server_url('');

@@ -29,7 +29,7 @@ export const Privacy: React.FC = () => (
           'Agenda: disponibilidade, datas em que não pode, motivos e observações que você escrever.',
           'Escalas: funções, confirmações, recusas e motivos, faltas, pedidos de substituição e repertório.',
           'Links de confirmação: guardamos só um resumo (hash) do código.',
-          'Notificações: o endereço e as chaves do seu navegador, se você ativar.',
+          'Notificações: o endereço e as chaves do seu navegador, se você ativar, e o registro de quais lembretes e recados já foram avisados, por cerca de 30 dias, para não repetir.',
           'E-mails enviados: um resumo (hash) do destinatário, por até cerca de 2 dias, para limitar abusos.',
           'Aceite dos termos: a versão e a data.',
           'Assinatura, se a igreja contratar um plano pago: códigos do cliente e da assinatura no Stripe, plano, situação, datas e a conta de quem pagou.',

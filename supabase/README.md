@@ -33,6 +33,9 @@ No menu **SQL Editor**, abra uma consulta nova. Faça isto com cada arquivo, **n
 15. `supabase/migrations/20261228001400_login_com_google.sql`
 16. `supabase/migrations/20261228001500_foto_e_aniversario_em_todos.sql`
 17. `supabase/migrations/20261228001600_ensaio_da_escala.sql`
+18. `supabase/migrations/20261228001700_avisos_no_celular.sql`
+
+**Já rodou até o 17 (001600)?** Rode só o 18 (001700) e depois o `conferir.sql`. Ele não apaga registros e pode ser rodado de novo. Com ele saem as notificações de ensaio marcado, alterado ou cancelado, de recado novo em Avisos e o lembrete na véspera (veja o passo 5). O servidor no Render também precisa estar atualizado. Enquanto não rodar, o app e o servidor funcionam como antes. Quem estiver atrás deste passo segue os avisos abaixo e roda o 18 por último.
 
 **Já rodou até o 16 (001500)?** Rode só o 17 (001600). Ele não apaga registros e pode ser rodado de novo. Com ele, a escala passa a ter dia, horário e local do ensaio, mostrados no app, no convite e na página do link. Enquanto não rodar, o app funciona como antes, sem esses campos. Se algum dia rodar o 11 (001000) ou o 13 (001200) de novo, rode o 17 em seguida. O servidor (convites por e-mail) também precisa estar atualizado. Depois rode o `conferir.sql`. Quem estiver atrás deste passo segue os avisos abaixo e roda o 17 por último.
 
@@ -62,7 +65,7 @@ Abra o arquivo, copie **todo** o conteúdo, cole no editor e clique em **Run**. 
 
 ### Conferir
 
-Cole o conteúdo de `supabase/conferir.sql` em uma consulta nova e clique em **Run**. Ele só lê. O esperado são **27 linhas, todas com `ok = true`**. Se alguma vier `false`, não convide ninguém e peça ajuda.
+Cole o conteúdo de `supabase/conferir.sql` em uma consulta nova e clique em **Run**. Ele só lê. O esperado são **29 linhas, todas com `ok = true`**. Se alguma vier `false`, não convide ninguém e peça ajuda.
 
 ## 3. Ajustar o login
 
@@ -116,6 +119,17 @@ select private.set_push_secret('cole-aqui-o-mesmo-texto');
 ```
 
 Depois apague essa consulta do editor. Sem essas variáveis, o app funciona normalmente, só sem notificações.
+
+### Ensaio, recados e lembrete na véspera (arquivo 001700)
+
+Não há passo extra além de rodar o arquivo: ele usa o mesmo `PUSH_SERVER_SECRET`, sem copiar o texto para o banco.
+
+- **Ensaio:** marcado, alterado ou cancelado numa escala publicada que ainda não começou. Avisa os escalados, menos quem mudou. O app espera 45 segundos sem novas edições; se for fechado antes, o banco avisa em até 10 minutos.
+- **Avisos:** recado novo avisa a equipe, menos quem publicou.
+- **Lembrete:** entre 18:00 e 22:00 da véspera, no fuso da igreja, para os escalados que não recusaram (culto e, em outro dia, ensaio). Cada pessoa recebe uma vez só; um aviso que o serviço de push recusar não é reenviado.
+- O banco confere a cada 5 minutos (`pg_cron`) e só chama `https://fourworship.onrender.com` (`pg_net`) quando há o que enviar. No plano gratuito o Render dorme: o primeiro pedido o acorda e, se precisar, o próximo envia.
+- Se a linha 29 do `conferir.sql` der `false`, ligue **pg_cron** e **pg_net** em **Database > Extensions** e rode o 001700 de novo.
+- Servidor em outro endereço: `select private.set_server_url('https://seu-servidor');` (com `''`, o agendamento para de chamar).
 
 ## 6. Quem pode o quê
 

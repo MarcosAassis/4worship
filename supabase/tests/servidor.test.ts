@@ -71,3 +71,60 @@ test('convite, resposta pelo link e aviso à liderança', async () => {
     server.close();
   }
 });
+
+test('agendamento do banco chama o servidor, que envia o lembrete uma vez', async () => {
+  const vapid = webpush.generateVAPIDKeys();
+  Object.assign(process.env, {
+    SUPABASE_URL: url,
+    SUPABASE_PUBLISHABLE_KEY: key,
+    VAPID_PUBLIC_KEY: vapid.publicKey,
+    VAPID_PRIVATE_KEY: vapid.privateKey,
+    VAPID_SUBJECT: 'mailto:teste@example.com',
+    PUSH_SERVER_SECRET: 'segredo-somente-de-teste-local-0123456789',
+  });
+  sql(`select private.set_push_secret('${process.env.PUSH_SERVER_SECRET}')`);
+  const pushes: string[] = [];
+  const senders: Senders = {
+    email: async () => ({ success: true }),
+    push: async (target, payload) => (target.endpoint.endsWith(`tick-${run}`) && pushes.push(payload), 'sent'),
+  };
+
+  // Um fuso em que agora são 19h.
+  let offset = 19 - new Date().getUTCHours();
+  if (offset > 14) offset -= 24;
+  const tomorrow = new Date(Date.now() + offset * 3_600_000 + 86_400_000).toISOString().slice(0, 10);
+  const church = await buildChurch('tick');
+  const { admin, musico } = church.who;
+  ok(await admin.update('organizations', `id=eq.${church.id}`, {
+    time_zone: offset >= 0 ? `Etc/GMT-${offset}` : `Etc/GMT+${-offset}`,
+  }));
+  await church.event({ date: tomorrow, status: 'PUBLISHED' });
+  ok(await musico.rpc('save_push_subscription', {
+    p_endpoint: `https://fcm.googleapis.com/fcm/send/tick-${run}`, p_p256dh: 'B'.repeat(87), p_auth: 'a'.repeat(22),
+  }));
+
+  // O banco roda em um contêiner: precisa alcançar este computador.
+  const server = http.createServer(createMusicApiApp(undefined, senders));
+  await new Promise<void>((resolve) => server.listen(0, '0.0.0.0', resolve));
+  const express = http.createServer((req, res) => {
+    req.url = req.url!.replace(/^\/api/, '');
+    server.emit('request', req, res);
+  });
+  await new Promise<void>((resolve) => express.listen(0, '0.0.0.0', resolve));
+  try {
+    sql(`select private.set_server_url('http://host.docker.internal:${(express.address() as AddressInfo).port}')`);
+    sql('select private.push_tick()');
+    for (let i = 0; i < 40 && !pushes.length; i++) await new Promise((resolve) => setTimeout(resolve, 250));
+    assert.equal(pushes.length, 1);
+    assert.match(pushes[0], /Lembrete: é amanhã/);
+    sql('select private.push_tick()');
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+    assert.equal(pushes.length, 1);
+  } finally {
+    sql("select private.set_server_url('')");
+    for (const s of [express, server]) {
+      s.closeAllConnections();
+      s.close();
+    }
+  }
+});

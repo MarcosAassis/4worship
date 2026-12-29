@@ -14,11 +14,11 @@ union all select '3. visitante sem login não acessa tabelas',
     and c.relkind in ('r', 'v', 'm', 'p')
     and (has_any_column_privilege('anon', c.oid, 'select, insert, update')
       or has_table_privilege('anon', c.oid, 'delete')))
-union all select '4. visitante sem login só executa as 8 funções previstas',
+union all select '4. visitante sem login só executa as 9 funções previstas',
   not exists (select 1 from pg_proc p where p.pronamespace = 'public'::regnamespace
     and has_function_privilege('anon', p.oid, 'execute')
     and p.proname not in ('view_rsvp', 'respond_rsvp', 'push_targets', 'remove_push_subscription',
-      'log_error', 'billing_apply', 'billing_jobs_pending', 'billing_job_done'))
+      'log_error', 'billing_apply', 'billing_jobs_pending', 'billing_job_done', 'push_sweep'))
 union all select '5. correções: sempre um administrador e e-mail travado',
   (select count(*) = 3 from pg_trigger where tgrelid = to_regclass('public.members')
     and tgname in ('members_manter_admin_remover', 'members_manter_admin_alterar', 'members_email_da_conta')
@@ -186,5 +186,23 @@ union all select '27. ensaio da escala (arquivo 001600)',
     and not has_function_privilege('anon', p.oid, 'execute'))
   and exists (select 1 from pg_proc where oid = to_regprocedure('public.view_rsvp(text)')
     and prosrc like '%rehearsal_date%')
+union all select '28. avisos de ensaio, recados e lembretes (arquivo 001700)',
+  (select count(*) = 4 from pg_class c where c.relnamespace = to_regnamespace('private')
+    and c.relname in ('push_marks', 'push_sent', 'push_tickets', 'push_settings') and c.relrowsecurity
+    and not has_table_privilege('anon', c.oid, 'select, insert, update, delete')
+    and not has_table_privilege('authenticated', c.oid, 'select, insert, update, delete'))
+  and exists (select 1 from pg_trigger where tgenabled = 'O' and tgname = 'events_marca_ensaio')
+  and (select count(*) = 2 and bool_and(has_function_privilege('authenticated', p.oid, 'execute')
+      and not has_function_privilege('anon', p.oid, 'execute'))
+    from pg_proc p where p.pronamespace = 'public'::regnamespace
+    and p.proname in ('push_rehearsal', 'push_notice'))
+  and exists (select 1 from pg_proc p where p.oid = to_regprocedure('public.push_sweep(text,text)')
+    and not has_function_privilege('authenticated', p.oid, 'execute'))
+union all select '29. lembretes da véspera agendados (pg_cron e pg_net)',
+  case when to_regclass('cron.job') is null
+      or not exists (select 1 from pg_extension where extname = 'pg_net') then false else
+    (xpath('/row/n/text()', query_to_xml(
+      'select count(*) as n from cron.job where jobname = ''4worship-avisos'' and active',
+      false, true, '')))[1]::text = '1' end
 ) as itens
 order by split_part(item, '.', 1)::int;

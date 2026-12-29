@@ -937,7 +937,10 @@ function Cloud() {
     publishNotice: (body) => {
       // O mesmo id numa nova tentativa não publica duas vezes.
       const id = uuid();
-      return store.commit(() => api.insertNotice(id, org.id, body));
+      return store.commit(() => api.insertNotice(id, org.id, body)).then((ok) => {
+        if (ok) void notify('notice_published', id);
+        return ok;
+      });
     },
     deleteNotice: (id) => store.commit(() => api.deleteNotice(id)),
     // O que é da própria pessoa vale em todos os grupos; o que o administrador remove, só neste.

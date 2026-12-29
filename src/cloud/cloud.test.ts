@@ -2,7 +2,7 @@ import { PERIODS, PLANS, priceText, savingPercent } from '../config/legal';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
-import { diffEvent, setlistOrderChange } from './diff';
+import { diffEvent, rehearsalChanged, setlistOrderChange } from './diff';
 import { planImport } from './importData';
 import type { User, WorshipEvent } from '../types';
 
@@ -75,4 +75,18 @@ test('ordem do culto: só manda a lista quando entra, sai ou muda de lugar', () 
   assert.deepEqual(change.order, [b.id, a.id]);
   assert.deepEqual(change.added.map((row) => [row.id, row.song_id]), [[b.id, b.songId]]);
   assert.ok(!('position' in change.added[0]));
+});
+
+test('aviso de ensaio: só quando muda numa escala já publicada', () => {
+  const base = { status: 'PUBLISHED', title: 'T', date: '2030-01-06', time: '19:00', members: [], setlist: [],
+    rehearsalDate: '', rehearsalTime: '', rehearsalLocation: '' } as unknown as WorshipEvent;
+  const added = { ...base, rehearsalDate: '2030-01-05' };
+  assert.ok(rehearsalChanged(base, added));
+  assert.ok(rehearsalChanged(added, { ...added, rehearsalTime: '20:00' }));
+  assert.ok(rehearsalChanged(added, base));
+  assert.ok(!rehearsalChanged(base, { ...base, title: 'Outro' }));
+  // Horário sem dia não é ensaio.
+  assert.ok(!rehearsalChanged(base, { ...base, rehearsalTime: '20:00' }));
+  assert.ok(!rehearsalChanged({ ...base, status: 'DRAFT' }, added));
+  assert.ok(!rehearsalChanged(base, { ...added, status: 'DRAFT' }));
 });

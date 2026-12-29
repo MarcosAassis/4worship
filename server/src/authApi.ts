@@ -12,7 +12,14 @@ import {
 } from './services/email';
 import { inviteHtml, inviteSubject } from './services/inviteEmail';
 import { ministryType, usesSongs, isPresentation, say } from '../../src/services/ministry';
-import { isPushEndpoint, pushConfig, sendWebPush, type PushSender, type PushTarget } from './services/push';
+import {
+  isPushEndpoint,
+  pushConfig,
+  sendWebPush,
+  type PushConfig,
+  type PushSender,
+  type PushTarget,
+} from './services/push';
 import { supabaseConfig, supabaseFetch, verifyUser, type SupabaseConfig } from './services/supabaseUser';
 
 export interface Senders {
@@ -34,13 +41,18 @@ const PUSH_KINDS = [
   'substitution_accepted',
   'substitution_decided',
   'function_changed',
+  'rehearsal_changed',
+  'notice_published',
 ];
+/** Avisos com função própria no banco (arquivo 001700). */
+const PUSH_RPC: Record<string, string> = { rehearsal_changed: 'push_rehearsal', notice_published: 'push_notice' };
 
 // Pedir e cancelar gera um id novo a cada vez: o limite é por pessoa e tipo (15 min).
 const SUBSTITUTION_LIMITS: Record<string, number> = {
   substitution_requested: 3,
   substitution_accepted: 5,
   substitution_decided: 20,
+  notice_published: 10,
 };
 
 const isUuid = (value: unknown): value is string => typeof value === 'string' && UUID.test(value);
@@ -156,6 +168,13 @@ async function deliver(
   if (result.success && !('isSimulated' in result && result.isSimulated)) return 'SENT';
   slot.refund();
   return result.success ? 'SIMULATED' : 'FAILED';
+}
+
+interface PushMessage {
+  title: string;
+  body: string;
+  event_id: string | null;
+  targets: PushTarget[];
 }
 
 export function createAuthRouter(senders: Senders = defaultSenders): Router {
@@ -315,6 +334,68 @@ export function createAuthRouter(senders: Senders = defaultSenders): Router {
     }
   });
 
+  /** Envia um aviso e apaga os aparelhos que não existem mais. */
+  async function pushMessage(
+    message: PushMessage,
+    push: PushConfig,
+    config: SupabaseConfig,
+    bearer: string | null,
+  ): Promise<{ sent: number; failed: number }> {
+    const { title, body, event_id: eventId, targets } = message;
+    const payload = JSON.stringify({ title, body, url: eventId ? `/?eventId=${eventId}` : '/' });
+    let sent = 0;
+    const list = targets.slice(0, 500);
+    for (let i = 0; i < list.length; i += 50) {
+      const outcomes = await Promise.all(
+        list.slice(i, i + 50).map(async (target) => {
+          if (!isPushEndpoint(target.endpoint)) return 'failed';
+          const outcome = await senders.push(target, payload, push).catch(() => 'failed' as const);
+          if (outcome === 'gone') {
+            await supabaseFetch(config, bearer, '/rest/v1/rpc/remove_push_subscription', {
+              method: 'POST',
+              body: { p_secret: push.secret, p_endpoint: target.endpoint },
+            });
+          }
+          return outcome;
+        }),
+      );
+      sent += outcomes.filter((o) => o === 'sent').length;
+    }
+    return { sent, failed: list.length - sent };
+  }
+
+  // Chamada pelo agendamento do banco (lembretes da véspera). Sem login: o passe de uso único
+  // veio do banco, e é ele que o confere, junto com o segredo deste servidor.
+  router.post('/push/sweep', async (req, res, next) => {
+    try {
+      const push = pushConfig();
+      const config = supabaseConfig();
+      if (!push || !config) return fail(res, 503, 'push_disabled', 'Notificações desligadas neste servidor.');
+      const ticket: unknown = req.body?.ticket;
+      if (typeof ticket !== 'string' || !LINK_TOKEN.test(ticket)) {
+        return fail(res, 400, 'invalid_request', 'Requisição inválida.');
+      }
+      if (!consumeRateLimit(`push:sweep:${clientIp(req)}`, 30)) {
+        return fail(res, 429, 'rate_limited', 'Muitos pedidos. Aguarde alguns minutos.');
+      }
+      const found = await supabaseFetch<PushMessage[]>(config, null, '/rest/v1/rpc/push_sweep', {
+        method: 'POST',
+        body: { p_secret: push.secret, p_ticket: ticket },
+      });
+      if (!found.ok) return fail(res, 403, 'not_allowed', 'Aviso não permitido.');
+      let sent = 0;
+      let failed = 0;
+      for (const message of found.data) {
+        const result = await pushMessage(message, push, config, null);
+        sent += result.sent;
+        failed += result.failed;
+      }
+      res.json({ success: true, sent, failed });
+    } catch (error) {
+      next(error);
+    }
+  });
+
   router.get('/push/public-key', (_req, res) => {
     const push = supabaseConfig() && pushConfig();
     res.json(push ? { enabled: true, publicKey: push.publicKey } : { enabled: false });
@@ -349,7 +430,8 @@ export function createAuthRouter(senders: Senders = defaultSenders): Router {
         const perKind = SUBSTITUTION_LIMITS[kind];
         if (
           (perKind && !consumeRateLimit(`push-kind:${who.userId}:${kind}`, perKind)) ||
-          !consumeRateLimit(`push:${who.userId}:${kind}:${id.toLowerCase()}`, 2)
+          // O ensaio pode mudar várias vezes; o banco só devolve o que ainda não foi avisado.
+          !consumeRateLimit(`push:${who.userId}:${kind}:${id.toLowerCase()}`, kind === 'rehearsal_changed' ? 6 : 2)
         ) {
           return fail(res, 429, 'rate_limited', 'Aviso já enviado. Aguarde alguns minutos.');
         }
@@ -357,31 +439,14 @@ export function createAuthRouter(senders: Senders = defaultSenders): Router {
         args = { p_kind: kind, p_id: id };
       }
 
-      const found = await supabaseFetch<{ title: string; body: string; event_id: string; targets: PushTarget[] }>(
-        config,
-        bearer,
-        '/rest/v1/rpc/push_targets',
-        { method: 'POST', body: { p_secret: push.secret, ...args } },
-      );
+      const rpc = PUSH_RPC[kind] ?? 'push_targets';
+      const found = await supabaseFetch<PushMessage>(config, bearer, `/rest/v1/rpc/${rpc}`, {
+        method: 'POST',
+        body: { p_secret: push.secret, ...(PUSH_RPC[kind] ? { p_id: id } : args) },
+      });
       if (!found.ok) return fail(res, 403, 'not_allowed', 'Aviso não permitido.');
 
-      const { title, body, event_id: eventId, targets } = found.data;
-      const payload = JSON.stringify({ title, body, url: `/?eventId=${eventId}` });
-      const outcomes = await Promise.all(
-        targets.slice(0, 500).map(async (target) => {
-          if (!isPushEndpoint(target.endpoint)) return 'failed';
-          const outcome = await senders.push(target, payload, push).catch(() => 'failed' as const);
-          if (outcome === 'gone') {
-            await supabaseFetch(config, bearer, '/rest/v1/rpc/remove_push_subscription', {
-              method: 'POST',
-              body: { p_secret: push.secret, p_endpoint: target.endpoint },
-            });
-          }
-          return outcome;
-        }),
-      );
-      const sent = outcomes.filter((o) => o === 'sent').length;
-      res.json({ success: true, sent, failed: outcomes.length - sent });
+      res.json({ success: true, ...(await pushMessage(found.data, push, config, bearer)) });
     } catch (error) {
       next(error);
     }

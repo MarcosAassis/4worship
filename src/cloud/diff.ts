@@ -63,6 +63,16 @@ export function eventColumns(event: WorshipEvent): Record<string, unknown> {
   };
 }
 
+/** Ensaio marcado, alterado ou cancelado numa escala que já estava publicada. */
+export function rehearsalChanged(prev: WorshipEvent, next: WorshipEvent): boolean {
+  if (prev.status !== 'PUBLISHED' || next.status !== 'PUBLISHED') return false;
+  const before = eventColumns(prev);
+  const after = eventColumns(next);
+  return ['rehearsal_date', 'rehearsal_time', 'rehearsal_location'].some(
+    (column) => (before[column] ?? null) !== (after[column] ?? null),
+  );
+}
+
 export function rosterColumns(member: ScheduleMember): Record<string, unknown> {
   return {
     instrument: member.instrument,

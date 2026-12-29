@@ -58,7 +58,9 @@ export type NotifyKind =
   | 'substitution_requested'
   | 'substitution_accepted'
   | 'substitution_decided'
-  | 'function_changed';
+  | 'function_changed'
+  | 'rehearsal_changed'
+  | 'notice_published';
 
 /** Quantos aparelhos receberam. Nunca interrompe quem chamou: push é um extra. */
 export async function notify(kind: NotifyKind, id: string): Promise<number> {
@@ -68,4 +70,18 @@ export async function notify(kind: NotifyKind, id: string): Promise<number> {
   } catch {
     return 0;
   }
+}
+
+const rehearsalTimers = new Map<string, ReturnType<typeof setTimeout>>();
+
+/** Espera parar de editar (dia, depois horário, local) para sair um aviso só. */
+export function notifyRehearsal(eventId: string, wait = 45_000): void {
+  clearTimeout(rehearsalTimers.get(eventId));
+  rehearsalTimers.set(
+    eventId,
+    setTimeout(() => {
+      rehearsalTimers.delete(eventId);
+      void notify('rehearsal_changed', eventId);
+    }, wait),
+  );
 }
