@@ -10,7 +10,7 @@ export const GoogleButton: React.FC<{ onClick: () => void; disabled?: boolean; c
     type="button"
     onClick={onClick}
     disabled={disabled}
-    className="flex min-h-11 w-full items-center justify-center gap-2.5 rounded-2xl border border-[#747775] bg-white px-3 py-2.5 text-sm font-semibold text-[#1f1f1f] hover:bg-[#f2f2f2] disabled:opacity-60"
+    className="flex min-h-11 w-full items-center justify-center gap-2.5 rounded-2xl border border-[#747775] bg-[#fff] px-3 py-2.5 text-sm font-semibold text-[#1f1f1f] hover:bg-[#f2f2f2] disabled:opacity-60"
   >
     <svg viewBox="0 0 48 48" className="h-[18px] w-[18px] shrink-0" aria-hidden="true">
       <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
