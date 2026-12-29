@@ -127,6 +127,15 @@ export function DeleteAccountDialog({
   // Quem tem senha confirma com ela; quem só entra pelo Google confirma entrando de novo por lá.
   const [method, setMethod] = useState<'checking' | 'password' | 'google' | 'unavailable' | 'failed'>('checking');
   const [confirmed, setConfirmed] = useState(false);
+
+  // Voltar do Google pelo "Voltar" do celular pode trazer a tela como estava: destrava os botões.
+  useEffect(() => {
+    const restored = (e: PageTransitionEvent) => {
+      if (e.persisted) setBusy(false);
+    };
+    window.addEventListener('pageshow', restored);
+    return () => window.removeEventListener('pageshow', restored);
+  }, []);
   const [password, setPassword] = useState('');
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);

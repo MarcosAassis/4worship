@@ -66,6 +66,7 @@ import {
   planLimit,
   hasStoredSession,
   linkError,
+  openedWithLogin,
   onAuth,
   openedFromRecovery,
   startGoogle,
@@ -511,7 +512,7 @@ function Cloud() {
             session.user.id === resumeDelete.current
               ? linkError
                 ? { error: linkError }
-                : { confirmed: true }
+                : { confirmed: openedWithLogin }
               : undefined
           }
         />

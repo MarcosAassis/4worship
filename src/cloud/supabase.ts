@@ -30,6 +30,8 @@ const hash = new URLSearchParams(window.location.hash.slice(1));
 const query = new URLSearchParams(window.location.search);
 const fromUrl = (name: string) => hash.get(name) ?? query.get(name);
 export const openedFromRecovery = hash.get('type') === 'recovery';
+/** A página abriu com uma entrada de verdade, e não só recarregada ou após desistir no Google. */
+export const openedWithLogin = hash.has('access_token');
 export const googleReturn = takeGoogleReturn();
 const failed = fromUrl('error_code') || fromUrl('error');
 export const linkError = !failed
@@ -45,7 +47,19 @@ export const linkError = !failed
 if (failed && googleReturn) window.history.replaceState({}, '', window.location.pathname);
 
 /** null quando falta a chave pública: o app avisa em vez de quebrar. */
-export const supabase = key ? createClient(url, key) : null;
+export const supabase = key
+  ? createClient(url, key, {
+      auth: {
+        detectSessionInUrl: (address, params) => {
+          // Tira as chaves da entrada do endereço sem deixar no histórico: "Voltar" não as mostra.
+          if (params.access_token) {
+            window.history.replaceState(window.history.state, '', address.pathname + address.search);
+          }
+          return Boolean(params.access_token || params.error || params.error_description || params.error_code);
+        },
+      },
+    })
+  : null;
 
 let googleSetting: Promise<boolean> | null = null;
 
