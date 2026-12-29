@@ -15,6 +15,7 @@ export interface SpotifyTrack {
   url: string;
   embedUrl: string;
   previewUrl: string | null;
+  durationMs: number | null;
 }
 
 interface SpotifyToken {
@@ -105,6 +106,7 @@ interface SpotifySearchResponse {
       id: string;
       name: string;
       preview_url: string | null;
+      duration_ms?: number;
       external_urls?: { spotify?: string };
       album?: {
         name?: string;
@@ -128,6 +130,7 @@ function mapTrack(item: NonNullable<NonNullable<SpotifySearchResponse['tracks']>
     url: item.external_urls?.spotify || `https://open.spotify.com/track/${item.id}`,
     embedUrl: `https://open.spotify.com/embed/track/${item.id}`,
     previewUrl: item.preview_url ?? null,
+    durationMs: item.duration_ms ?? null,
   };
 }
 

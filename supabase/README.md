@@ -25,6 +25,9 @@ No menu **SQL Editor**, abra uma consulta nova. Faça isto com cada arquivo, **n
 7. `supabase/migrations/20261228000600_conta_termos_erros.sql`
 8. `supabase/migrations/20261228000700_planos_e_pagamento.sql`
 9. `supabase/migrations/20261228000800_periodos_de_cobranca.sql`
+10. `supabase/migrations/20261228000900_capa_e_duracao.sql`
+
+**Já rodou até o 9 (000800)?** Rode só o 10 (000900). Ele só acrescenta a capa e a duração das músicas e pode ser rodado de novo. Enquanto não rodar, o app funciona, sem guardar essas duas informações.
 
 **Já rodou até o 8 (000700)?** Rode só o 9 (000800). Ele não apaga registros, pode ser rodado de novo e não liga cobrança nenhuma. Se algum dia rodar o 8 de novo, rode o 9 em seguida.
 
@@ -38,7 +41,7 @@ Abra o arquivo, copie **todo** o conteúdo, cole no editor e clique em **Run**. 
 
 ### Conferir
 
-Cole o conteúdo de `supabase/conferir.sql` em uma consulta nova e clique em **Run**. Ele só lê. O esperado são **19 linhas, todas com `ok = true`**. Se alguma vier `false`, não convide ninguém e peça ajuda.
+Cole o conteúdo de `supabase/conferir.sql` em uma consulta nova e clique em **Run**. Ele só lê. O esperado são **20 linhas, todas com `ok = true`**. Se alguma vier `false`, não convide ninguém e peça ajuda.
 
 ## 3. Ajustar o login
 

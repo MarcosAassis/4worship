@@ -490,6 +490,7 @@ export default function App() {
             songs={orgSongs}
             organizationId={activeOrg.id}
             canManage={canManage}
+            readOnly={!canManage}
             onOpenNewSong={() => setIsNewSongOpen(true)}
             onEditSong={setEditingSong}
             onSaveSong={handleSaveSong}

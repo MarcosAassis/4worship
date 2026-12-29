@@ -682,9 +682,16 @@ function Cloud() {
     </>
   );
 
+  /** Aviso quando o banco ainda não guarda capa nem duração. */
+  const songNotice = (partial: boolean) =>
+    partial ? ' Capa e duração não foram salvas: falta atualizar o banco.' : '';
+
   const addSong = async (song: Song) => {
-    const ok = await store.commit(() => api.insertSong(song));
-    if (ok) showToast(`"${song.title}" adicionada ao repertório.`);
+    let partial = false;
+    const ok = await store.commit(async () => {
+      partial = await api.insertSong(song);
+    });
+    if (ok) showToast(`"${song.title}" adicionada ao repertório.${songNotice(partial)}`);
     return ok;
   };
 
@@ -970,8 +977,11 @@ function Cloud() {
           song={editingSong}
           onClose={() => setEditingSong(null)}
           onSave={async (song) => {
-            const ok = await store.commit(() => api.updateSong(song));
-            if (ok) showToast(`"${song.title}" atualizada.`);
+            let partial = false;
+            const ok = await store.commit(async () => {
+              partial = await api.updateSong(song);
+            });
+            if (ok) showToast(`"${song.title}" atualizada.${songNotice(partial)}`);
             return ok;
           }}
           organizationId={org.id}

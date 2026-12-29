@@ -9,6 +9,7 @@ import type {
   UserRole,
   WorshipEvent,
 } from '../types';
+import { safeCoverUrl } from '../services/songMedia';
 import { diffEvent, diffMember, eventColumns, rosterColumns, setlistColumns } from './diff';
 import { supabase } from './supabase';
 
@@ -93,6 +94,9 @@ function toSong(row: Row): Song {
     spotifyUrl: row.spotify_url ?? undefined,
     tags: row.tags,
     technicalNotes: row.technical_notes ?? undefined,
+    // Antes da migração 000900 estas colunas não existem.
+    coverUrl: safeCoverUrl(row.cover_url),
+    durationSeconds: row.duration_seconds ?? undefined,
     archivedAt: row.archived_at ?? undefined,
     updatedAt: row.updated_at,
   };
@@ -277,13 +281,32 @@ export async function updateOrg(org: Organization) {
   );
 }
 
+/**
+ * Grava com capa e duração. Se o banco ainda não recebeu a migração 000900,
+ * grava o resto e devolve true quando algum dos dois ficou de fora.
+ */
+async function writeSong(song: Song, write: (columns: Record<string, unknown>) => Promise<void>): Promise<boolean> {
+  const base = songColumns(song);
+  try {
+    await write({ ...base, cover_url: song.coverUrl ?? null, duration_seconds: song.durationSeconds ?? null });
+    return false;
+  } catch (error) {
+    // PGRST204: a API não conhece a coluna.
+    if ((error as { code?: string }).code !== 'PGRST204') throw error;
+    await write(base);
+    return Boolean(song.coverUrl || song.durationSeconds);
+  }
+}
+
 export const insertSong = (song: Song) =>
-  mustAffect(
-    db().from('songs').insert({ id: song.id, organization_id: song.organizationId, ...songColumns(song) }).select('id'),
+  writeSong(song, (columns) =>
+    mustAffect(
+      db().from('songs').insert({ id: song.id, organization_id: song.organizationId, ...columns }).select('id'),
+    ),
   );
 
 export const updateSong = (song: Song) =>
-  mustAffect(db().from('songs').update(songColumns(song)).eq('id', song.id).select('id'));
+  writeSong(song, (columns) => mustAffect(db().from('songs').update(columns).eq('id', song.id).select('id')));
 
 export const archiveSong = (id: string) =>
   mustAffect(db().from('songs').update({ archived_at: new Date().toISOString() }).eq('id', id).select('id'));

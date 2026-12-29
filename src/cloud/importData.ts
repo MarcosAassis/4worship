@@ -1,5 +1,6 @@
 import type { Song, User, WorshipEvent, ScheduleMember, SetlistSong } from '../types';
 import { safeCifraClubUrl, safeHttpUrl } from '../services/cifraClub';
+import { isDuration, safeCoverUrl } from '../services/songMedia';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Raw = any;
@@ -96,6 +97,8 @@ export function planImport(
       spotifyUrl: link(raw.spotifyUrl, safeHttpUrl, 'o link do Spotify'),
       tags: Array.isArray(raw.tags) ? raw.tags.filter((t: unknown) => typeof t === 'string') : [],
       technicalNotes: notes,
+      coverUrl: safeCoverUrl(raw.coverUrl),
+      durationSeconds: isDuration(raw.durationSeconds) ? raw.durationSeconds : undefined,
       updatedAt: new Date().toISOString(),
     };
     songs.push(song);

@@ -27,6 +27,8 @@ export interface UnifiedMusicResult {
   artist: string;
   album: string;
   cover: string | null;
+  /** Ausente em servidores ainda não atualizados. */
+  duration_ms?: number | null;
   spotify: SpotifyTrackRef;
   cifra: CifraRef;
   youtube: YoutubeRef;

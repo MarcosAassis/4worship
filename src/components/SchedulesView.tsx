@@ -1,28 +1,21 @@
 import React, { useState } from 'react';
-import { 
-  Calendar, 
-  Clock, 
-  MapPin, 
-  User as UserIcon, 
-  Plus, 
-  Send, 
-  CheckCircle2, 
-  XCircle, 
-  Clock3, 
-  Share2, 
-  Eye, 
-  Edit3, 
-  Trash2, 
-  AlertTriangle,
+import {
+  Calendar,
+  Clock,
+  MapPin,
+  Plus,
+  Send,
+  CheckCircle2,
+  Share2,
+  Eye,
+  Trash2,
   Music,
-  ChevronRight,
   Sparkles,
   Search,
-  Users
 } from 'lucide-react';
-import { WorshipEvent } from '../types';
-import { CifraClubButton } from './CifraClubButton';
-import { formatKey } from '../services/musicKeys';
+import { ScheduleMember, WorshipEvent } from '../types';
+import { todayIso } from '../services/songUpdates';
+import { initials, relativeDay, searchText } from '../services/songMedia';
 
 interface SchedulesViewProps {
   events: WorshipEvent[];
@@ -50,25 +43,29 @@ export const SchedulesView: React.FC<SchedulesViewProps> = ({
   today,
   onSuggest,
 }) => {
+  const [tab, setTab] = useState<'next' | 'past'>('next');
   const [filter, setFilter] = useState<'ALL' | 'PUBLISHED' | 'DRAFT'>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  const filteredEvents = events.filter(evt => {
-    if (filter === 'PUBLISHED' && evt.status !== 'PUBLISHED') return false;
-    if (filter === 'DRAFT' && evt.status !== 'DRAFT') return false;
-    if (searchQuery) {
-      const q = searchQuery.toLowerCase();
+  const now = today ?? todayIso();
+  const upcoming = events.filter((e) => e.date >= now);
+  const past = events.filter((e) => e.date < now);
+  const when = (e: WorshipEvent) => `${e.date} ${e.time}`;
+
+  const filteredEvents = (tab === 'next' ? upcoming : past)
+    .filter((evt) => {
+      if (filter === 'PUBLISHED' && evt.status === 'DRAFT') return false;
+      if (filter === 'DRAFT' && evt.status !== 'DRAFT') return false;
+      const q = searchText(searchQuery);
       return (
-        evt.title.toLowerCase().includes(q) ||
-        evt.location.toLowerCase().includes(q) ||
-        evt.date.includes(q) ||
-        evt.leaderName.toLowerCase().includes(q) ||
-        evt.members.some(m => m.user.name.toLowerCase().includes(q) || m.instrument.toLowerCase().includes(q))
+        !q ||
+        [evt.title, evt.location, evt.date, evt.leaderName, ...evt.members.flatMap((m) => [m.user.name, m.instrument])]
+          .some((value) => searchText(value).includes(q))
       );
-    }
-    return true;
-  }).sort((a, b) => a.date.localeCompare(b.date));
+    })
+    // Próximas: a mais perto primeiro. Anteriores: a mais recente primeiro.
+    .sort((a, b) => (tab === 'next' ? when(a).localeCompare(when(b)) : when(b).localeCompare(when(a))));
 
   const handleShareWhatsApp = (evt: WorshipEvent) => {
     const text = `*🎸 ESCALA DE LOUVOR: ${evt.title}*\n📅 Data: ${evt.date} às ${evt.time}\n📍 Local: ${evt.location}\n👤 Líder: ${evt.leaderName}\n\n*👥 Equipe Escalada:*\n${evt.members.map(m => `• ${m.user.name} - ${m.instrument} [${m.status === 'CONFIRMED' ? '✅ Confirmado' : m.status === 'DECLINED' ? '❌ Recusou' : '⏳ Pendente'}]`).join('\n')}\n\n*🎵 Repertório:* ${evt.setlist.length} músicas selecionadas.`;
@@ -102,27 +99,20 @@ export const SchedulesView: React.FC<SchedulesViewProps> = ({
 
   return (
     <div className="mx-auto max-w-6xl space-y-4">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 md:hidden">
-        <div>
+      <div className="flex items-center justify-between gap-3">
+        <div className="md:hidden">
           <h2 className="text-lg font-extrabold text-slate-900 tracking-tight">Escalas</h2>
-          <p className="text-slate-500 text-xs mt-0.5">{filteredEvents.length} cultos no calendário</p>
+          <p className="text-slate-500 text-xs mt-0.5">{events.length} cultos no calendário</p>
         </div>
-        {!readOnly && <button
-          onClick={onOpenNewEvent}
-          className="flex items-center justify-center space-x-2 bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-xl text-xs font-bold shadow-sm transition"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Nova escala</span>
-        </button>}
-      </div>
-      <div className={readOnly ? 'hidden' : 'hidden md:flex justify-end'}>
-        <button
-          onClick={onOpenNewEvent}
-          className="flex items-center space-x-2 bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-xl text-xs font-bold shadow-sm shadow-indigo-200 transition"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Nova escala</span>
-        </button>
+        {!readOnly && (
+          <button
+            onClick={onOpenNewEvent}
+            className="ml-auto flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-indigo-700"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Nova escala</span>
+          </button>
+        )}
       </div>
 
       {!readOnly && onSuggest && (
@@ -134,266 +124,240 @@ export const SchedulesView: React.FC<SchedulesViewProps> = ({
         </button>
       )}
 
-      {/* Modern Filter & Search Bar */}
-      <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-xs flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-        
-        {/* Filter Segmented Control */}
-        <div className="flex items-center bg-slate-100 p-1 rounded-lg">
-          <button
-            onClick={() => setFilter('ALL')}
-            className={`px-3 py-1.5 rounded-md text-xs font-semibold transition ${
-              filter === 'ALL'
-                ? 'bg-white text-slate-900 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            Todas ({events.length})
-          </button>
-          <button
-            onClick={() => setFilter('PUBLISHED')}
-            className={`px-3 py-1.5 rounded-md text-xs font-semibold transition ${
-              filter === 'PUBLISHED'
-                ? 'bg-white text-emerald-700 shadow-xs font-bold'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            Publicadas ({events.filter(e => e.status === 'PUBLISHED').length})
-          </button>
-          <button
-            onClick={() => setFilter('DRAFT')}
-            className={`px-3 py-1.5 rounded-md text-xs font-semibold transition ${
-              filter === 'DRAFT'
-                ? 'bg-white text-amber-700 shadow-xs font-bold'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            Rascunhos ({events.filter(e => e.status === 'DRAFT').length})
-          </button>
-        </div>
+      <div role="tablist" aria-label="Período" className="flex rounded-xl border border-slate-200 bg-slate-100 p-1">
+        {([['next', 'Próximas', upcoming.length], ['past', 'Anteriores', past.length]] as const).map(
+          ([id, label, count]) => (
+            <button
+              key={id}
+              role="tab"
+              aria-selected={tab === id}
+              onClick={() => setTab(id)}
+              className={`flex-1 rounded-lg py-2 text-xs font-bold transition ${
+                tab === id ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-600'
+              }`}
+            >
+              {label} ({count})
+            </button>
+          ),
+        )}
+      </div>
 
-        {/* Search Field */}
-        <div className="relative flex-1 sm:max-w-xs">
+      <div className="flex gap-2">
+        <div className="relative min-w-0 flex-1">
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
           <input
-            type="text"
+            type="search"
+            aria-label="Buscar escala"
             placeholder="Buscar por culto, músico, data..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full bg-slate-50 border border-slate-200 rounded-lg pl-9 pr-3 py-1.5 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+            className="w-full bg-white border border-slate-200 rounded-lg pl-9 pr-3 py-2 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
           />
         </div>
-
+        <select
+          aria-label="Filtrar por situação"
+          value={filter}
+          onChange={(e) => setFilter(e.target.value as typeof filter)}
+          className="shrink-0 rounded-lg border border-slate-200 bg-white px-2 py-2 text-xs font-semibold text-slate-800"
+        >
+          <option value="ALL">Todas</option>
+          <option value="PUBLISHED">Publicadas</option>
+          <option value="DRAFT">Rascunhos</option>
+        </select>
       </div>
 
-      {/* Events List Cards */}
-      <div className="space-y-3.5">
-        {filteredEvents.length === 0 ? (
-          <div className="bg-white border border-slate-200 rounded-xl p-10 text-center space-y-3">
-            <div className="w-12 h-12 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto text-xl font-bold">
-              📅
-            </div>
-            <h3 className="text-sm font-bold text-slate-800">Nenhuma escala encontrada</h3>
-            <p className="text-xs text-slate-500 max-w-sm mx-auto">
-              Nenhuma escala coincide com os filtros atuais. Crie uma nova escala ou ajuste os termos de busca.
-            </p>
-            {!readOnly && <button
+      {filteredEvents.length === 0 ? (
+        <div className="bg-white border border-slate-200 rounded-2xl p-10 text-center space-y-3">
+          <Calendar className="mx-auto h-8 w-8 text-slate-400" />
+          <h3 className="text-sm font-bold text-slate-800">
+            {searchQuery || filter !== 'ALL'
+              ? 'Nenhuma escala com esse filtro'
+              : tab === 'next'
+                ? 'Nenhuma escala marcada'
+                : 'Nenhuma escala anterior'}
+          </h3>
+          {!readOnly && tab === 'next' && (
+            <button
               onClick={onOpenNewEvent}
               className="inline-flex items-center space-x-1.5 bg-indigo-600 hover:bg-indigo-700 text-white px-3.5 py-1.5 rounded-lg text-xs font-semibold shadow-xs"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Criar Nova Escala</span>
-            </button>}
-          </div>
-        ) : (
-          filteredEvents.map(evt => {
-            const dateBadge = formatDateBadge(evt.date);
-            
-            const confirmedCount = evt.members.filter(m => m.status === 'CONFIRMED').length;
-            const pendingCount = evt.members.filter(m => m.status === 'PENDING').length;
-            const declinedCount = evt.members.filter(m => m.status === 'DECLINED').length;
-            const isAllConfirmed = evt.members.length > 0 && confirmedCount === evt.members.length;
+            </button>
+          )}
+        </div>
+      ) : (
+        <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+          {filteredEvents.map((evt) => {
+            const date = formatDateBadge(evt.date);
+            const relative = relativeDay(evt.date, now);
+            const confirmed = evt.members.filter((m) => m.status === 'CONFIRMED').length;
+            const declined = evt.members.filter((m) => m.status === 'DECLINED').length;
+            const total = evt.members.length;
+            const songs = evt.setlist.length;
+
+            // Uma bolinha por pessoa; vale a resposta que mais pede atenção.
+            const people = new Map<string, ScheduleMember[]>();
+            evt.members.forEach((m) => people.set(m.userId, [...(people.get(m.userId) ?? []), m]));
+            const team = [...people.values()].map((lines) => ({
+              user: lines[0].user,
+              roles: lines.map((l) => l.instrument).join(', '),
+              status: lines.some((l) => l.status === 'DECLINED')
+                ? ('DECLINED' as const)
+                : lines.some((l) => l.status === 'PENDING')
+                  ? ('PENDING' as const)
+                  : ('CONFIRMED' as const),
+            }));
 
             return (
-              <div
+              <li
                 key={evt.id}
-                className="bg-white border border-slate-200/90 hover:border-indigo-300 rounded-2xl p-4 sm:p-5 shadow-xs hover:shadow-md transition-all group relative flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+                className="relative flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs transition hover:border-indigo-300"
               >
-                
-                {/* Left side: Date Badge + Info + Team + Songs */}
-                <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 flex-1">
-                  
-                  {/* Date Tile */}
-                  <div className="flex sm:flex-col items-center justify-center bg-indigo-50 border border-indigo-100 rounded-xl px-3 py-2 text-center min-w-[76px] flex-shrink-0">
-                    <span className="text-[10px] font-black text-indigo-600 tracking-wider">
-                      {dateBadge.weekDay}
-                    </span>
-                    <span className="text-2xl font-black text-indigo-950 leading-none my-0.5 px-2 sm:px-0">
-                      {dateBadge.day}
-                    </span>
-                    <span className="text-[10px] font-bold text-indigo-700">
-                      {dateBadge.monthName}
-                    </span>
+                <div className="flex items-start gap-3">
+                  <div className="flex w-14 shrink-0 flex-col items-center rounded-xl border border-indigo-100 bg-indigo-50 py-1.5">
+                    <span className="text-[10px] font-black tracking-wider text-indigo-700">{date.weekDay}</span>
+                    <span className="text-xl font-black leading-none text-indigo-900">{date.day}</span>
+                    <span className="text-[10px] font-bold text-indigo-700">{date.monthName}</span>
                   </div>
-
-                  {/* Event Details */}
-                  <div className="space-y-2 flex-1 min-w-0">
-                    
-                    {/* Header line: Title & Status */}
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h3 
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <h3 className="text-sm font-bold text-slate-900">
+                      {/* O botão cobre o cartão inteiro; as ações ficam por cima. */}
+                      <button
+                        type="button"
                         onClick={() => onSelectEvent(evt)}
-                        className="text-base font-bold text-slate-900 hover:text-indigo-600 transition cursor-pointer"
+                        className="text-left break-words after:absolute after:inset-0 after:rounded-2xl"
                       >
                         {evt.title}
-                      </h3>
-                      
-                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
-                        evt.status !== 'DRAFT'
-                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                          : 'bg-amber-50 text-amber-700 border-amber-200'
-                      }`}>
+                      </button>
+                    </h3>
+                    <p className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-slate-500">
+                      <span className="flex items-center gap-1">
+                        <Clock className="h-3.5 w-3.5" />
+                        {evt.time}
+                        {evt.endTime ? ` às ${evt.endTime}` : ''}
+                      </span>
+                      {evt.location && (
+                        <span className="flex min-w-0 items-center gap-1">
+                          <MapPin className="h-3.5 w-3.5 shrink-0" />
+                          <span className="truncate">{evt.location}</span>
+                        </span>
+                      )}
+                    </p>
+                    <p className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
+                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-slate-700">{relative}</span>
+                      <span
+                        className={`rounded-full border px-2 py-0.5 ${
+                          evt.status === 'DRAFT'
+                            ? 'bg-amber-50 text-amber-800 border-amber-200'
+                            : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                        }`}
+                      >
                         {evt.status === 'PUBLISHED' ? 'Publicada' : evt.status === 'COMPLETED' ? 'Concluída' : 'Rascunho'}
                       </span>
+                    </p>
+                  </div>
+                </div>
 
-                      {isAllConfirmed ? (
-                        <span className="text-[10px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full flex items-center space-x-1">
-                          <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                          <span>100% Confirmada</span>
-                        </span>
-                      ) : pendingCount > 0 ? (
-                        <span className="text-[10px] font-bold bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full flex items-center space-x-1">
-                          <Clock3 className="w-3 h-3 text-amber-600" />
-                          <span>{pendingCount} Pendentes</span>
-                        </span>
-                      ) : null}
-                    </div>
-
-                    {/* Metadata line: Time, Location, Leader */}
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
-                      <span className="flex items-center space-x-1">
-                        <Clock className="w-3.5 h-3.5 text-slate-400" />
-                        <span>{evt.time} {evt.endTime ? `às ${evt.endTime}` : ''}</span>
-                      </span>
-                      <span className="flex items-center space-x-1">
-                        <MapPin className="w-3.5 h-3.5 text-slate-400" />
-                        <span>{evt.location}</span>
-                      </span>
-                      <span className="flex items-center space-x-1 font-medium text-slate-700">
-                        <UserIcon className="w-3.5 h-3.5 text-indigo-500" />
-                        <span>Líder: {evt.leaderName}</span>
-                      </span>
-                    </div>
-
-                    {/* Team Preview Roster Chips */}
-                    <div className="pt-1.5 flex flex-wrap items-center gap-1.5">
-                      <span className="text-[11px] font-bold text-slate-400 flex items-center space-x-1 mr-1">
-                        <Users className="w-3.5 h-3.5" />
-                        <span>Equipe ({evt.members.length}):</span>
-                      </span>
-                      {evt.members.map((mem) => {
-                        const statusDotColor = 
-                          mem.status === 'CONFIRMED' ? 'bg-emerald-500' :
-                          mem.status === 'DECLINED' ? 'bg-rose-500' : 'bg-amber-400';
-                        
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                  {team.length > 0 && (
+                    <ul aria-label="Equipe" className="flex -space-x-1.5">
+                      {team.slice(0, 6).map(({ user, roles, status }) => {
+                        const label = `${user.name}, ${roles}: ${
+                          status === 'CONFIRMED' ? 'confirmado' : status === 'DECLINED' ? 'recusou' : 'pendente'
+                        }`;
                         return (
-                          <div 
-                            key={mem.id}
-                            className="inline-flex items-center space-x-1.5 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg px-2 py-0.5 text-[11px] text-slate-700"
-                            title={`${mem.user.name} - ${mem.instrument} (${mem.status === 'CONFIRMED' ? 'Confirmado' : mem.status === 'DECLINED' ? 'Recusou' : 'Pendente'})`}
+                          <li
+                            key={user.id}
+                            title={label}
+                            aria-label={label}
+                            className={`flex h-8 w-8 items-center justify-center overflow-hidden rounded-full border-2 bg-indigo-600 text-[10px] font-bold text-white ${
+                              status === 'CONFIRMED'
+                                ? 'border-emerald-500'
+                                : status === 'DECLINED'
+                                  ? 'border-rose-500'
+                                  : 'border-amber-400'
+                            }`}
                           >
-                            <span className={`w-2 h-2 rounded-full ${statusDotColor}`} />
-                            <span className="font-semibold">{mem.user.removedAt ? mem.user.name : mem.user.name.split(' ')[0]}</span>
-                            <span className="text-slate-400 font-normal">({mem.instrument.split(' ')[0]})</span>
-                          </div>
+                            {user.avatarUrl ? (
+                              <img src={user.avatarUrl} alt="" referrerPolicy="no-referrer" className="h-full w-full object-cover" />
+                            ) : (
+                              initials(user.name)
+                            )}
+                          </li>
                         );
                       })}
-                    </div>
-
-                    {/* Setlist Song Badges */}
-                    {evt.setlist.length > 0 && (
-                      <div className="pt-1 flex flex-wrap items-center gap-1.5 text-[11px]">
-                        <span className="font-bold text-slate-400 flex items-center space-x-1 mr-1">
-                          <Music className="w-3 h-3 text-indigo-500" />
-                          <span>Repertório ({evt.setlist.length}):</span>
-                        </span>
-                        {evt.setlist.map((item) => (
-                          <span 
-                            key={item.id}
-                            className="inline-flex flex-wrap items-center gap-1.5 bg-indigo-50 text-indigo-800 border border-indigo-100 rounded-lg py-0.5 pl-2 pr-0.5 font-medium"
-                          >
-                            <span>{item.song.title}</span>
-                            <span className="font-bold text-indigo-600 text-[10px]">[{formatKey(item.assignedKey)}]</span>
-                            <CifraClubButton song={item.song} className="py-0.5 text-[10px]" />
-                          </span>
-                        ))}
-                      </div>
-                    )}
-
-                  </div>
-
+                      {team.length > 6 && (
+                        <li className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-[10px] font-bold text-slate-700">
+                          +{team.length - 6}
+                        </li>
+                      )}
+                    </ul>
+                  )}
+                  <span
+                    className={`flex items-center gap-1 text-xs font-bold ${
+                      total && confirmed === total ? 'text-emerald-700' : 'text-slate-700'
+                    }`}
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    {total ? `${confirmed}/${total} confirmados` : 'Sem equipe'}
+                  </span>
+                  {declined > 0 && (
+                    <span className="text-xs font-bold text-rose-700">
+                      {declined} {declined === 1 ? 'recusa' : 'recusas'}
+                    </span>
+                  )}
+                  <span className="flex items-center gap-1 text-xs text-slate-500">
+                    <Music className="h-3.5 w-3.5" />
+                    {songs} {songs === 1 ? 'música' : 'músicas'}
+                  </span>
                 </div>
 
-                {/* Right side: Primary Action & Quick Tools */}
-                <div className="flex flex-col sm:flex-row lg:flex-col items-stretch sm:items-center lg:items-end justify-end gap-2 pt-3 lg:pt-0 border-t lg:border-t-0 border-slate-100 flex-shrink-0">
-                  
-                  {/* Big Primary Button */}
-                  <button
-                    onClick={() => onSelectEvent(evt)}
-                    className="flex items-center justify-center space-x-2 bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-xl text-xs font-bold shadow-xs transition touch-manipulation active:scale-95"
-                  >
-                    <Edit3 className="w-3.5 h-3.5" />
-                    <span>{readOnly ? 'Ver escala' : 'Gerenciar Escala'}</span>
-                  </button>
-
-                  {/* Secondary Tools Row */}
-                  <div className="flex items-center space-x-1.5 w-full sm:w-auto justify-end">
-                    
-                    {!readOnly && !(today && evt.date < today) && <button
+                <div className="relative z-10 mt-auto flex items-center justify-end gap-1.5 border-t border-slate-100 pt-3">
+                  {!readOnly && evt.date >= now && (
+                    <button
                       onClick={() => onPublishAndSendEmails(evt)}
-                      className="flex-1 sm:flex-initial flex items-center justify-center space-x-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition touch-manipulation"
+                      className="flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-700"
                       title="Enviar convites por e-mail para a equipe"
                     >
-                      <Send className="w-3.5 h-3.5" />
-                      <span>Convites</span>
-                    </button>}
-
-                    {/* Ver E-mail Preview */}
-                    {!readOnly && <button
-                      onClick={() => onPreviewEmail(evt)}
-                      className="flex items-center justify-center space-x-1 bg-white hover:bg-slate-50 text-slate-700 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-slate-200 transition shadow-xs touch-manipulation"
-                      title="Visualizar o template do e-mail"
-                    >
-                      <Eye className="w-3.5 h-3.5 text-slate-400" />
-                    </button>}
-
-                    {/* Share WhatsApp */}
-                    <button
-                      onClick={() => handleShareWhatsApp(evt)}
-                      className="flex-1 sm:flex-initial flex items-center justify-center space-x-1 bg-emerald-600 text-white hover:bg-emerald-700 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition shadow-xs touch-manipulation active:scale-95"
-                      title="Copiar e abrir mensagem formatada para o grupo do WhatsApp"
-                    >
-                      <Share2 className="w-3.5 h-3.5" />
-                      <span>{copiedId === evt.id ? 'Copiado!' : 'WhatsApp'}</span>
+                      <Send className="h-3.5 w-3.5" />
+                      Convites
                     </button>
-
-                    {/* Delete */}
-                    {!readOnly && <button
-                      onClick={() => onDeleteEvent(evt.id)}
-                      className="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition"
-                      title="Excluir evento"
+                  )}
+                  {!readOnly && (
+                    <button
+                      onClick={() => onPreviewEmail(evt)}
+                      aria-label="Ver o e-mail de convite"
+                      title="Ver o e-mail de convite"
+                      className="rounded-lg border border-slate-200 bg-white p-2 text-slate-600"
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>}
-
-                  </div>
-
+                      <Eye className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                  <button
+                    onClick={() => handleShareWhatsApp(evt)}
+                    className="flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-semibold text-white"
+                    title="Copiar e abrir mensagem formatada para o grupo do WhatsApp"
+                  >
+                    <Share2 className="h-3.5 w-3.5" />
+                    {copiedId === evt.id ? 'Copiado!' : 'WhatsApp'}
+                  </button>
+                  {!readOnly && (
+                    <button
+                      onClick={() => onDeleteEvent(evt.id)}
+                      aria-label="Excluir escala"
+                      title="Excluir escala"
+                      className="rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  )}
                 </div>
-
-              </div>
+              </li>
             );
-          })
-        )}
-      </div>
+          })}
+        </ul>
+      )}
 
     </div>
   );

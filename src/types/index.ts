@@ -79,6 +79,9 @@ export interface Song {
   spotifyUrl?: string;
   tags: string[];
   technicalNotes?: string;
+  /** Capa do álbum, só do CDN de imagens do Spotify. */
+  coverUrl?: string;
+  durationSeconds?: number;
   organizationId: string;
   /** Na nuvem, excluir do repertório é arquivar. */
   archivedAt?: string;

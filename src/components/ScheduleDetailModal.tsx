@@ -14,20 +14,15 @@ import {
   CheckCircle2, 
   Clock3, 
   XCircle, 
-  MoveUp, 
-  MoveDown,
   Info,
   ExternalLink,
   Sparkles,
   Phone,
   MessageSquare
 } from 'lucide-react';
-import { WorshipEvent, User, Song, InstrumentType, AttendanceStatus, SetlistSong, ScheduleMember, AvailabilityPeriod } from '../types';
-import { formatKey } from '../services/musicKeys';
+import { WorshipEvent, User, Song, InstrumentType, AttendanceStatus, ScheduleMember, AvailabilityPeriod } from '../types';
 import { formatDate } from '../services/dates';
-import { KeyOptions } from './KeyOptions';
-import { safeHttpUrl } from '../services/cifraClub';
-import { CifraClubButton } from './CifraClubButton';
+import { SetlistEditor } from './SetlistEditor';
 import { AutoScheduleModal } from './AutoScheduleModal';
 import { canSuggestFor } from '../services/autoSchedule';
 
@@ -109,12 +104,6 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
   // New member form state
   const [selectedUserId, setSelectedUserId] = useState<string>(allUsers[0]?.id || '');
   const [selectedInstrument, setSelectedInstrument] = useState<InstrumentType>('Vocal Líder');
-
-  // New song form state
-  const [selectedSongId, setSelectedSongId] = useState<string>(allSongs[0]?.id || '');
-  const [selectedSongKey, setSelectedSongKey] = useState<string>(allSongs[0]?.defaultKey || 'G');
-  const [selectedSingerId, setSelectedSingerId] = useState<string>('');
-  const [songCustomNote, setSongCustomNote] = useState<string>('');
 
   const [suggesting, setSuggesting] = useState(false);
   // Sugestão só para rascunho que ainda não começou.
@@ -228,58 +217,6 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
         }
         return m;
       }),
-    };
-    onSaveEvent(updated);
-  };
-
-  // Add Song to Setlist
-  const handleAddSong = () => {
-    const song = allSongs.find(s => s.id === selectedSongId);
-    if (!song) return;
-
-    const newSetlistSong: SetlistSong = {
-      id: newId('set'),
-      songId: song.id,
-      song: song,
-      assignedKey: selectedSongKey || song.defaultKey,
-      leadSingerId: selectedSingerId || undefined,
-      order: currentEvent.setlist.length + 1,
-      customNotes: songCustomNote || undefined,
-    };
-
-    const updated = {
-      ...currentEvent,
-      setlist: [...currentEvent.setlist, newSetlistSong],
-    };
-    onSaveEvent(updated);
-    setSongCustomNote('');
-  };
-
-  // Remove Song
-  const handleRemoveSong = (setlistId: string) => {
-    const remaining = currentEvent.setlist.filter(s => s.id !== setlistId);
-    const reordered = remaining.map((s, idx) => ({ ...s, order: idx + 1 }));
-    const updated = {
-      ...currentEvent,
-      setlist: reordered,
-    };
-    onSaveEvent(updated);
-  };
-
-  // Move Song Up/Down
-  const handleMoveSong = (index: number, direction: 'up' | 'down') => {
-    const list = [...currentEvent.setlist];
-    const targetIndex = direction === 'up' ? index - 1 : index + 1;
-    if (targetIndex < 0 || targetIndex >= list.length) return;
-
-    const temp = list[index];
-    list[index] = list[targetIndex];
-    list[targetIndex] = temp;
-
-    const reordered = list.map((s, idx) => ({ ...s, order: idx + 1 }));
-    const updated = {
-      ...currentEvent,
-      setlist: reordered,
     };
     onSaveEvent(updated);
   };
@@ -674,180 +611,12 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
 
           {/* TAB 2: SETLIST / REPERTOIRE BUILDER */}
           {activeTab === 'setlist' && (
-            <div className="space-y-4">
-              
-              {/* Add Song to Setlist */}
-              <div hidden={readOnly} className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3 shadow-xs">
-                <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center space-x-1.5">
-                  <Plus className="w-4 h-4 text-indigo-600" />
-                  <span>Adicionar Música ao Repertório</span>
-                </h4>
-
-                <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
-                  
-                  {/* Select Song */}
-                  <div className="sm:col-span-5">
-                    <label className="block text-xs font-semibold text-slate-600 mb-1">
-                      Música do Catálogo
-                    </label>
-                    <select
-                      value={selectedSongId}
-                      onChange={(e) => {
-                        setSelectedSongId(e.target.value);
-                        const song = allSongs.find(s => s.id === e.target.value);
-                        if (song) setSelectedSongKey(song.defaultKey);
-                      }}
-                      className="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
-                    >
-                      {allSongs.map(song => (
-                        <option key={song.id} value={song.id}>
-                          {song.title} - {song.artist} (Tom padrão: {formatKey(song.defaultKey)})
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  {/* Assigned Key */}
-                  <div className="sm:col-span-2">
-                    <label className="block text-xs font-semibold text-slate-600 mb-1">
-                      Tom no Culto
-                    </label>
-                    <select
-                      value={selectedSongKey}
-                      onChange={(e) => setSelectedSongKey(e.target.value)}
-                      className="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 font-bold text-indigo-700"
-                    >
-                      <KeyOptions current={selectedSongKey} />
-                    </select>
-                    <p className="mt-1 text-[11px] text-slate-500">{formatKey(selectedSongKey)}</p>
-                  </div>
-
-                  {/* Lead Singer */}
-                  <div className="sm:col-span-3">
-                    <label className="block text-xs font-semibold text-slate-600 mb-1">
-                      Vocal Principal / Solo
-                    </label>
-                    <select
-                      value={selectedSingerId}
-                      onChange={(e) => setSelectedSingerId(e.target.value)}
-                      className="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
-                    >
-                      <option value="">(Líder de Louvor)</option>
-                      {currentEvent.members
-                        .filter(m => m.instrument.toLowerCase().includes('vocal') && !m.user.removedAt)
-                        .map(m => (
-                          <option key={m.userId} value={m.userId}>
-                            {m.user.name} ({m.instrument})
-                          </option>
-                        ))}
-                    </select>
-                  </div>
-
-                  {/* Add Button */}
-                  <div className="sm:col-span-2">
-                    <button
-                      onClick={handleAddSong}
-                      className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-3 py-2 rounded-lg text-xs transition shadow-xs touch-manipulation active:scale-95"
-                    >
-                      Adicionar
-                    </button>
-                  </div>
-
-                </div>
-
-                {/* Optional Note for this song */}
-                <div>
-                  <input
-                    type="text"
-                    placeholder="Instruções de dinâmica para a banda (ex: Entrar suave com violão e piano, ponte explosiva)..."
-                    value={songCustomNote}
-                    onChange={(e) => setSongCustomNote(e.target.value)}
-                    className="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
-                  />
-                </div>
-              </div>
-
-              {/* Setlist List */}
-              <div className="space-y-2">
-                <h4 className="text-xs font-bold text-slate-600 uppercase tracking-wider">
-                  Músicas em Ordem de Execução ({currentEvent.setlist.length})
-                </h4>
-
-                {currentEvent.setlist.length === 0 && (
-                  <p className="text-xs text-slate-400 italic p-6 text-center border border-dashed border-slate-200 rounded-xl bg-slate-50">
-                    Nenhuma música adicionada ao repertório deste culto ainda.
-                  </p>
-                )}
-
-                {currentEvent.setlist.map((item, idx) => (
-                  <div
-                    key={item.id}
-                    className="bg-white border border-slate-200 rounded-xl p-3.5 flex items-center justify-between gap-3 hover:border-indigo-200 shadow-xs transition"
-                  >
-                    <div className="flex items-center space-x-3">
-                      <span className="w-7 h-7 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs font-extrabold flex items-center justify-center flex-shrink-0">
-                        {item.order}
-                      </span>
-                      <div>
-                        <div className="flex flex-wrap items-center gap-2">
-                          <h5 className="text-xs font-bold text-slate-900">{item.song.title}</h5>
-                          <span className="text-xs text-slate-500">&bull; {item.song.artist}</span>
-                          <span className="bg-indigo-50 text-indigo-700 text-xs font-bold px-2 py-0.5 rounded-md border border-indigo-200">
-                            Tom: {formatKey(item.assignedKey)}
-                          </span>
-                        </div>
-                        {item.customNotes && (
-                          <p className="text-xs text-slate-500 mt-1 italic">
-                            📝 {item.customNotes}
-                          </p>
-                        )}
-                        <div className="flex flex-wrap items-center gap-3 text-xs mt-1.5">
-                          <CifraClubButton song={item.song} />
-                          {safeHttpUrl(item.song.youtubeUrl) && (
-                            <a
-                              href={safeHttpUrl(item.song.youtubeUrl)}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="text-rose-700 font-semibold hover:underline flex items-center space-x-1"
-                            >
-                              <span>▶ YouTube</span>
-                            </a>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Order & Remove Controls */}
-                    <div className={readOnly ? 'hidden' : 'flex items-center space-x-1'}>
-                      <button
-                        onClick={() => handleMoveSong(idx, 'up')}
-                        disabled={idx === 0}
-                        className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 disabled:opacity-30 transition"
-                        title="Subir música"
-                      >
-                        <MoveUp className="w-4 h-4" />
-                      </button>
-                      <button
-                        onClick={() => handleMoveSong(idx, 'down')}
-                        disabled={idx === currentEvent.setlist.length - 1}
-                        className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 disabled:opacity-30 transition"
-                        title="Descer música"
-                      >
-                        <MoveDown className="w-4 h-4" />
-                      </button>
-                      <button
-                        onClick={() => handleRemoveSong(item.id)}
-                        className="p-1.5 rounded-lg hover:bg-rose-50 text-slate-400 hover:text-rose-600 transition"
-                        title="Remover do repertório"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-            </div>
+            <SetlistEditor
+              event={currentEvent}
+              allSongs={allSongs}
+              readOnly={readOnly}
+              onChange={(setlist) => onSaveEvent({ ...currentEvent, setlist })}
+            />
           )}
 
           {/* TAB 3: GENERAL INFO & NOTES */}

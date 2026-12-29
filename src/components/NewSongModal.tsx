@@ -5,6 +5,7 @@ import { Song } from '../types';
 import { formatKey } from '../services/musicKeys';
 import { KeyOptions } from './KeyOptions';
 import { safeCifraClubUrl, safeHttpUrl } from '../services/cifraClub';
+import { formatDuration, parseDuration } from '../services/songMedia';
 
 interface NewSongModalProps {
   onClose: () => void;
@@ -24,7 +25,7 @@ export const NewSongModal: React.FC<NewSongModalProps> = ({
   const [title, setTitle] = useState(song?.title ?? '');
   const [artist, setArtist] = useState(song?.artist ?? '');
   const [defaultKey, setDefaultKey] = useState(song?.defaultKey ?? 'G');
-  const [bpm, setBpm] = useState<number | ''>(song ? song.bpm ?? '' : 72);
+  const [bpm, setBpm] = useState<number | ''>(song?.bpm ?? '');
   const [timeSignature, setTimeSignature] = useState(song ? song.timeSignature ?? '' : '4/4');
   const [cifraClubUrl, setCifraClubUrl] = useState(song?.cifraClubUrl ?? '');
   const [youtubeUrl, setYoutubeUrl] = useState(song?.youtubeUrl ?? '');
@@ -32,6 +33,7 @@ export const NewSongModal: React.FC<NewSongModalProps> = ({
   const [tagsInput, setTagsInput] = useState(song ? song.tags.join(', ') : 'Adoração, Congregacional');
   const [technicalNotes, setTechnicalNotes] = useState(song?.technicalNotes ?? '');
 
+  const [duration, setDuration] = useState(song?.durationSeconds ? formatDuration(song.durationSeconds) : '');
   const [saving, setSaving] = useState(false);
   const cifraInputRef = useRef<HTMLInputElement>(null);
   // Campo vazio remove o link; preenchido com outro site impede salvar, para não apagar nada sem aviso.
@@ -55,6 +57,12 @@ export const NewSongModal: React.FC<NewSongModalProps> = ({
       return;
     }
 
+    const durationSeconds = parseDuration(duration);
+    if (duration.trim() && !durationSeconds) {
+      alert('Informe a duração em minutos e segundos, por exemplo 4:30.');
+      return;
+    }
+
     const tags = tagsInput.split(',').map(t => t.trim()).filter(Boolean);
 
     const saved: Song = {
@@ -70,6 +78,8 @@ export const NewSongModal: React.FC<NewSongModalProps> = ({
       spotifyUrl: safeHttpUrl(spotifyUrl),
       tags: tags.length > 0 || song ? tags : ['Adoração'],
       technicalNotes: technicalNotes.trim() || undefined,
+      coverUrl: song?.coverUrl,
+      durationSeconds,
       updatedAt: new Date().toISOString(),
     };
 
@@ -128,7 +138,7 @@ export const NewSongModal: React.FC<NewSongModalProps> = ({
             </div>
           </div>
 
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div>
               <label className="block font-bold text-slate-700 mb-1">Tom Original *</label>
               <select
@@ -159,6 +169,19 @@ export const NewSongModal: React.FC<NewSongModalProps> = ({
                 value={timeSignature}
                 onChange={(e) => setTimeSignature(e.target.value)}
                 placeholder="4/4, 6/8, 3/4"
+                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 placeholder-slate-400 focus:outline-none focus:border-indigo-500"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="song-duration" className="block font-bold text-slate-700 mb-1">Duração</label>
+              <input
+                id="song-duration"
+                type="text"
+                inputMode="numeric"
+                value={duration}
+                onChange={(e) => setDuration(e.target.value)}
+                placeholder="Ex: 4:30"
                 className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 placeholder-slate-400 focus:outline-none focus:border-indigo-500"
               />
             </div>

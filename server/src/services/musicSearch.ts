@@ -74,6 +74,7 @@ export class MusicSearchService {
       artist: track.artist,
       album: track.album,
       cover: track.cover,
+      duration_ms: track.durationMs,
       spotify: {
         id: track.id,
         url: track.url,

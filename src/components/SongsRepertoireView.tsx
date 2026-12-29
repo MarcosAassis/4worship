@@ -4,12 +4,17 @@ import {
   Search, 
   Plus, 
   Pencil,
-  Trash2
+  Trash2,
+  AudioLines,
+  Guitar,
+  Youtube,
 } from 'lucide-react';
 import { Song } from '../types';
 import { canonicalKey, formatKey } from '../services/musicKeys';
+import { formatDuration, searchText } from '../services/songMedia';
+import { SongCover } from './SongCover';
 import { KeyOptions } from './KeyOptions';
-import { safeCifraClubUrl, safeHttpUrl } from '../services/cifraClub';
+import { cifraClubLink, safeHttpUrl } from '../services/cifraClub';
 import { CifraClubButton } from './CifraClubButton';
 import { MusicDiscoverySearch } from './MusicDiscoverySearch';
 
@@ -40,7 +45,9 @@ export const SongsRepertoireView: React.FC<SongsRepertoireViewProps> = ({
   const [selectedTag, setSelectedTag] = useState<string>('ALL');
   const [selectedKey, setSelectedKey] = useState<string>('ALL');
   
-  // Mobile active subtab: 'list' | 'preview'
+  const [showSearch, setShowSearch] = useState(false);
+
+  // No celular, a lista ou a ficha; no computador, as duas.
   const [mobileView, setMobileView] = useState<'list' | 'preview'>('list');
 
   // Música com os detalhes abertos
@@ -55,15 +62,8 @@ export const SongsRepertoireView: React.FC<SongsRepertoireViewProps> = ({
   const filteredSongs = songs.filter(song => {
     if (selectedTag !== 'ALL' && !song.tags.includes(selectedTag)) return false;
     if (selectedKey !== 'ALL' && canonicalKey(song.defaultKey) !== selectedKey) return false;
-    if (searchQuery) {
-      const q = searchQuery.toLowerCase();
-      return (
-        song.title.toLowerCase().includes(q) ||
-        song.artist.toLowerCase().includes(q) ||
-        song.tags.some(t => t.toLowerCase().includes(q))
-      );
-    }
-    return true;
+    const q = searchText(searchQuery);
+    return !q || [song.title, song.artist, ...song.tags].some((value) => searchText(value).includes(q));
   });
 
   const handleSelectSong = (song: Song) => {
@@ -75,63 +75,63 @@ export const SongsRepertoireView: React.FC<SongsRepertoireViewProps> = ({
     if (await onDeleteSong(song.id)) setMobileView('list');
   };
 
-  const links = selectedSong
+  /** Ícones dos links que a música tem; o Cifra Club sempre existe (sem link, pesquisa). */
+  const linkIcons = (song: Song) =>
+    [
+      { label: 'Abrir no Cifra Club', url: cifraClubLink(song), Icon: Guitar, color: 'text-amber-700' },
+      { label: 'Abrir no YouTube', url: safeHttpUrl(song.youtubeUrl), Icon: Youtube, color: 'text-rose-700' },
+      { label: 'Abrir no Spotify', url: safeHttpUrl(song.spotifyUrl), Icon: AudioLines, color: 'text-emerald-700' },
+    ].filter((link) => link.url);
+
+  const facts = selectedSong
     ? [
-        { label: 'YouTube', url: safeHttpUrl(selectedSong.youtubeUrl) },
-        { label: 'Spotify', url: safeHttpUrl(selectedSong.spotifyUrl) },
-      ]
+        { label: 'Tom original', value: selectedSong.defaultKey },
+        { label: 'BPM', value: selectedSong.bpm },
+        { label: 'Duração', value: selectedSong.durationSeconds && formatDuration(selectedSong.durationSeconds) },
+        { label: 'Compasso', value: selectedSong.timeSignature },
+      ].filter((fact) => fact.value)
     : [];
+  const youtube = safeHttpUrl(selectedSong?.youtubeUrl);
+  const spotify = safeHttpUrl(selectedSong?.spotifyUrl);
+  const linkButton =
+    'inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-bold transition';
 
   return (
     <div className="mx-auto max-w-6xl space-y-4">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div className="flex items-center justify-between gap-3">
         <div className="md:hidden">
           <h2 className="text-lg font-extrabold text-slate-900 tracking-tight">Repertório</h2>
           <p className="text-slate-500 text-xs mt-0.5">{songs.length} músicas</p>
         </div>
 
         {!readOnly && (
-        <button
-          onClick={onOpenNewSong}
-          className="flex items-center justify-center space-x-2 bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-xl text-xs font-bold shadow-sm shadow-indigo-200 transition w-full sm:w-auto sm:ml-auto"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Nova música</span>
-        </button>
+          <div className="ml-auto flex items-center gap-2">
+            <button
+              type="button"
+              aria-expanded={showSearch}
+              onClick={() => setShowSearch(!showSearch)}
+              className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 shadow-xs"
+            >
+              <Search className="w-4 h-4" />
+              {showSearch ? 'Fechar busca' : 'Buscar online'}
+            </button>
+            {/* Flutuante: fica à mão mesmo no fim de um repertório longo. */}
+            <button
+              type="button"
+              onClick={onOpenNewSong}
+              aria-label="Nova música"
+              className="fixed bottom-20 right-4 z-30 flex items-center gap-1.5 rounded-full bg-indigo-600 px-4 py-3 text-sm font-bold text-white shadow-lg hover:bg-indigo-700 md:bottom-6 md:right-8"
+            >
+              <Plus className="w-4 h-4" />
+              Música
+            </button>
+          </div>
         )}
       </div>
 
-      {!readOnly && (
-        <MusicDiscoverySearch
-          songs={songs}
-          organizationId={organizationId}
-          onAddSong={onSaveSong}
-        />
+      {!readOnly && showSearch && (
+        <MusicDiscoverySearch songs={songs} organizationId={organizationId} onAddSong={onSaveSong} />
       )}
-
-      {/* Mobile Switcher (lista ou detalhes) */}
-      <div className="lg:hidden flex rounded-xl bg-slate-100 p-1 border border-slate-200 text-xs">
-        <button
-          onClick={() => setMobileView('list')}
-          className={`flex-1 py-2 text-center font-bold rounded-lg transition ${
-            mobileView === 'list'
-              ? 'bg-white text-indigo-700 shadow-xs'
-              : 'text-slate-600'
-          }`}
-        >
-          📋 Lista ({filteredSongs.length})
-        </button>
-        <button
-          onClick={() => setMobileView('preview')}
-          className={`flex-1 py-2 text-center font-bold rounded-lg transition ${
-            mobileView === 'preview'
-              ? 'bg-white text-indigo-700 shadow-xs'
-              : 'text-slate-600'
-          }`}
-        >
-          🎵 {selectedSong ? `Música (${selectedSong.title.split(' ')[0]})` : 'Detalhes'}
-        </button>
-      </div>
 
       {/* Search & Filters */}
       <div className={`${mobileView === 'list' ? 'block' : 'hidden lg:block'} bg-white p-3 rounded-xl border border-slate-200 shadow-xs space-y-2.5`}>
@@ -176,60 +176,55 @@ export const SongsRepertoireView: React.FC<SongsRepertoireViewProps> = ({
       </div>
 
       {/* Main Split Grid: catálogo à esquerda, detalhes à direita */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 pb-16">
         
         {/* Songs List */}
         <div className={`${mobileView === 'list' ? 'block' : 'hidden lg:block'} lg:col-span-5 space-y-2.5`}>
-          {filteredSongs.map(song => {
-            const isSelected = selectedSong?.id === song.id;
-            return (
-              <div
-                key={song.id}
-                onClick={() => handleSelectSong(song)}
-                className={`p-3.5 rounded-2xl border transition cursor-pointer relative touch-manipulation active:scale-[0.99] ${
-                  isSelected
-                    ? 'bg-indigo-50/70 border-indigo-500 shadow-sm'
-                    : 'bg-white border-slate-200/90 hover:border-slate-300 shadow-xs'
-                }`}
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <h4 className="text-sm font-bold text-slate-900 group-hover:text-indigo-600">
-                      {song.title}
-                    </h4>
-                    <p className="text-xs text-slate-500 mt-0.5">{song.artist}</p>
-                  </div>
-
-                  <span className="shrink-0 bg-indigo-50 text-indigo-800 border border-indigo-200 text-[11px] font-black px-2 py-1 rounded-lg">
-                    {formatKey(song.defaultKey)}
-                  </span>
+          {filteredSongs.map((song) => (
+            <div
+              key={song.id}
+              className={`relative flex items-center gap-3 rounded-2xl border p-2.5 shadow-xs transition ${
+                selectedSong?.id === song.id
+                  ? 'bg-indigo-50 border-indigo-500'
+                  : 'bg-white border-slate-200 hover:border-indigo-300'
+              }`}
+            >
+              <SongCover song={song} />
+              <div className="min-w-0 flex-1">
+                <h4 className="text-sm font-bold text-slate-900">
+                  <button
+                    type="button"
+                    onClick={() => handleSelectSong(song)}
+                    className="block w-full truncate text-left after:absolute after:inset-0 after:rounded-2xl"
+                  >
+                    {song.title}
+                  </button>
+                </h4>
+                <p className="truncate text-xs text-slate-500">{song.artist}</p>
+                <div className="relative z-10 -ml-1.5 mt-0.5 flex w-fit items-center">
+                  {linkIcons(song).map(({ label, url, Icon, color }) => (
+                    <a
+                      key={label}
+                      href={url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={`${label}: ${song.title}`}
+                      title={label}
+                      className={`rounded-lg p-1.5 hover:bg-slate-100 ${color}`}
+                    >
+                      <Icon className="h-4 w-4" />
+                    </a>
+                  ))}
                 </div>
-
-                <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 mt-2.5 pt-2 border-t border-slate-100">
-                  {song.bpm && <span>BPM: <strong className="text-slate-700">{song.bpm}</strong></span>}
-                  {song.timeSignature && <span>Compasso: <strong className="text-slate-700">{song.timeSignature}</strong></span>}
-                  
-                  {song.youtubeUrl && (
-                    <span className="text-rose-700 font-bold">▶ Vídeo</span>
-                  )}
-                  <CifraClubButton song={song} className="ml-auto" />
-                </div>
-
-                {song.tags.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5 mt-2">
-                    {song.tags.map(tag => (
-                      <span
-                        key={tag}
-                        className="bg-slate-100 text-slate-600 text-[10px] font-semibold px-2 py-0.5 rounded-md"
-                      >
-                        {tag}
-                      </span>
-                    ))}
-                  </div>
-                )}
               </div>
-            );
-          })}
+              <span
+                title={formatKey(song.defaultKey)}
+                className="shrink-0 rounded-lg border border-indigo-200 bg-indigo-50 px-2 py-1 text-xs font-black text-indigo-800"
+              >
+                {song.defaultKey}
+              </span>
+            </div>
+          ))}
 
           {filteredSongs.length === 0 && (
             <div className="p-8 text-center border border-dashed border-slate-300 rounded-2xl bg-white space-y-2">
@@ -263,58 +258,56 @@ export const SongsRepertoireView: React.FC<SongsRepertoireViewProps> = ({
               </div>
 
               {/* Ficha da música */}
-              <div className="border-b border-slate-100 pb-3.5">
-                <h3 className="text-lg font-bold text-slate-900 break-words">{selectedSong.title}</h3>
-                <p className="text-xs text-slate-500 font-medium break-words">{selectedSong.artist}</p>
+              <div className="flex items-center gap-3">
+                <SongCover song={selectedSong} className="h-20 w-20" />
+                <div className="min-w-0">
+                  <h3 className="text-lg font-bold text-slate-900 break-words">{selectedSong.title}</h3>
+                  <p className="text-xs text-slate-500 font-medium break-words">{selectedSong.artist}</p>
+                </div>
               </div>
 
-              <dl className="grid grid-cols-2 gap-3 text-xs">
-                <div className="col-span-2 sm:col-span-1">
-                  <dt className="font-semibold text-slate-500">Tom original</dt>
-                  <dd className="mt-0.5 font-bold text-indigo-700">{formatKey(selectedSong.defaultKey)}</dd>
-                </div>
-                <div>
-                  <dt className="font-semibold text-slate-500">BPM</dt>
-                  <dd className="mt-0.5 text-slate-800">{selectedSong.bpm ?? 'Não informado'}</dd>
-                </div>
-                <div>
-                  <dt className="font-semibold text-slate-500">Compasso</dt>
-                  <dd className="mt-0.5 text-slate-800">{selectedSong.timeSignature || 'Não informado'}</dd>
-                </div>
-                <div className="col-span-2 sm:col-span-1">
-                  <dt className="font-semibold text-slate-500">Tags</dt>
-                  <dd className="mt-0.5 text-slate-800">{selectedSong.tags.join(', ') || 'Nenhuma'}</dd>
-                </div>
-                <div className="col-span-2">
-                  <dt className="font-semibold text-slate-500">Observações de arranjo</dt>
-                  <dd className="mt-0.5 whitespace-pre-wrap break-words leading-relaxed text-slate-800">
-                    {selectedSong.technicalNotes || 'Nenhuma'}
-                  </dd>
-                </div>
-                <div className="col-span-2">
-                  <dt className="font-semibold text-slate-500">Cifra Club</dt>
-                  <dd className="mt-1 space-y-1">
-                    <CifraClubButton song={selectedSong} className="px-3 py-1.5 text-xs" />
-                    <p className="break-all text-[11px] text-slate-500">
-                      {safeCifraClubUrl(selectedSong.cifraClubUrl) ?? 'Sem link cadastrado: o botão pesquisa a música.'}
-                    </p>
-                  </dd>
-                </div>
-                {links.map((link) => (
-                  <div key={link.label} className="col-span-2">
-                    <dt className="font-semibold text-slate-500">{link.label}</dt>
-                    <dd className="mt-0.5">
-                      {link.url ? (
-                        <a href={link.url} target="_blank" rel="noreferrer" className="break-all text-indigo-700 underline">
-                          {link.url}
-                        </a>
-                      ) : (
-                        <span className="text-slate-800">Não informado</span>
-                      )}
-                    </dd>
+              <dl className="flex flex-wrap gap-2">
+                {facts.map((fact) => (
+                  <div key={fact.label} className="min-w-20 flex-1 rounded-xl border border-indigo-100 bg-indigo-50 px-3 py-2">
+                    <dt className="text-[11px] font-semibold text-slate-600">{fact.label}</dt>
+                    <dd className="text-xl font-black text-indigo-700">{fact.value}</dd>
                   </div>
                 ))}
               </dl>
+              <p className="text-[11px] text-slate-500">Tom: {formatKey(selectedSong.defaultKey)}</p>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <CifraClubButton song={selectedSong} className="px-3 py-1.5 text-xs" />
+                {youtube && (
+                  <a href={youtube} target="_blank" rel="noreferrer" className={`${linkButton} border-rose-200 bg-rose-50 text-rose-700`}>
+                    <Youtube className="h-3.5 w-3.5" /> YouTube
+                  </a>
+                )}
+                {spotify && (
+                  <a href={spotify} target="_blank" rel="noreferrer" className={`${linkButton} border-emerald-200 bg-emerald-50 text-emerald-700`}>
+                    <AudioLines className="h-3.5 w-3.5" /> Spotify
+                  </a>
+                )}
+              </div>
+
+              {(selectedSong.tags.length > 0 || selectedSong.technicalNotes) && (
+                <dl className="space-y-3 border-t border-slate-100 pt-3 text-xs">
+                  {selectedSong.tags.length > 0 && (
+                    <div>
+                      <dt className="font-semibold text-slate-500">Tags</dt>
+                      <dd className="mt-0.5 text-slate-800">{selectedSong.tags.join(', ')}</dd>
+                    </div>
+                  )}
+                  {selectedSong.technicalNotes && (
+                    <div>
+                      <dt className="font-semibold text-slate-500">Observações de arranjo</dt>
+                      <dd className="mt-0.5 whitespace-pre-wrap break-words leading-relaxed text-slate-800">
+                        {selectedSong.technicalNotes}
+                      </dd>
+                    </div>
+                  )}
+                </dl>
+              )}
 
               {canManage && (
                 <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3.5">

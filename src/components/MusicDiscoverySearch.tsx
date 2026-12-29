@@ -4,6 +4,7 @@ import { ExternalLink, Loader2, Plus, Search, Youtube } from 'lucide-react';
 import { Song } from '../types';
 import { MusicSearchHealth, UnifiedMusicResult } from '../types/musicSearch';
 import { CifraClubButton } from './CifraClubButton';
+import { safeCoverUrl, toSeconds } from '../services/songMedia';
 import { MusicSearchApiError, fetchMusicSearchHealth, searchUnifiedMusic } from '../services/musicSearchApi';
 
 interface MusicDiscoverySearchProps {
@@ -68,6 +69,8 @@ export const MusicDiscoverySearch: React.FC<MusicDiscoverySearchProps> = ({
       cifraClubUrl: item.cifra.url,
       youtubeUrl: item.youtube.url,
       spotifyUrl: item.spotify.url,
+      coverUrl: safeCoverUrl(item.cover),
+      durationSeconds: toSeconds(item.duration_ms),
       tags: ['Descoberta'],
       updatedAt: new Date().toISOString(),
     };
