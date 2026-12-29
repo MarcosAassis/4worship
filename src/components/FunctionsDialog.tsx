@@ -31,6 +31,8 @@ interface FunctionsDialogProps {
   /** Funções do cadastro da pessoa: aparecem primeiro. */
   own: InstrumentType[];
   initial: InstrumentType[];
+  /** Funções da pessoa no culto: se mudarem com a janela aberta, as marcas recomeçam. */
+  version: string;
   hint: string;
   /** Sem nada marcado: o texto do botão. Sem ele, confirmar fica desligado. */
   emptyLabel?: string;
@@ -43,8 +45,15 @@ interface FunctionsDialogProps {
  * computador. O <dialog> modal fica acima da janela da escala, prende o foco e fecha com Esc.
  * Vai para o <body> para Enter não enviar o formulário do culto.
  */
-export const FunctionsDialog: React.FC<FunctionsDialogProps> = ({ name, own, initial, hint, emptyLabel, onConfirm, onCancel }) => {
+export const FunctionsDialog: React.FC<FunctionsDialogProps> = ({ name, own, initial, version, hint, emptyLabel, onConfirm, onCancel }) => {
   const [marked, setMarked] = useState<InstrumentType[]>(initial);
+  const [seen, setSeen] = useState(version);
+  const [stale, setStale] = useState(false);
+  if (version !== seen) {
+    setSeen(version);
+    setMarked(initial);
+    setStale(true);
+  }
   const ref = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -107,6 +116,11 @@ export const FunctionsDialog: React.FC<FunctionsDialogProps> = ({ name, own, ini
         </button>
       </div>
       <div className="min-h-0 space-y-3 overflow-y-auto p-4">
+        {stale && (
+          <p role="alert" className="rounded-md border border-amber-200 bg-amber-50 px-2 py-1.5 text-[11px] font-semibold text-amber-800">
+            As funções desta pessoa mudaram enquanto a janela estava aberta. As marcas foram atualizadas: confira antes de confirmar.
+          </p>
+        )}
         {group('Funções da pessoa', own)}
         {group('Outras funções', others)}
       </div>

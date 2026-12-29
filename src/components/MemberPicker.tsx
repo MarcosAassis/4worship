@@ -7,6 +7,7 @@ import { initials, relativeDay, searchText } from '../services/songMedia';
 import {
   defaultInstrument,
   heldInstruments,
+  heldKey,
   RECENT_DAYS,
   servingSummary,
   unavailability,
@@ -79,9 +80,10 @@ export const MemberPicker: React.FC<MemberPickerProps> = ({ users, event, events
 
   const pick = (userId: string, instruments: InstrumentType[]) => {
     const others = chosen.filter((c) => c.userId !== userId);
+    const choice: Choice = { userId, instruments, base: heldKey(event, userId) };
     if (!instruments.length) onChange(others);
-    else if (others.length === chosen.length) onChange([...chosen, { userId, instruments }]);
-    else onChange(chosen.map((c) => (c.userId === userId ? { userId, instruments } : c)));
+    else if (others.length === chosen.length) onChange([...chosen, choice]);
+    else onChange(chosen.map((c) => (c.userId === userId ? choice : c)));
   };
   // Com uma função só e fora da escala não há o que perguntar: marca direto.
   const toggle = (user: User, held: InstrumentType[]) => {
@@ -200,6 +202,7 @@ export const MemberPicker: React.FC<MemberPickerProps> = ({ users, event, events
           name={edited.name}
           own={edited.instruments}
           initial={initialFor(edited, editedHeld)}
+          version={heldKey(event, edited.id)}
           hint={
             editedHeld.length
               ? `Já na escala: ${editedHeld.join(', ')}. Fica só com o que estiver marcado; vale depois de salvar.`

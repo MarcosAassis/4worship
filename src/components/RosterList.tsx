@@ -3,7 +3,7 @@ import { ExternalLink, Trash2 } from 'lucide-react';
 import type { AttendanceStatus, InstrumentType, ScheduleMember, User, WorshipEvent } from '../types';
 import { initials } from '../services/songMedia';
 import { formatDate, hasStarted } from '../services/dates';
-import { applyChoices, changeWarnings, functionChangeText, heldInstruments, unavailability } from '../services/roster';
+import { applyChoices, changeWarnings, functionChangeText, heldInstruments, heldKey, unavailability } from '../services/roster';
 import { FunctionsButton, FunctionsDialog } from './FunctionsDialog';
 import { memberIds } from './AddMembers';
 
@@ -49,7 +49,13 @@ export const RosterList: React.FC<RosterListProps> = ({
     onChange(members.map((m) => (m.id === id ? { ...m, ...changes } : m)));
 
   /** Pessoa com a janela de funções aberta. */
-  const [editing, setEditing] = useState<string | null>(null);
+  const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
+  /** Quem saiu da escala com a janela aberta: ela fecha e não reabre se a pessoa voltar. */
+  const [left, setLeft] = useState('');
+  if (editing && !members.some((m) => m.userId === editing.id)) {
+    setEditing(null);
+    setLeft(editing.name);
+  }
 
   // As funções marcadas passam a ser as da pessoa; a linha trocada é a mesma, e o link vale.
   const changeFunctions = (userId: string, instruments: InstrumentType[]) => {
@@ -84,6 +90,12 @@ export const RosterList: React.FC<RosterListProps> = ({
     <div className="space-y-2">
       <h4 className="text-xs font-bold uppercase tracking-wider text-slate-600">Equipe Escalada ({members.length})</h4>
 
+      {left && (
+        <p role="alert" className="rounded-md border border-amber-200 bg-amber-50 px-2 py-1.5 text-[11px] font-semibold text-amber-800">
+          {left} saiu da escala enquanto a janela estava aberta. Nada foi alterado.
+        </p>
+      )}
+
       {!members.length && (
         <p className="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-6 text-center text-xs italic text-slate-500">
           Ninguém escalado ainda.
@@ -114,7 +126,10 @@ export const RosterList: React.FC<RosterListProps> = ({
               </div>
 
               {editable ? (
-                <FunctionsButton name={name} instruments={held} onClick={() => setEditing(userId)} />
+                <FunctionsButton name={name} instruments={held} onClick={() => {
+                  setLeft('');
+                  setEditing({ id: userId, name });
+                }} />
               ) : (
                 !several && (
                   <span className="inline-block rounded-md border border-slate-200 bg-slate-100 px-2 py-1 font-semibold text-slate-800">
@@ -219,14 +234,16 @@ export const RosterList: React.FC<RosterListProps> = ({
         })}
       </ul>
 
-      {members.some((m) => m.userId === editing) && (() => {
-        const user = users.find((u) => u.id === editing)!;
+      {editing && (() => {
+        const user = users.find((u) => u.id === editing.id);
+        if (!user) return null;
         return (
           <FunctionsDialog
             key={user.id}
             name={user.name}
             own={user.instruments}
             initial={heldInstruments(event, user.id)}
+            version={heldKey(event, user.id)}
             hint="Fica só com o que estiver marcado. Marque mais de uma só se a pessoa for servir em todas."
             onConfirm={(instruments) => changeFunctions(user.id, instruments)}
             onCancel={() => setEditing(null)}

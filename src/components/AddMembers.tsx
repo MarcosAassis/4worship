@@ -3,7 +3,7 @@ import { Check, Plus } from 'lucide-react';
 import type { ScheduleMember, User, WorshipEvent } from '../types';
 import { newId } from '../services/ids';
 import { hasStarted } from '../services/dates';
-import { applyChoices, changeWarnings, unavailability, type Choice } from '../services/roster';
+import { applyChoices, changeWarnings, currentChoices, unavailability, type Choice } from '../services/roster';
 import { MemberPicker } from './MemberPicker';
 
 interface AddMembersProps {
@@ -32,13 +32,20 @@ export const AddMembers: React.FC<AddMembersProps> = ({
   timeZone,
   onFunctionChanged,
 }) => {
-  const [chosen, setChosen] = useState<Choice[]>([]);
+  const [picked, setChosen] = useState<Choice[]>([]);
+  const [dropped, setDropped] = useState<string[]>([]);
   const [addedIds, setAddedIds] = useState<string[]>([]);
   const [changed, setChanged] = useState<ScheduleMember[]>([]);
   // Conta só o que continua na escala: se a gravação for recusada, o aviso some.
   const current: ScheduleMember[] = event.members;
   const added = new Set(current.filter((m) => addedIds.includes(m.id)).map((m) => m.userId)).size;
   const swapped = changed.filter((c) => current.some((m) => m.id === c.id && m.instrument === c.instrument)).length;
+
+  const chosen = currentChoices(picked, event);
+  if (chosen.length !== picked.length) {
+    setChosen(chosen);
+    setDropped(picked.filter((c) => !chosen.includes(c)).map((c) => users.find((u) => u.id === c.userId)?.name ?? ''));
+  }
 
   const started = hasStarted(event, timeZone);
   const members = applyChoices(chosen, users, event, memberIds, started);
@@ -76,6 +83,7 @@ export const AddMembers: React.FC<AddMembersProps> = ({
         chosen={chosen}
         onChange={(next) => {
           setChosen(next);
+          setDropped([]);
           setAddedIds([]);
           setChanged([]);
         }}
@@ -84,6 +92,11 @@ export const AddMembers: React.FC<AddMembersProps> = ({
       {conflicts > 0 && (
         <p className="text-[11px] font-semibold text-amber-800">
           {conflicts === 1 ? '1 pessoa marcada está indisponível.' : `${conflicts} pessoas marcadas estão indisponíveis.`}
+        </p>
+      )}
+      {dropped.length > 0 && (
+        <p role="status" className="text-[11px] font-semibold text-amber-800">
+          As funções de {dropped.join(', ')} mudaram: a escolha que não tinha sido salva foi descartada.
         </p>
       )}
       {added > 0 && (

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { InstrumentType, ScheduleMember, User, WorshipEvent } from '../types';
-import { changeFunction, changeWarnings, applyChoices, defaultInstrument, servingSummary, unavailability } from './roster';
+import { changeFunction, changeWarnings, applyChoices, currentChoices, heldKey, defaultInstrument, servingSummary, unavailability } from './roster';
 
 const user = (id: string, extra: Partial<User> = {}): User => ({
   id, name: id, email: '', phone: '', role: 'MUSICIAN', organizationId: 'o', instruments: ['Violão'],
@@ -88,4 +88,26 @@ test('avisos antes de perder confirmação, link ou substituição', () => {
   assert.deepEqual(changeWarnings([draft], [draft], { ...opts, openRequests: new Set([draft.id]) }), []);
   assert.match(changeWarnings([draft], [], { ...opts, openRequests: new Set([draft.id]) })[0], /substituição/);
   assert.equal(changeWarnings([{ ...draft, linkedAt: 'x' }], [], opts).length, 1);
+});
+
+test('falta registrada é citada antes de apagar', () => {
+  const missed = line('ana', 'Violão', { noShowAt: 'x' });
+  assert.match(changeWarnings([missed], [], { started: true, published: true })[0], /falta registrada/);
+});
+
+test('de duas para uma nova, reaproveita a linha com link, resposta ou falta', () => {
+  const ana = user('ana');
+  for (const extra of [{ linkedAt: 'x' }, { notifiedAt: 'x' }, { status: 'CONFIRMED' as const }, { noShowAt: 'x' }]) {
+    const from = event('t', '2027-01-03', [line('ana', 'Violão'), line('ana', 'Baixo', extra)]);
+    const next = applyChoices([{ userId: 'ana', instruments: ['Bateria'] }], [ana], from, ids, true);
+    assert.deepEqual(next.map((m) => [m.id, m.instrument]), [['ana-Baixo', 'Bateria']]);
+  }
+});
+
+test('escolha feita antes de a função mudar é descartada', () => {
+  const before = event('t', '2027-01-03', [line('ana', 'Violão')]);
+  const choice = { userId: 'ana', instruments: ['Violão' as const], base: heldKey(before, 'ana') };
+  assert.equal(currentChoices([choice], before).length, 1);
+  assert.equal(currentChoices([choice], event('t', '2027-01-03', [line('ana', 'Baixo')])).length, 0);
+  assert.equal(currentChoices([choice], event('t', '2027-01-03', [])).length, 0);
 });

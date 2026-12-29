@@ -8,10 +8,19 @@ export const RECENT_DAYS = 60;
 export interface Choice {
   userId: string;
   instruments: InstrumentType[];
+  /** `heldKey` da pessoa quando a escolha foi feita. */
+  base?: string;
 }
 
 export const heldInstruments = (event: WorshipEvent, userId: string): InstrumentType[] =>
   event.members.filter((m) => m.userId === userId).map((m) => m.instrument);
+
+/** Muda quando as funções da pessoa neste culto mudam. */
+export const heldKey = (event: WorshipEvent, userId: string) => heldInstruments(event, userId).sort().join('|');
+
+/** Escolhas ainda válidas: a feita antes de uma troca ou retirada desfaria a mudança. */
+export const currentChoices = (choices: Choice[], event: WorshipEvent) =>
+  choices.filter((c) => c.base === undefined || c.base === heldKey(event, c.userId));
 
 /**
  * Por que a pessoa não poderia servir neste culto. `detail` é o motivo escrito por ela e só existe
@@ -104,14 +113,21 @@ export function applyChoices(
     if (!user || !chosen.length) continue;
     const held = members.filter((m) => m.userId === userId);
     const missing = chosen.filter((i) => !held.some((m) => m.instrument === i));
-    let next = 0;
+    // Aproveita primeiro a linha que mais perderia se saísse: link, resposta, falta.
+    const weight = (m: ScheduleMember) =>
+      (m.notifiedAt || m.linkedAt ? 4 : 0) + (m.status !== 'PENDING' || m.respondedAt ? 2 : 0) + (m.noShowAt ? 1 : 0);
+    const reused = held
+      .filter((m) => !chosen.includes(m.instrument))
+      .sort((a, b) => weight(b) - weight(a))
+      .slice(0, missing.length);
     members = members.flatMap((m) => {
       if (m.userId !== userId || chosen.includes(m.instrument)) return [m];
-      return next < missing.length ? [changeFunction(m, missing[next++], started)] : [];
+      const index = reused.indexOf(m);
+      return index < 0 ? [] : [changeFunction(m, missing[index], started)];
     });
     members = [
       ...members,
-      ...missing.slice(next).map((instrument): ScheduleMember => ({ ...ids(), userId, user, instrument, status: 'PENDING' })),
+      ...missing.slice(reused.length).map((instrument): ScheduleMember => ({ ...ids(), userId, user, instrument, status: 'PENDING' })),
     ];
   }
   return members;
@@ -128,7 +144,8 @@ export function changeWarnings(
     const request = openRequests?.has(old.id) ? ' O pedido de substituição será cancelado.' : '';
     if (!now) {
       const loses = old.status !== 'PENDING' || old.noShowAt || old.notifiedAt || old.linkedAt || published || request;
-      return loses ? [`${old.user.name} deixa de ser ${old.instrument}: a resposta e o link dessa função se perdem.${request}`] : [];
+      const lost = old.noShowAt ? 'a resposta, o link e a falta registrada' : 'a resposta e o link';
+      return loses ? [`${old.user.name} deixa de ser ${old.instrument}: ${lost} dessa função se perdem.${request}`] : [];
     }
     if (now.instrument === old.instrument) return [];
     const again = !started && old.status !== 'PENDING' ? ' A presença volta para Pendente e será preciso confirmar de novo.' : '';
