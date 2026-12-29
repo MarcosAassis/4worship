@@ -23,6 +23,7 @@ import {
   type ListDiff,
 } from './diff';
 import { supabase } from './supabase';
+import { groupsMissing } from '../services/photo';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Row = any;
@@ -733,3 +734,111 @@ export async function deletePhoto(orgId: string, memberId: string) {
   await mustAffect(db().from('member_photos').delete().eq('member_id', memberId).select('member_id'));
   await removePhotoFiles(await photoFiles(orgId, memberId));
 }
+
+// ---------------------------------------------------------------- foto e aniversário em todos os grupos
+// Cada grupo tem a própria cópia, gravada pelo aparelho da pessoa nos cadastros dela.
+
+type Mine = { id: string; organization_id: string };
+
+const ownMembers = (userId: string) =>
+  run<Mine[]>(db().from('members').select('id, organization_id').eq('user_id', userId).order('created_at'));
+
+/** Uma gravação por vez: a cópia automática não repõe o que acabou de ser removido. */
+let profileQueue: Promise<unknown> = Promise.resolve();
+function inTurn<T>(task: () => Promise<T>): Promise<T> {
+  const result = profileQueue.then(task);
+  profileQueue = result.catch(() => undefined);
+  return result;
+}
+
+/** A pessoa enviou de novo: vale também onde o administrador tinha removido. Sem a 001500, não há o que apagar. */
+const forgetRemoval = (memberId: string, kind: 'photo' | 'birthday') =>
+  db().from('member_extra_removals').delete().eq('member_id', memberId).eq('kind', kind);
+
+/** Grava em todos os cadastros; uma recusa não impede os outros e é devolvida no fim. */
+async function inEveryGroup(userId: string, kind: 'photo' | 'birthday', save: (member: Mine) => Promise<void>) {
+  const failures: unknown[] = [];
+  for (const member of await ownMembers(userId)) {
+    try {
+      await save(member);
+      await forgetRemoval(member.id, kind);
+    } catch (failure) {
+      failures.push(failure);
+    }
+  }
+  if (failures.length) throw failures[0];
+}
+
+export const saveOwnPhoto = (userId: string, photo: Blob) =>
+  inTurn(() => inEveryGroup(userId, 'photo', (m) => savePhoto(m.organization_id, m.id, photo)));
+
+export const saveOwnBirthday = (userId: string, value: { day: number; month: number } | null) =>
+  inTurn(async () => {
+    if (value) return inEveryGroup(userId, 'birthday', (m) => saveBirthday(m.organization_id, m.id, value));
+    const ids = (await ownMembers(userId)).map((m) => m.id);
+    // Um comando só: sai de todos ou de nenhum.
+    await mustAffect(db().from('member_birthdays').delete().in('member_id', ids).select('member_id'));
+  });
+
+export const deleteOwnPhoto = (userId: string) =>
+  inTurn(async () => {
+    const mine = await ownMembers(userId);
+    await mustAffect(db().from('member_photos').delete().in('member_id', mine.map((m) => m.id)).select('member_id'));
+    for (const m of mine) await removePhotoFiles(await photoFiles(m.organization_id, m.id));
+  });
+
+/** Entre fotos de grupos diferentes (de antes desta versão), a enviada por último. */
+async function newestPhoto(rows: Row[]): Promise<string> {
+  if (rows.length === 1) return rows[0].path;
+  const dated = await Promise.all(
+    rows.map(async ({ path }) => {
+      const cut = path.lastIndexOf('/');
+      const { data } = await db().storage.from(PHOTOS).list(path.slice(0, cut));
+      return { path, at: data?.find((file) => file.name === path.slice(cut + 1))?.created_at ?? '' };
+    }),
+  );
+  return dated.sort((a, b) => b.at.localeCompare(a.at))[0].path;
+}
+
+/**
+ * Completa os grupos que ainda não têm a foto ou o aniversário (grupo novo, ou enviados antes).
+ * Só com a migração 001500, que diz onde o administrador removeu. Devolve true se gravou algo.
+ */
+export const syncProfile = (userId: string) =>
+  inTurn(async () => {
+    const mine = await ownMembers(userId);
+    if (mine.length < 2) return false;
+    const ids = mine.map((m) => m.id);
+    const removals = await run(db().from('member_extra_removals').select('member_id, kind').in('member_id', ids));
+    const [photos, birthdays] = await Promise.all([
+      run(db().from('member_photos').select('member_id, path').in('member_id', ids)),
+      run(db().from('member_birthdays').select('member_id, day, month').in('member_id', ids)),
+    ]);
+    const missing = (rows: Row[], kind: string) => {
+      const skip = removals.filter((r) => r.kind === kind).map((r) => r.member_id);
+      const targets = groupsMissing(ids, rows.map((r) => r.member_id), skip);
+      return mine.filter((m) => targets.includes(m.id));
+    };
+    let changed = false;
+    const copy = async (task: () => Promise<void>) => {
+      try {
+        await task();
+        changed = true;
+      } catch {
+        // Fica para a próxima vez.
+      }
+    };
+    const withoutPhoto = missing(photos, 'photo');
+    if (withoutPhoto.length) {
+      await copy(async () => {
+        const { data: file, error } = await db().storage.from(PHOTOS).download(await newestPhoto(photos));
+        if (error) throw error;
+        for (const m of withoutPhoto) await copy(() => savePhoto(m.organization_id, m.id, file));
+      });
+    }
+    for (const m of missing(birthdays, 'birthday')) {
+      const { day, month } = birthdays[0];
+      await copy(() => saveBirthday(m.organization_id, m.id, { day, month }));
+    }
+    return changed;
+  }).catch(() => false);

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { birthdayLabel, birthdaysIn, daysInMonth } from './birthdays';
 import { addTap, clampBpm, dueBeats, tapBpm } from './metronome';
-import { cropSquare } from './photo';
+import { cropSquare, groupsMissing } from './photo';
 import type { User } from '../types';
 
 const person = (name: string, day: number, month: number, removedAt?: string) =>
@@ -35,4 +35,9 @@ test('metrônomo agenda sem acumular erro e não dispara batidas atrasadas de um
 test('foto: quadrado central, sem ampliar', () => {
   assert.deepEqual(cropSquare(4000, 3000), { x: 500, y: 0, side: 3000, size: 512 });
   assert.deepEqual(cropSquare(100, 300), { x: 0, y: 100, side: 100, size: 100 });
+});
+
+test('foto e aniversário: completa só os grupos sem nada, e não onde o administrador removeu', () => {
+  assert.deepEqual(groupsMissing(['a', 'b', 'c'], ['a'], ['c']), ['b']);
+  assert.deepEqual(groupsMissing(['a', 'b'], [], []), []);
 });

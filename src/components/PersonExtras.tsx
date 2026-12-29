@@ -95,7 +95,7 @@ export const PersonPhoto: React.FC<{ member: User }> = ({ member }) => {
                 <Trash2 className="h-4 w-4 text-rose-600" /> Remover foto
               </button>
             )}
-            <p className="text-[11px] text-slate-500">Opcional. Só a sua equipe vê.</p>
+            <p className="text-[11px] text-slate-500">Opcional. Vale em todos os seus grupos; cada equipe vê só no próprio.</p>
             <Status busy={busy} error={error} />
           </div>
         </Sheet>
@@ -172,7 +172,7 @@ const BirthdaySheet: React.FC<{ member: User; own: boolean; group: GroupData; on
                 ))}
               </select>
             </div>
-            <p className="text-[11px] text-slate-500">Opcional, só dia e mês. A equipe vê.</p>
+            <p className="text-[11px] text-slate-500">Opcional, só dia e mês. Vale em todos os seus grupos; as equipes deles veem.</p>
           </>
         ) : (
           <p className="text-xs text-slate-600">{birthdayLabel(member.birthday!)}</p>

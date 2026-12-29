@@ -6,6 +6,10 @@ export const MAX_PHOTO_BYTES = 300 * 1024;
 const MAX_FILE_BYTES = 15 * 1024 * 1024;
 const TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
+/** Cadastros da pessoa a completar: há de onde copiar, falta neles e o administrador não removeu ali. */
+export const groupsMissing = (memberIds: string[], have: string[], removed: string[]) =>
+  have.length ? memberIds.filter((id) => !have.includes(id) && !removed.includes(id)) : [];
+
 /** Quadrado central da imagem e o lado final, sem ampliar. */
 export function cropSquare(width: number, height: number) {
   const side = Math.min(width, height);

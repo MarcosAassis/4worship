@@ -51,7 +51,9 @@ export const Privacy: React.FC = () => (
         Pessoas de outra igreja não veem os dados da sua. Dentro da equipe, os membros veem as escalas, o repertório, o
         cadastro dos colegas (inclusive e-mail e telefone) e as datas de indisponibilidade deles, mas não os
         motivos. A equipe também vê a sua foto, o dia do seu aniversário e os avisos; a foto e o aniversário só você
-        cadastra, e o administrador pode removê-los. Nada disso aparece no link de confirmação. Registros antigos de disponibilidade semanal continuam guardados, sem uso. Motivos de ausência e faltas de outras pessoas ficam visíveis apenas para a
+        cadastra, e o administrador pode removê-los. Eles valem em todos os ministérios em que você está, inclusive os
+        que entrar depois: cada um guarda a própria cópia, que só a equipe dele vê. O que o administrador remove sai
+        só daquele ministério, e anotamos isso para não repor sozinho. Nada disso aparece no link de confirmação. Registros antigos de disponibilidade semanal continuam guardados, sem uso. Motivos de ausência e faltas de outras pessoas ficam visíveis apenas para a
         liderança. Quem recebe um link de confirmação vê aquele culto e o repertório. Quem
         administra o serviço tem acesso técnico ao banco para manutenção e suporte.
       </p>
@@ -103,8 +105,8 @@ export const Privacy: React.FC = () => (
           'Mantidos sem o seu nome: presença, liderança e voz principal em cultos que já aconteceram, como “Conta excluída”.',
           'Os avisos que você publicou em equipes que já deixou continuam, sem o seu nome.',
           'Não são alterados: textos livres (observações e descrições), inclusive nomes digitados neles, nem cadastros sem conta feitos por outra igreja.',
-          'A foto pode ser removida a qualquer momento e é apagada ao sair da equipe, ser removido ou excluir a conta. Se a conexão falhar nesse momento, o arquivo, que a equipe deixa de ver, é apagado depois ou a pedido pelo contato acima.',
-          'O aniversário sai quando você o remove ou deixa a equipe. Ao sair da equipe, os avisos que você publicou continuam, como “Ex-integrante”.',
+          'A foto pode ser removida a qualquer momento (quando você remove, sai de todos os ministérios) e é apagada ao sair da equipe, ser removido ou excluir a conta. Se a conexão falhar nesse momento, o arquivo, que a equipe deixa de ver, é apagado depois ou a pedido pelo contato acima.',
+          'O aniversário sai quando você o remove (de todos os ministérios) ou deixa a equipe. Ao sair da equipe, os avisos que você publicou continuam, como “Ex-integrante”.',
           'O resumo (hash) do e-mail usado no limite de envio dura até cerca de 2 dias.',
           'Assinatura: apagar a igreja a cancela. Se quem paga deixar de ser administrador ou excluir a conta, a renovação é cancelada e pedimos ao Stripe a retirada do cartão e do e-mail. O Stripe mantém os registros de pagamento pelo prazo exigido por lei e pelas regras dele.',
           'O registro de erros dura cerca de 30 dias, sem identificar a conta; a limpeza automática dos textos pode não reconhecer nomes.',

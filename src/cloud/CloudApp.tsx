@@ -212,6 +212,12 @@ function Cloud() {
     if (userId) void api.cleanPhotoLeftovers();
   }, [userId, shownExtras]);
 
+  // Foto e aniversário da pessoa nos outros grupos dela: ao entrar, criar ou trocar de ministério.
+  const ownIds = memberships?.map((m) => m.memberId).join();
+  useEffect(() => {
+    if (userId && ownIds) void api.syncProfile(userId).then((changed) => changed && store.reload());
+  }, [userId, ownIds, orgId]);
+
   // Ministério da tela agora: o que ficou em andamento no anterior não aparece neste.
   const shownOrg = useRef(orgId);
   shownOrg.current = orgId;
@@ -926,9 +932,16 @@ function Cloud() {
       return store.commit(() => api.insertNotice(id, org.id, body));
     },
     deleteNotice: (id) => store.commit(() => api.deleteNotice(id)),
-    saveBirthday: (user, value) => store.commit(() => api.saveBirthday(org.id, user.id, value)),
+    // O que é da própria pessoa vale em todos os grupos; o que o administrador remove, só neste.
+    saveBirthday: (user, value) =>
+      store.commit(() =>
+        user.id === me.id ? api.saveOwnBirthday(session!.user.id, value) : api.saveBirthday(org.id, user.id, value),
+      ),
     savePhoto: (user, photo) =>
-      store.commit(() => (photo ? api.savePhoto(org.id, user.id, photo) : api.deletePhoto(org.id, user.id))),
+      store.commit(() => {
+        if (user.id !== me.id) return photo ? api.savePhoto(org.id, user.id, photo) : api.deletePhoto(org.id, user.id);
+        return photo ? api.saveOwnPhoto(session!.user.id, photo) : api.deleteOwnPhoto(session!.user.id);
+      }),
     updateMember: store.saveMember,
     unavailability,
   };

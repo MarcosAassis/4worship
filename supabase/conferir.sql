@@ -169,5 +169,10 @@ union all select '25. login com Google: exclusão de quem não tem senha (arquiv
     and not has_function_privilege('anon', p.oid, 'execute'))
   and exists (select 1 from pg_proc where oid = to_regprocedure('public.delete_my_account(text)')
     and prosrc like '%''oauth'' else ''password''%')
+union all select '26. foto e aniversário em todos os grupos (arquivo 001500)',
+  (select count(*) = 1 from pg_class where oid = to_regclass('public.member_extra_removals') and relrowsecurity)
+  and (select count(*) = 2 from pg_policies where schemaname = 'public' and tablename = 'member_extra_removals')
+  and (select count(*) = 2 from pg_trigger where tgenabled = 'O'
+    and tgname in ('member_photos_removida', 'member_birthdays_removido'))
 ) as itens
 order by split_part(item, '.', 1)::int;

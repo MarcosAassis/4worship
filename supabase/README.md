@@ -31,8 +31,11 @@ No menu **SQL Editor**, abra uma consulta nova. Faça isto com cada arquivo, **n
 13. `supabase/migrations/20261228001200_tipos_de_ministerio.sql`
 14. `supabase/migrations/20261228001300_avisos_aniversarios_fotos.sql`
 15. `supabase/migrations/20261228001400_login_com_google.sql`
+16. `supabase/migrations/20261228001500_foto_e_aniversario_em_todos.sql`
 
-**Já rodou até o 14 (001300)?** Rode só o 15 (001400). Ele não apaga registros e pode ser rodado de novo. Ele é necessário para o login com Google: sem ele, quem entra só pelo Google não consegue excluir a conta pelo app. Quem tem senha continua como antes. Se algum dia rodar o 7 (000600) de novo, rode o 15 em seguida. Depois rode o `conferir.sql`.
+**Já rodou até o 15 (001400)?** Rode só o 16 (001500). Ele não apaga registros e pode ser rodado de novo. Com ele, a foto e o aniversário de cada pessoa são copiados sozinhos para os outros grupos dela (inclusive os enviados antes e os grupos criados depois), quando ela abre o app, sem repor o que um administrador removeu. Enquanto não rodar, o que a pessoa enviar, trocar ou remover já vale em todos os grupos em que está, mas nada é copiado sozinho. Depois rode o `conferir.sql`.
+
+**Já rodou até o 14 (001300)?** Rode o 15 (001400) e depois o 16. O 15 não apaga registros e pode ser rodado de novo. Ele é necessário para o login com Google: sem ele, quem entra só pelo Google não consegue excluir a conta pelo app. Quem tem senha continua como antes. Se algum dia rodar o 7 (000600) de novo, rode o 15 em seguida. Depois rode o 16 e o `conferir.sql`.
 
 **Já rodou até o 13 (001200)?** Rode só o 14 (001300). Ele não apaga registros e pode ser rodado de novo. Ele cria os avisos, os aniversários (só dia e mês) e a foto de perfil, inclusive o armazenamento **privado** `member-photos` (até 300 KB por arquivo, só JPEG). Enquanto não rodar, o app funciona como antes, sem essas três funções (o metrônomo e o atalho de indisponibilidades não dependem dele). Depois rode o `conferir.sql`.
 
@@ -56,7 +59,7 @@ Abra o arquivo, copie **todo** o conteúdo, cole no editor e clique em **Run**. 
 
 ### Conferir
 
-Cole o conteúdo de `supabase/conferir.sql` em uma consulta nova e clique em **Run**. Ele só lê. O esperado são **25 linhas, todas com `ok = true`**. Se alguma vier `false`, não convide ninguém e peça ajuda.
+Cole o conteúdo de `supabase/conferir.sql` em uma consulta nova e clique em **Run**. Ele só lê. O esperado são **26 linhas, todas com `ok = true`**. Se alguma vier `false`, não convide ninguém e peça ajuda.
 
 ## 3. Ajustar o login
 
