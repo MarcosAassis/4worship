@@ -84,7 +84,11 @@ export const MemberPicker: React.FC<MemberPickerProps> = ({ users, event, events
     onChange(
       chosen.some((c) => c.userId === user.id)
         ? chosen.filter((c) => c.userId !== user.id)
-        : [...chosen, { userId: user.id, instruments: [defaultInstrument(user, held, wanted)] }],
+        : [
+            ...chosen,
+            // Quem já está na escala começa com o que tem: trocar aqui substitui.
+            { userId: user.id, instruments: held.length ? [...held] : [defaultInstrument(user, held, wanted)] },
+          ],
     );
 
   return (
@@ -172,7 +176,7 @@ export const MemberPicker: React.FC<MemberPickerProps> = ({ users, event, events
               {choice && (
                 <div className="space-y-1.5 pl-6">
                   {choice.instruments.map((instrument, index) => {
-                    const taken = [...held, ...choice.instruments.filter((_, i) => i !== index)];
+                    const taken = choice.instruments.filter((_, i) => i !== index);
                     const others = INSTRUMENTS.filter((i) => !user.instruments.includes(i));
                     const option = (i: InstrumentType) => (
                       <option key={i} value={i} disabled={taken.includes(i)}>
@@ -191,7 +195,7 @@ export const MemberPicker: React.FC<MemberPickerProps> = ({ users, event, events
                             )
                           }
                           className={`w-full min-w-0 rounded-lg border bg-white px-2 py-1.5 text-xs font-bold text-indigo-700 ${
-                            instrument && !held.includes(instrument) ? 'border-slate-200' : 'border-amber-400'
+                            instrument ? 'border-slate-200' : 'border-amber-400'
                           }`}
                         >
                           <option value="">Escolha a função…</option>
@@ -213,6 +217,11 @@ export const MemberPicker: React.FC<MemberPickerProps> = ({ users, event, events
                       </div>
                     );
                   })}
+                  {held.length > 0 && (
+                    <p className="text-[11px] text-slate-500">
+                      Fica com o que estiver escolhido aqui. Para servir em duas funções, use “Outra função”.
+                    </p>
+                  )}
                   <button
                     type="button"
                     onClick={() => update(user.id, [...choice.instruments, ''])}

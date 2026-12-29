@@ -3,7 +3,7 @@ import { newId } from '../services/ids';
 import { todayIso } from '../services/songUpdates';
 import { X, Calendar, Plus, Users } from 'lucide-react';
 import { WorshipEvent, User } from '../types';
-import { choiceMembers, type Choice } from '../services/roster';
+import { applyChoices, type Choice } from '../services/roster';
 import { MemberPicker } from './MemberPicker';
 import { memberIds } from './AddMembers';
 
@@ -90,7 +90,7 @@ export const NewEventModal: React.FC<NewEventModalProps> = ({
       leaderName: leader.name,
       status: 'DRAFT',
       generalNotes,
-      members: choiceMembers(chosen, allUsers, draft, memberIds),
+      members: applyChoices(chosen, allUsers, draft, memberIds),
       setlist: [],
       createdAt: new Date().toISOString(),
     };

@@ -65,25 +65,6 @@ export function defaultInstrument(user: User, held: InstrumentType[], wanted: In
   return own.find((i) => wanted.includes(i)) ?? own[0] ?? (wanted.length === 1 ? (free(wanted)[0] ?? '') : '');
 }
 
-/** Linhas novas a partir das escolhas, sem repetir pessoa e função que a escala já tem. */
-export function choiceMembers(
-  choices: Choice[],
-  users: User[],
-  event: WorshipEvent,
-  ids: () => { id: string; token: string },
-): ScheduleMember[] {
-  return choices.flatMap(({ userId, instruments }) => {
-    const user = users.find((u) => u.id === userId && !u.removedAt);
-    if (!user) return [];
-    const held = heldInstruments(event, userId);
-    return [...new Set(instruments)].flatMap((instrument): ScheduleMember[] =>
-      instrument && !held.includes(instrument)
-        ? [{ ...ids(), userId, user, instrument, status: 'PENDING' }]
-        : [],
-    );
-  });
-}
-
 /**
  * Troca a função sem criar outra linha. Antes de o culto começar, quem já respondeu volta a
  * pendente e precisa confirmar a nova função. Na nuvem o banco aplica a mesma regra.
@@ -103,6 +84,38 @@ export function changeFunction(member: ScheduleMember, instrument: InstrumentTyp
     declineReason: undefined,
     previousInstrument: member.instrument,
   };
+}
+
+/**
+ * A escala depois das escolhas. Para quem foi marcado, as funções escolhidas são as que a pessoa
+ * passa a ter: uma função nova troca a que ela tinha (na mesma linha, para o link continuar
+ * valendo); só fica com duas quem tem duas marcadas. Quem não foi marcado não muda.
+ */
+export function applyChoices(
+  choices: Choice[],
+  users: User[],
+  event: WorshipEvent,
+  ids: () => { id: string; token: string },
+  started = false,
+): ScheduleMember[] {
+  let members = event.members;
+  for (const { userId, instruments } of choices) {
+    const user = users.find((u) => u.id === userId && !u.removedAt);
+    const chosen = [...new Set(instruments)].filter((i): i is InstrumentType => Boolean(i));
+    if (!user || !chosen.length) continue;
+    const held = members.filter((m) => m.userId === userId);
+    const missing = chosen.filter((i) => !held.some((m) => m.instrument === i));
+    let next = 0;
+    members = members.flatMap((m) => {
+      if (m.userId !== userId || chosen.includes(m.instrument)) return [m];
+      return next < missing.length ? [changeFunction(m, missing[next++], started)] : [];
+    });
+    members = [
+      ...members,
+      ...missing.slice(next).map((instrument): ScheduleMember => ({ ...ids(), userId, user, instrument, status: 'PENDING' })),
+    ];
+  }
+  return members;
 }
 
 export const functionChangeText = (member: ScheduleMember) =>

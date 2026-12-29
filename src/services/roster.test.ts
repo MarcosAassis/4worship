@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { InstrumentType, ScheduleMember, User, WorshipEvent } from '../types';
-import { changeFunction, choiceMembers, defaultInstrument, servingSummary, unavailability } from './roster';
+import { changeFunction, applyChoices, defaultInstrument, servingSummary, unavailability } from './roster';
 
 const user = (id: string, extra: Partial<User> = {}): User => ({
   id, name: id, email: '', phone: '', role: 'MUSICIAN', organizationId: 'o', instruments: ['Violão'],
@@ -51,13 +51,19 @@ test('função sugerida e linhas novas sem repetir', () => {
   assert.equal(defaultInstrument(user('x', { instruments: [] }), [], ['Bateria']), 'Bateria');
 
   const target = event('t', '2027-01-03', [line('ana', 'Violão', { status: 'CONFIRMED' })]);
-  const added = choiceMembers(
-    [{ userId: 'ana', instruments: ['Violão', 'Backing Vocal', 'Backing Vocal', ''] }, { userId: 'saiu', instruments: ['Baixo'] }],
-    [ana],
-    target,
-    ids,
-  );
-  assert.deepEqual(added.map((m) => [m.userId, m.instrument, m.status]), [['ana', 'Backing Vocal', 'PENDING']]);
+  const roles = (instruments: (InstrumentType | '')[], from = target) =>
+    applyChoices([{ userId: 'ana', instruments }, { userId: 'saiu', instruments: ['Baixo'] }], [ana], from, ids)
+      .map((m) => [m.id, m.instrument, m.status]);
+  // Uma função nova substitui a anterior, na mesma linha.
+  assert.deepEqual(roles(['Backing Vocal']), [['ana-Violão', 'Backing Vocal', 'PENDING']]);
+  // Duas marcadas: fica com as duas e a confirmada não muda.
+  const both = roles(['Violão', 'Backing Vocal', 'Backing Vocal', '']);
+  assert.deepEqual(both.map((m) => m.slice(1)), [['Violão', 'CONFIRMED'], ['Backing Vocal', 'PENDING']]);
+  // De duas para uma, a outra sai.
+  const two = event('t', '2027-01-03', [line('ana'), line('ana', 'Baixo'), line('bia')]);
+  assert.deepEqual(roles(['Baixo'], two).map((m) => m[0]), ['ana-Baixo', 'bia-Violão']);
+  // Sem função escolhida, nada muda.
+  assert.deepEqual(roles(['']), [['ana-Violão', 'Violão', 'CONFIRMED']]);
 });
 
 test('mudar a função: quem respondeu volta a pendente; culto já começado mantém', () => {

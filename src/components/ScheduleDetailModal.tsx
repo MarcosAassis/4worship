@@ -287,7 +287,10 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
                   events={allEvents}
                   users={allUsers}
                   today={today ?? todayIso()}
-                  onAdd={(members) => onSaveEvent({ ...currentEvent, members: [...currentEvent.members, ...members] })}
+                  onSave={(members) => onSaveEvent({ ...currentEvent, members })}
+                  openRequests={openRequests}
+                  timeZone={timeZone}
+                  onFunctionChanged={onFunctionChanged}
                 />
               )}
 
