@@ -130,7 +130,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             <button
               onClick={onOpenRsvpSimulator}
               className="flex items-center space-x-1.5 text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 px-3 py-1.5 rounded-lg transition shadow-xs touch-manipulation active:scale-95"
-              title="Testar como o voluntário visualiza e confirma o convite de e-mail sem login"
+              title="Testar como o membro visualiza e confirma o convite de e-mail sem login"
             >
               <UserCheck className="w-4 h-4 text-emerald-600" />
               <span className="hidden sm:inline">Simulador RSVP</span>
@@ -168,7 +168,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     ? 'bg-white text-indigo-700 shadow-xs'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
-                title="Acesso como Músico / Voluntário"
+                title="Acesso como Músico / Membro"
               >
                 Músico
               </button>

@@ -125,7 +125,7 @@ export default function PublicRsvp({ token }: { token: string }) {
       <div className={`${card} text-center`} role="alert">
         <h1 className="text-base font-bold text-slate-900">Este link não vale mais</h1>
         <p className="mt-2 text-sm text-slate-600">
-          Ele pode ter vencido, sido cancelado, a escala mudou ou o culto já começou. Fale com a liderança.
+          Ele pode ter vencido, sido cancelado, a escala mudou ou o horário já passou. Fale com a liderança.
         </p>
       </div>,
     );
@@ -187,7 +187,7 @@ export default function PublicRsvp({ token }: { token: string }) {
         </p>
         {started ? (
           <p className="text-sm text-slate-600">
-            O culto já começou: a resposta não pode mais ser alterada. Se precisar, fale com a liderança.
+            {presentation ? 'A apresentação' : 'O culto'} já começou: a resposta não pode mais ser alterada. Se precisar, fale com a liderança.
           </p>
         ) : declining ? (
           <div className="space-y-2 text-left">

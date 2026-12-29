@@ -219,7 +219,7 @@ export const RosterList: React.FC<RosterListProps> = ({
                         <button
                           type="button"
                           onClick={() => onPreviewInvite(member)}
-                          title="Abrir o convite como este voluntário veria"
+                          title="Abrir o convite como este membro veria"
                           className="rounded-md border border-slate-200 bg-white px-2 py-1 font-semibold text-indigo-700"
                         >
                           Ver convite

@@ -18,7 +18,7 @@ import { AddMembers } from './AddMembers';
 import { RosterList } from './RosterList';
 import { AutoScheduleModal } from './AutoScheduleModal';
 import { canSuggestFor } from '../services/autoSchedule';
-import { usesSongs } from '../services/ministry';
+import { usesSongs, isPresentation } from '../services/ministry';
 import { MinistryKind } from './functionOptions';
 import { PurposeField } from './PurposeField';
 
@@ -235,7 +235,7 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
                   )}
                   {started ? (
                     <p className="text-slate-600">
-                      O culto já começou: a resposta não pode mais ser alterada. Se precisar, fale com a liderança.
+                      {isPresentation(type, currentEvent) ? 'A apresentação' : 'O culto'} já começou: a resposta não pode mais ser alterada. Se precisar, fale com a liderança.
                     </p>
                   ) : declining === mine.id ? (
                     <div className="space-y-2">
@@ -379,9 +379,9 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Líder do culto</label>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">{isPresentation(type, currentEvent) ? 'Líder da apresentação' : 'Líder do culto'}</label>
                   <select
-                    aria-label="Líder do culto"
+                    aria-label={isPresentation(type, currentEvent) ? 'Líder da apresentação' : 'Líder do culto'}
                     value={currentEvent.leaderId}
                     onChange={(e) => {
                       const leader = allUsers.find((u) => u.id === e.target.value);
@@ -469,7 +469,7 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
         {/* Modal Footer */}
         <div className="bg-slate-50/90 px-6 py-3 border-t border-slate-200 flex items-center justify-between flex-shrink-0">
           <span className="text-xs text-slate-500 font-medium">
-            {currentEvent.members.length} voluntários escalados
+            {currentEvent.members.length} membros escalados
             {songsHere && <> &bull; {currentEvent.setlist.length} músicas no repertório</>}
           </span>
 

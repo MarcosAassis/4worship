@@ -11,7 +11,7 @@ import {
   ImagePlus,
 } from 'lucide-react';
 import { MinistryType, Organization, User } from '../types';
-import { MINISTRY_TYPES, typeInfo } from '../services/ministry';
+import { MINISTRY_TYPES, typeInfo, say } from '../services/ministry';
 import {
   findOrganizationByCode,
   generateInviteCode,
@@ -188,7 +188,7 @@ export const AuthOnboarding: React.FC<AuthOnboardingProps> = ({
     e.preventDefault();
     if (!currentUser) return;
     if (!ministryName.trim()) {
-      setCreateError('Informe o nome do ministério.');
+      setCreateError(say(type, 'Informe o nome do ministério.'));
       return;
     }
 
@@ -535,14 +535,14 @@ export const AuthOnboarding: React.FC<AuthOnboardingProps> = ({
                 Voltar
               </button>
               <div>
-                <h1 className="text-xl font-extrabold tracking-tight">Novo ministério</h1>
+                <h1 className="text-xl font-extrabold tracking-tight">{say(type, 'Novo ministério')}</h1>
                 <p className="mt-1 text-sm text-white/55">
                   Esses dados aparecem para a equipe e no convite de entrada.
                 </p>
               </div>
               {canChooseType && (
                 <fieldset>
-                  <legend className="mb-1 text-xs font-bold text-white/70">Tipo do ministério</legend>
+                  <legend className="mb-1 text-xs font-bold text-white/70">{say(type, 'Tipo do ministério')}</legend>
                   <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
                     {MINISTRY_TYPES.map((t) => (
                       <label
@@ -566,7 +566,7 @@ export const AuthOnboarding: React.FC<AuthOnboardingProps> = ({
                 </fieldset>
               )}
               <div>
-                <label className="mb-1 block text-xs font-bold text-white/70">Nome do ministério</label>
+                <label className="mb-1 block text-xs font-bold text-white/70">{say(type, 'Nome do ministério')}</label>
                 <input
                   value={ministryName}
                   onChange={(e) => setMinistryName(e.target.value)}
@@ -631,7 +631,7 @@ export const AuthOnboarding: React.FC<AuthOnboardingProps> = ({
                   disabled={busy}
                 className="flex w-full items-center justify-center gap-2 rounded-2xl bg-indigo-500 py-3 text-sm font-bold text-white shadow-lg shadow-indigo-900/40 transition hover:bg-indigo-400"
               >
-                Criar ministério
+                {say(type, 'Criar ministério')}
                 <ArrowRight className="h-4 w-4" />
               </button>
             </form>

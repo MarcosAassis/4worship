@@ -1,5 +1,5 @@
 import { MinistryType, WorshipEvent } from '../types';
-import { typeInfo, usesSongs } from './ministry';
+import { typeInfo, usesSongs, isPresentation } from './ministry';
 import { apiUrl } from './apiBase';
 import { cifraClubLink, safeHttpUrl } from './cifraClub';
 import { formatKey } from './musicKeys';
@@ -240,7 +240,7 @@ export class ResendEmailService {
           <tr>
             <td style="background-color: #f1f5f9; padding: 20px 24px; text-align: center; font-size: 12px; color: #64748b; border-top: 1px solid #e2e8f0;">
               <p style="margin: 0 0 4px 0; font-weight: 600; color: #475569;">${organizationName} &bull; 4worship</p>
-              <p style="margin: 0;">Você recebeu este e-mail por ser membro voluntário cadastrado.</p>
+              <p style="margin: 0;">Você recebeu este e-mail por ser membro cadastrado.</p>
             </td>
           </tr>
 
@@ -289,7 +289,7 @@ export class ResendEmailService {
             <td style="background-color: #dc2626; padding: 24px; text-align: center; color: #ffffff;">
               ${ResendEmailService.brandImageHtml(appBaseUrl)}
               <div style="font-size: 12px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase;">⚠️ Alerta de Substituição Imediata</div>
-              <h2 style="margin: 6px 0 0 0; font-size: 20px; font-weight: 800; color: #ffffff;">${music ? 'Músico' : 'Voluntário'} Recusou a Escala</h2>
+              <h2 style="margin: 6px 0 0 0; font-size: 20px; font-weight: 800; color: #ffffff;">${music ? 'Músico' : 'Membro'} Recusou a Escala</h2>
             </td>
           </tr>
 
@@ -299,7 +299,7 @@ export class ResendEmailService {
               
               <div style="background-color: #fef2f2; border-left: 4px solid #ef4444; padding: 16px; border-radius: 6px; margin-bottom: 20px;">
                 <p style="margin: 0 0 8px 0; font-size: 15px; color: #991b1b; font-weight: 700;">
-                  ${musicianName} não poderá participar no culto:
+                  ${musicianName} não poderá participar ${isPresentation(ministryType, event) ? 'na apresentação' : 'no culto'}:
                 </p>
                 <div style="font-size: 14px; color: #7f1d1d; margin-bottom: 4px;">
                   📌 <strong>Evento:</strong> ${escapeHtml(event.title)} (${escapeHtml(event.date)} às ${escapeHtml(event.time)})
@@ -308,7 +308,7 @@ export class ResendEmailService {
                   ${typeInfo(ministryType).emoji} <strong>${music ? 'Instrumento Vago' : 'Função Vaga'}:</strong> ${instrument}
                 </div>
                 <div style="font-size: 14px; color: #7f1d1d;">
-                  📝 <strong>Motivo informado:</strong> "${declineReason || 'Não informado pelo voluntário'}"
+                  📝 <strong>Motivo informado:</strong> "${declineReason || 'Não informado pelo membro'}"
                 </div>
               </div>
 

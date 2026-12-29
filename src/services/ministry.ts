@@ -3,10 +3,10 @@ import type { InstrumentType, MinistryType, UserRole, WorshipEvent } from '../ty
 
 export const MINISTRY_TYPES: { id: MinistryType; label: string; hint: string; emoji: string; example: string }[] = [
   { id: 'music', label: 'Música', hint: 'Vozes, instrumentos e repertório.', emoji: '🎸', example: 'Ex: Ministério de Louvor Shammah' },
-  { id: 'theater', label: 'Teatro', hint: 'Elenco, roteiro e cena. Sem repertório.', emoji: '🎭', example: 'Ex: Ministério de Teatro Shammah' },
-  { id: 'media', label: 'Mídia', hint: 'Projeção, transmissão, foto e som. Sem repertório.', emoji: '🎥', example: 'Ex: Ministério de Mídia Shammah' },
-  { id: 'dance', label: 'Dança', hint: 'Músicas só nas escalas de apresentação.', emoji: '💃', example: 'Ex: Ministério de Dança Shammah' },
-  { id: 'other', label: 'Outros', hint: 'Equipe de apoio e demais. Sem repertório.', emoji: '📋', example: 'Ex: Ministério de Recepção Shammah' },
+  { id: 'theater', label: 'Teatro', hint: 'Elenco, roteiro e cena. Sem repertório.', emoji: '🎭', example: 'Ex: Grupo de Teatro Shammah' },
+  { id: 'media', label: 'Mídia', hint: 'Projeção, transmissão, foto e som. Sem repertório.', emoji: '🎥', example: 'Ex: Grupo de Mídia Shammah' },
+  { id: 'dance', label: 'Dança', hint: 'Músicas só nas escalas de apresentação.', emoji: '💃', example: 'Ex: Grupo de Dança Shammah' },
+  { id: 'other', label: 'Outros', hint: 'Equipe de apoio e demais. Sem repertório.', emoji: '📋', example: 'Ex: Grupo de Recepção Shammah' },
 ];
 
 /** Ministérios de antes dos tipos (e o banco sem a migração 001200) são de música. */
@@ -63,6 +63,14 @@ export const DEFAULT_POSITIONS: Record<MinistryType, InstrumentType[]> = {
   other: ['Apoio', 'Recepção'],
 };
 
+/** Fora da música o app diz "grupo" no lugar de "ministério" (mesmo gênero: a frase não muda). */
+export const say = (type: MinistryType, text: string) =>
+  type === 'music' ? text : text.replace(/Ministério/g, 'Grupo').replace(/ministério/g, 'grupo');
+
+/** Só na dança a escala pode ser uma apresentação. */
+export const isPresentation = (type: MinistryType, event: Pick<WorshipEvent, 'purpose'>) =>
+  type === 'dance' && event.purpose === 'presentation';
+
 /** Tem menu e cadastro de repertório. */
 export const hasRepertoire = (type: MinistryType) => type === 'music' || type === 'dance';
 
@@ -73,7 +81,7 @@ export const usesSongs = (type: MinistryType, event: Pick<WorshipEvent, 'purpose
 export const roleLabels = (type: MinistryType): Record<UserRole, string> => ({
   ADMIN: 'Administrador',
   TEAM_LEADER: type === 'music' ? 'Líder de louvor' : 'Líder',
-  MUSICIAN: type === 'music' ? 'Músico' : 'Voluntário',
+  MUSICIAN: type === 'music' ? 'Músico' : 'Membro',
 });
 
 /** O que a pessoa precisa saber antes de mudar o tipo. Nada é apagado em nenhum caso. */

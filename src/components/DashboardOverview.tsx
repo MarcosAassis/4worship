@@ -217,7 +217,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
             <Users className="h-3.5 w-3.5" /> Equipe
           </p>
           <p className="mt-2 text-2xl font-black tracking-tight">{musicians.length}</p>
-          <p className="mt-0.5 text-xs text-slate-500">voluntários ativos</p>
+          <p className="mt-0.5 text-xs text-slate-500">membros ativos</p>
         </button>
       </div>
 

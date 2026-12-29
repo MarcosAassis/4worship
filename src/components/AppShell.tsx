@@ -12,7 +12,7 @@ import {
   ChevronsUpDown,
 } from 'lucide-react';
 import { AppTab, Organization, User } from '../types';
-import { hasRepertoire, ministryType, roleLabels } from '../services/ministry';
+import { hasRepertoire, ministryType, roleLabels, say } from '../services/ministry';
 import { AppTheme } from '../theme';
 import { MinistryLogo } from './MinistryLogo';
 import { MinistrySwitcher, type MinistryOption } from './MinistrySwitcher';
@@ -93,13 +93,13 @@ export const AppShell: React.FC<AppShellProps> = ({
         ? { title: 'Escalas', subtitle: repertoire ? 'Cultos, apresentações e equipe' : 'Cultos e equipe' }
         : currentTab === 'musicians'
           ? { title: 'Equipe', subtitle: 'Membros, funções e indisponibilidade' }
-          : PAGE_TITLES[currentTab];
+          : { ...PAGE_TITLES[currentTab], subtitle: say(type, PAGE_TITLES[currentTab].subtitle) };
 
   // O título da aba do navegador só fala em louvor no ministério de música.
   useEffect(() => {
     if (type === 'music') return;
     const before = document.title;
-    document.title = '4worship - Gestão de Ministérios';
+    document.title = '4worship - Gestão de Grupos';
     return () => {
       document.title = before;
     };
@@ -133,7 +133,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                 isDark ? 'text-white/35' : 'text-slate-400'
               }`}
             >
-              {section.group}
+              {say(type, section.group)}
             </p>
           )}
           {section.items.map((item) => {
@@ -289,7 +289,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                   }`}
                 >
                   <Users className="h-3.5 w-3.5" />
-                  Trocar de ministério
+                  {say(type, 'Trocar de ministério')}
                 </button>
                 <button
                   onClick={() => { onLogout(); setUserMenuOpen(false); }}
@@ -314,7 +314,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         <header className="sticky top-0 z-30 flex items-center justify-between border-b border-slate-200/80 bg-[#f6f5f2]/90 px-4 py-3 backdrop-blur-md md:hidden">
           <button
             onClick={() => (canSwitch ? setSwitching(true) : setCurrentTab('home'))}
-            aria-label={canSwitch ? `Trocar de ministério (atual: ${activeOrg.name})` : undefined}
+            aria-label={canSwitch ? `${say(type, 'Trocar de ministério')} (atual: ${activeOrg.name})` : undefined}
             aria-haspopup={canSwitch ? 'dialog' : undefined}
             className="flex min-w-0 items-center gap-2.5"
           >
@@ -355,7 +355,7 @@ export const AppShell: React.FC<AppShellProps> = ({
             {canSwitch && (
               <button
                 onClick={() => setSwitching(true)}
-                aria-label={`Trocar de ministério (atual: ${activeOrg.name})`}
+                aria-label={`${say(type, 'Trocar de ministério')} (atual: ${activeOrg.name})`}
                 aria-haspopup="dialog"
                 className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-xs hover:bg-slate-50 transition"
               >

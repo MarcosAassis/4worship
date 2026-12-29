@@ -16,7 +16,7 @@ import {
 import { AppTab, User, UserRole, InstrumentType, WorshipEvent, Organization } from '../types';
 import { initials, searchText } from '../services/songMedia';
 import { FunctionOptions, MinistryKind } from './functionOptions';
-import { roleLabels } from '../services/ministry';
+import { roleLabels, say } from '../services/ministry';
 import { FunctionsDialog } from './FunctionsDialog';
 import { InviteCodeCard } from './InviteCodeCard';
 import { MemberProfile, ROLE_STYLES } from './MemberProfile';
@@ -74,7 +74,8 @@ export const MusiciansView: React.FC<MusiciansViewProps> = ({
 }) => {
   // Também as que alguém já tem gravadas, mesmo que não sejam do tipo do ministério.
   const functions = [...new Set([...useContext(FunctionOptions), ...musicians.flatMap((m) => m.instruments)])];
-  const labels = roleLabels(useContext(MinistryKind));
+  const kind = useContext(MinistryKind);
+  const labels = roleLabels(kind);
   const [tab, setTab] = useState<'info' | 'members'>('members');
   const [searchQuery, setSearchQuery] = useState('');
   const [instrumentFilter, setInstrumentFilter] = useState<string>('ALL');
@@ -204,7 +205,7 @@ export const MusiciansView: React.FC<MusiciansViewProps> = ({
               { label: 'Configurações', icon: Settings, onClick: onOpenSettings },
               { label: 'Escalas', icon: CalendarDays, onClick: () => onNavigate('schedules') },
               ...(canManage ? [{ label: 'Convites por e-mail', icon: Mail, onClick: () => onNavigate('notifications') }] : []),
-              ...(onOtherMinistry ? [{ label: 'Entrar em outro ministério ou criar', icon: Repeat, onClick: onOtherMinistry }] : []),
+              ...(onOtherMinistry ? [{ label: say(kind, 'Entrar em outro ministério ou criar'), icon: Repeat, onClick: onOtherMinistry }] : []),
             ].map(({ label, icon: Icon, onClick }) => (
               <button key={label} type="button" onClick={onClick} className={menuItem}>
                 <Icon className="h-4 w-4 text-indigo-600" />
@@ -244,7 +245,7 @@ export const MusiciansView: React.FC<MusiciansViewProps> = ({
 
           {canManage && (
             <button type="button" onClick={onOpenNewMusician} className="flex min-h-11 items-center gap-2 rounded-lg px-1 text-xs font-bold text-indigo-700">
-              <Plus className="h-4 w-4" /> Novo voluntário
+              <Plus className="h-4 w-4" /> Novo membro
             </button>
           )}
 

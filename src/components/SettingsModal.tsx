@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { X, Mail, LogOut, Sun, Moon, ImagePlus, Trash2, Check } from 'lucide-react';
 import { MinistryType, Organization } from '../types';
-import { MINISTRY_TYPES, ministryType, typeInfo } from '../services/ministry';
+import { MINISTRY_TYPES, ministryType, typeInfo, say } from '../services/ministry';
 import { InviteCodeCard } from './InviteCodeCard';
 import { MinistryLogo } from './MinistryLogo';
 import { AppTheme, compressImageFile } from '../theme';
@@ -39,6 +39,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onChangeType,
   cloud = false,
 }) => {
+  const kind = ministryType(activeOrg.type);
   const [logoError, setLogoError] = useState<string | null>(null);
   const [logoBusy, setLogoBusy] = useState(false);
   const [mailHealth, setMailHealth] = useState<MusicSearchHealth | null>(null);
@@ -62,7 +63,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     e.preventDefault();
     const name = orgName.trim();
     if (!name) {
-      setOrgError('Informe o nome do ministério.');
+      setOrgError(say(kind, 'Informe o nome do ministério.'));
       return;
     }
     setOrgError(null);
@@ -152,7 +153,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
           <section className="space-y-3 border-t border-slate-200 pt-5">
             <div>
-              <p className="text-sm font-bold text-slate-900">Identidade do ministério</p>
+              <p className="text-sm font-bold text-slate-900">{say(kind, 'Identidade do ministério')}</p>
               <p className="mt-0.5 text-xs text-slate-500">
                 Nome, igreja (opcional) e imagem. Aparecem na barra lateral e na tela inicial.
               </p>
@@ -200,7 +201,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             {canManageInvite && (
               <form onSubmit={handleSaveOrg} className="space-y-3">
                 <div>
-                  <label className="mb-1 block text-xs font-bold text-slate-700">Nome do ministério *</label>
+                  <label className="mb-1 block text-xs font-bold text-slate-700">{say(kind, 'Nome do ministério')} *</label>
                   <input
                     value={orgName}
                     onChange={(e) => setOrgName(e.target.value)}
@@ -230,14 +231,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 {orgSaved && (
                   <p className="flex items-center gap-1.5 text-xs font-bold text-emerald-700">
                     <Check className="h-3.5 w-3.5" />
-                    Dados do ministério salvos.
+                    {say(kind, 'Dados do ministério salvos.')}
                   </p>
                 )}
                 <button
                   type="submit"
                   className="rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-indigo-700"
                 >
-                  Salvar dados do ministério
+                  {say(kind, 'Salvar dados do ministério')}
                 </button>
               </form>
             )}
@@ -246,7 +247,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           {onChangeType && (
             <section className="space-y-2 border-t border-slate-200 pt-5">
               <label className="block text-sm font-bold text-slate-900">
-                Tipo do ministério
+                {say(kind, 'Tipo do ministério')}
                 <select
                   value={ministryType(activeOrg.type)}
                   onChange={(e) => onChangeType(e.target.value as MinistryType)}
@@ -321,7 +322,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 onClick={onLeaveMinistry}
                 className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl font-semibold text-slate-600 hover:bg-slate-100 transition text-xs"
               >
-                Trocar de ministério
+                {say(kind, 'Trocar de ministério')}
               </button>
               <button
                 type="button"

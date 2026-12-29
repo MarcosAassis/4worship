@@ -2,7 +2,7 @@ import React, { useContext, useState } from 'react';
 import { newId } from '../services/ids';
 import { X, UserPlus, Users, Plus, Check } from 'lucide-react';
 import { User, InstrumentType, UserRole } from '../types';
-import { functionGroups, functionsOf, roleLabels } from '../services/ministry';
+import { functionGroups, functionsOf, roleLabels, say } from '../services/ministry';
 import { FunctionOptions, MinistryKind } from './functionOptions';
 
 interface NewMusicianModalProps {
@@ -43,7 +43,7 @@ export const NewMusicianModal: React.FC<NewMusicianModalProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim() || !email.trim()) {
-      alert('Informe o nome e e-mail do voluntário.');
+      alert('Informe o nome e e-mail do membro.');
       return;
     }
 
@@ -76,7 +76,7 @@ export const NewMusicianModal: React.FC<NewMusicianModalProps> = ({
             <div className="w-7 h-7 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center">
               <UserPlus className="w-4 h-4" />
             </div>
-            <span>{type === 'music' ? 'Cadastrar Músico / Voluntário' : 'Cadastrar Voluntário'}</span>
+            <span>{type === 'music' ? 'Cadastrar Músico / Membro' : 'Cadastrar Membro'}</span>
           </h3>
           <button 
             onClick={onClose} 
@@ -129,7 +129,7 @@ export const NewMusicianModal: React.FC<NewMusicianModalProps> = ({
           {musicianOnly ? (
             <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-600">
               Entra como {labels.MUSICIAN.toLowerCase()}. Quando a pessoa criar a conta com este e-mail e usar o código do
-              ministério, este cadastro passa a ser dela.
+              {say(type, 'ministério')}, este cadastro passa a ser dela.
             </p>
           ) : (
           <div>
@@ -139,7 +139,7 @@ export const NewMusicianModal: React.FC<NewMusicianModalProps> = ({
               onChange={(e) => setRole(e.target.value as UserRole)}
               className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 font-semibold"
             >
-              <option value="MUSICIAN">{type === 'music' ? 'Voluntário / Músico' : labels.MUSICIAN}</option>
+              <option value="MUSICIAN">{type === 'music' ? 'Membro / Músico' : labels.MUSICIAN}</option>
               <option value="TEAM_LEADER">{type === 'music' ? 'Líder de Louvor' : labels.TEAM_LEADER}</option>
               <option value="ADMIN">Administrador Geral</option>
             </select>
@@ -196,7 +196,7 @@ export const NewMusicianModal: React.FC<NewMusicianModalProps> = ({
               className="flex items-center space-x-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-4 py-2 rounded-xl shadow-xs transition touch-manipulation active:scale-95"
             >
               <Plus className="w-4 h-4" />
-              <span>Salvar Voluntário</span>
+              <span>Salvar Membro</span>
             </button>
           </div>
 

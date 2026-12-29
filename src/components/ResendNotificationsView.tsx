@@ -81,7 +81,7 @@ export const ResendNotificationsView: React.FC<ResendNotificationsViewProps> = (
     setFeedback(null);
 
     const html = ResendEmailService.generateScheduleInviteHtml({
-      musicianName: 'Voluntário',
+      musicianName: 'Membro',
       instrument: ministryType === 'music' ? 'Vocal líder' : functionsOf(ministryType)[0],
       ministryType,
       event: targetEvent,
@@ -146,7 +146,7 @@ export const ResendNotificationsView: React.FC<ResendNotificationsViewProps> = (
           </div>
           <p className="text-xs leading-relaxed text-slate-500">
             {mailConfigured
-              ? `Ao publicar uma escala, o app envia a cada voluntário um convite${ministryType === 'music' ? ' com o repertório e' : ' com'} um link para confirmar presença.`
+              ? `Ao publicar uma escala, o app envia a cada membro um convite${ministryType === 'music' ? ' com o repertório e' : ' com'} um link para confirmar presença.`
               : 'Neste momento nenhum e-mail é enviado. A escala é publicada normalmente: avise a equipe por outro meio.'}
           </p>
           <div className="rounded-xl bg-slate-50 border border-slate-100 px-3 py-2.5 text-xs">
@@ -168,7 +168,7 @@ export const ResendNotificationsView: React.FC<ResendNotificationsViewProps> = (
                 type="email"
                 value={testEmail}
                 onChange={(e) => setTestEmail(e.target.value)}
-                placeholder="voluntario@email.com"
+                placeholder="membro@email.com"
                 className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
               />
             </div>

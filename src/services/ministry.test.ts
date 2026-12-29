@@ -8,6 +8,7 @@ import {
   MINISTRY_TYPES,
   ministryType,
   roleLabels,
+  say,
   typeChangeWarnings,
   usesSongs,
 } from './ministry';
@@ -110,4 +111,24 @@ test('trocar o tipo avisa o que fica escondido', () => {
   assert.match(warnings, /2 músicas/);
   assert.match(warnings, /1 escala ficam guardadas/);
   assert.deepEqual(typeChangeWarnings('music', users, [], 0), []);
+});
+
+test('grupos e membros: fora da música o app não diz ministério nem voluntário', () => {
+  assert.equal(say('music', 'Sair deste ministério'), 'Sair deste ministério');
+  assert.equal(say('theater', 'Ministério: sair deste ministério'), 'Grupo: sair deste grupo');
+  assert.equal(roleLabels('theater').MUSICIAN, 'Membro');
+  assert.equal(roleLabels('music').MUSICIAN, 'Músico');
+});
+
+test('apresentação de dança: alerta de recusa não fala em culto', () => {
+  const html = ResendEmailService.generateSubstitutionAlertHtml({
+    leaderName: 'Líder Teste',
+    musicianName: 'Pessoa Teste',
+    instrument: 'Coreógrafo',
+    event: event({ purpose: 'presentation' }),
+    appBaseUrl: 'http://app.test',
+    ministryType: 'dance',
+  });
+  assert.match(html, /na apresentação/);
+  assert.doesNotMatch(html, /no culto/);
 });

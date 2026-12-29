@@ -91,7 +91,7 @@ export const ResendEmailPreviewModal: React.FC<ResendEmailPreviewModalProps> = (
             <div>
               <h3 className="font-bold text-slate-900 text-sm">Prévia do convite</h3>
               <p className="text-xs text-slate-500">
-                {previewOnly ? 'Prévia aproximada. O link de confirmação é criado no envio.' : 'Como o voluntário verá o e-mail da escala.'}
+                {previewOnly ? 'Prévia aproximada. O link de confirmação é criado no envio.' : 'Como o membro verá o e-mail da escala.'}
               </p>
             </div>
           </div>

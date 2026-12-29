@@ -44,7 +44,7 @@ import { applySongToEvents, todayIso } from './services/songUpdates';
 import { canSuggestFor } from './services/autoSchedule';
 import { hasStarted } from './services/dates';
 import { FunctionOptions, MinistryKind } from './components/functionOptions';
-import { functionsOf, hasRepertoire, ministryType, typeChangeWarnings, typeInfo } from './services/ministry';
+import { functionsOf, hasRepertoire, ministryType, say, typeChangeWarnings, typeInfo } from './services/ministry';
 import { describePublishResult } from './services/publishResult';
 import { AppTheme, applyTheme } from './theme';
 
@@ -178,7 +178,7 @@ export default function App() {
     SessionStore.saveUser(updated, { setSession: true });
     setIsSettingsOpen(false);
     setCurrentTab('home');
-    showToast('Você saiu do ministério.');
+    showToast(say(type, 'Você saiu do ministério.'));
   };
 
   const handleLogout = () => {
@@ -337,7 +337,7 @@ export default function App() {
         sentAt: new Date().toISOString(),
         resendId: res.messageId,
         subject: `Recusa na escala: ${targetMember.user.name} (${targetMember.instrument})`,
-        htmlPreview: `Voluntário recusou: "${reason || 'Sem justificativa'}"`,
+        htmlPreview: `Membro recusou: "${reason || 'Sem justificativa'}"`,
       };
 
       setEmailLogs((prev) => [newAlertLog, ...prev]);
@@ -385,9 +385,9 @@ export default function App() {
   };
 
   const handleDeleteMusician = (id: string) => {
-    if (confirm('Deseja remover este voluntário?')) {
+    if (confirm('Deseja remover este membro?')) {
       setUsers((prev) => prev.filter((u) => u.id !== id));
-      showToast('Voluntário removido.');
+      showToast('Membro removido.');
     }
   };
 
@@ -401,6 +401,8 @@ export default function App() {
   const orgEvents = activeOrg ? events.filter((e) => e.organizationId === activeOrg.id) : events;
   const orgSongs = activeOrg ? songs.filter((s) => s.organizationId === activeOrg.id) : songs;
   const type = ministryType(activeOrg?.type);
+  // O tipo pode mudar com o Repertório aberto (aqui ou por outro administrador): volta ao início.
+  const tab: AppTab = currentTab === 'songs' && !hasRepertoire(type) ? 'home' : currentTab;
 
   // Não mostra o histórico de escalas de outro ministério (inclusive o de demonstração).
   const otherOrgEventIds = new Set(events.filter((e) => e.organizationId !== activeOrg?.id).map((e) => e.id));
@@ -459,7 +461,7 @@ export default function App() {
       )}
 
       <AppShell
-        currentTab={currentTab}
+        currentTab={tab}
         setCurrentTab={setCurrentTab}
         activeOrg={activeOrg}
         currentUser={currentUser}
@@ -470,7 +472,7 @@ export default function App() {
         onLogout={handleLogout}
         pendingCount={pendingCount}
       >
-        {currentTab === 'home' && (
+        {tab === 'home' && (
           <DashboardOverview
             extra={
               <FunctionChanges events={orgEvents} userId={currentUser.id} today={todayIso()} onOpen={setSelectedDetailEvent} />
@@ -491,7 +493,7 @@ export default function App() {
           />
         )}
 
-        {currentTab === 'schedules' && (
+        {tab === 'schedules' && (
           <SchedulesView
             events={orgEvents}
             readOnly={!canManage}
@@ -504,7 +506,7 @@ export default function App() {
           />
         )}
 
-        {currentTab === 'songs' && hasRepertoire(type) && (
+        {tab === 'songs' && (
           <SongsRepertoireView
             songs={orgSongs}
             organizationId={activeOrg.id}
@@ -517,7 +519,7 @@ export default function App() {
           />
         )}
 
-        {currentTab === 'musicians' && (
+        {tab === 'musicians' && (
           <MusiciansView
             musicians={orgUsers}
             events={orgEvents}
@@ -533,7 +535,7 @@ export default function App() {
           />
         )}
 
-        {currentTab === 'notifications' && canManage && (
+        {tab === 'notifications' && canManage && (
           <ResendNotificationsView
             logs={orgEmailLogs}
             events={orgEvents}

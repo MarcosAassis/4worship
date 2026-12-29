@@ -1,7 +1,7 @@
 {
   "name": "4worship",
   "short_name": "4worship",
-  "description": "Escalas, repertório e equipe do ministério de louvor.",
+  "description": "Escalas e membros dos grupos da igreja: louvor, teatro, mídia, dança e outros.",
   "lang": "pt-BR",
   "start_url": "/",
   "scope": "/",

@@ -1,7 +1,7 @@
 import React, { useContext, useEffect, useRef } from 'react';
 import { ArrowLeft, LogOut, Mail, MessageCircle, Pencil, Trash2 } from 'lucide-react';
 import { User, UserRole, WorshipEvent } from '../types';
-import { roleLabels } from '../services/ministry';
+import { roleLabels, say } from '../services/ministry';
 import { MinistryKind } from './functionOptions';
 import { groupDates, confirmationCount } from '../services/roster';
 import { initials } from '../services/songMedia';
@@ -46,7 +46,8 @@ export const MemberProfile: React.FC<MemberProfileProps> = ({
   onRemove,
   onLeave,
 }) => {
-  const labels = roleLabels(useContext(MinistryKind));
+  const kind = useContext(MinistryKind);
+  const labels = roleLabels(kind);
   const back = useRef<HTMLButtonElement>(null);
   useEffect(() => back.current?.focus({ preventScroll: true }), []);
 
@@ -169,7 +170,7 @@ export const MemberProfile: React.FC<MemberProfileProps> = ({
       )}
       {onLeave && (
         <button type="button" onClick={onLeave} className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-lg border border-rose-200 bg-white px-3 text-xs font-bold text-rose-700">
-          <LogOut className="h-4 w-4" /> Sair deste ministério
+          <LogOut className="h-4 w-4" /> {say(kind, 'Sair deste ministério')}
         </button>
       )}
     </div>

@@ -19,7 +19,7 @@ import { safeHttpUrl } from '../services/cifraClub';
 import { formatKey } from '../services/musicKeys';
 import { CifraClubButton } from './CifraClubButton';
 import { MinistryKind } from './functionOptions';
-import { usesSongs } from '../services/ministry';
+import { usesSongs, isPresentation } from '../services/ministry';
 
 interface RsvpTokenPortalProps {
   event: WorshipEvent;
@@ -76,7 +76,7 @@ export const RsvpTokenPortal: React.FC<RsvpTokenPortalProps> = ({
           <div className="flex items-center gap-2">
             <span className="text-slate-500">Ver como</span>
             <select
-              aria-label="Selecionar voluntário"
+              aria-label="Selecionar membro"
               value={member.token}
               onChange={(e) => onSwitchMember(e.target.value)}
               className="bg-white border border-slate-200 text-slate-900 font-semibold text-xs rounded-lg px-2.5 py-1 focus:outline-none"
@@ -161,7 +161,7 @@ export const RsvpTokenPortal: React.FC<RsvpTokenPortalProps> = ({
           {/* Event Details Card */}
           <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-2.5">
             <h4 className="text-xs font-bold text-slate-600 uppercase tracking-wider">
-              Detalhes do Culto
+              {isPresentation(type, event) ? 'Detalhes da Apresentação' : 'Detalhes do Culto'}
             </h4>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
@@ -259,7 +259,7 @@ export const RsvpTokenPortal: React.FC<RsvpTokenPortalProps> = ({
                   className="w-full sm:w-auto flex items-center justify-center space-x-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-5 py-2.5 rounded-xl shadow-xs transition active:scale-95 text-xs touch-manipulation"
                 >
                   <CheckCircle2 className="w-4 h-4" />
-                  <span>Confirmar Presença no Culto</span>
+                  <span>Confirmar Presença {isPresentation(type, event) ? 'na Apresentação' : 'no Culto'}</span>
                 </button>
 
                 <button

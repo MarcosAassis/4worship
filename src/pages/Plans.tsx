@@ -8,23 +8,24 @@ const FEATURES: [string, string[]][] = [
   [
     'Escalas',
     [
-      'Cultos e ensaios com data, horário, local, líder, equipe e músicas.',
-      'Sugestão de equipe a partir das funções, da disponibilidade e das escalas anteriores; você confere antes de aplicar.',
+      'Cultos, ensaios e apresentações com data, horário, local, líder e membros; músicas na música e nas apresentações de dança.',
+      'Sugestão de membros a partir das funções, da disponibilidade e das escalas anteriores; você confere antes de aplicar.',
       'Link para confirmar presença sem precisar de conta, para enviar pelo WhatsApp.',
       'Pedido de substituição, com aceite de quem substitui e aprovação da liderança.',
       'Resumo da escala para compartilhar no WhatsApp.',
     ],
   ],
   [
-    'Equipe',
+    'Grupos e membros',
     [
-      'Entrada na equipe por código de convite, com papéis de administrador, líder e músico.',
+      'Cada grupo tem um tipo (música, teatro, mídia, dança ou outros), com as suas funções.',
+      'Entrada no grupo por código de convite, com papéis de administrador, líder e membro (ou músico).',
       'Cada pessoa informa os dias em que não pode; a liderança pode abrir e fechar o período de restrições.',
       'Registro de faltas, visível só para a liderança e para a própria pessoa.',
     ],
   ],
   [
-    'Repertório',
+    'Repertório (música e dança)',
     [
       'Músicas com tom, andamento e observações de arranjo.',
       'Links para Cifra Club, YouTube e Spotify. O app não copia cifras nem letras.',
@@ -65,9 +66,9 @@ export const Plans: React.FC = () => {
   return (
   <div className="space-y-6">
     <div className="space-y-2">
-      <Title>Escalas e repertório do ministério de louvor</Title>
+      <Title>Escalas para os grupos da sua igreja</Title>
       <p className="text-sm leading-relaxed text-slate-600">
-        O 4worship reúne a escala, a equipe e as músicas da sua igreja em um lugar só.
+        O 4worship reúne as escalas, os membros e, na música e na dança, o repertório dos grupos da sua igreja em um lugar só: louvor, teatro, mídia, dança e outros.
       </p>
     </div>
 

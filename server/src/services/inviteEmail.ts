@@ -13,6 +13,8 @@ export interface InviteData {
   leaderName: string;
   setlist: { title: string; artist: string; key: string; cifraClubUrl?: string | null; youtubeUrl?: string | null }[];
   link: string;
+  /** Na apresentação de dança o app diz "Músicas". */
+  songsTitle?: string;
 }
 
 export function escapeHtml(value: string): string {
@@ -96,7 +98,7 @@ export function inviteHtml(data: InviteData): string {
 Local: ${e(data.location || 'a definir')}<br>
 Função: <strong>${e(data.instrument)}</strong><br>
 Líder: ${e(data.leaderName || 'a definir')}</p>
-${songs ? `<h3>Repertório</h3><ol>${songs}</ol>` : ''}
+${songs ? `<h3>${data.songsTitle ?? 'Repertório'}</h3><ol>${songs}</ol>` : ''}
 <p style="text-align:center;margin:28px 0"><a href="${escapeHtml(data.link)}" style="background:#4338ca;color:#fff;padding:14px 24px;border-radius:8px;text-decoration:none;font-weight:700">Responder ao convite</a></p>
 <p style="font-size:12px;color:#64748b">Não precisa de login. O link é pessoal: não encaminhe este e-mail.</p>
 </body></html>`;

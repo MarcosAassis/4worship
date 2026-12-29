@@ -16,7 +16,7 @@ import { AutoScheduleModal } from '../components/AutoScheduleModal';
 import { FunctionChanges } from '../components/FunctionChanges';
 import { canSuggestFor, ORIGINAL_INSTRUMENTS } from '../services/autoSchedule';
 import { FunctionOptions, MinistryKind } from '../components/functionOptions';
-import { functionsOf, hasRepertoire, ministryType, typeChangeWarnings, typeInfo } from '../services/ministry';
+import { functionsOf, hasRepertoire, ministryType, say, typeChangeWarnings, typeInfo } from '../services/ministry';
 import { DashboardOverview } from '../components/DashboardOverview';
 import { SchedulesView } from '../components/SchedulesView';
 import { ScheduleDetailModal } from '../components/ScheduleDetailModal';
@@ -366,7 +366,7 @@ function Cloud() {
           const { type: _type, ...identity } = input;
           await api
             .updateOrg({ id, ...identity, logoUrl } as Organization)
-            .catch(() => showToast('Ministério criado, mas a imagem não foi salva.'));
+            .catch(() => showToast(say(input.type, 'Ministério criado, mas a imagem não foi salva.')));
         }
         await enterMinistry(id);
         return null;
@@ -515,6 +515,8 @@ function Cloud() {
 
   const today = todayIn(org.timeZone);
   const type = ministryType(org.type);
+  // O tipo pode mudar com o Repertório aberto (aqui ou por outro administrador): volta ao início.
+  const tab: AppTab = currentTab === 'songs' && !hasRepertoire(type) ? 'home' : currentTab;
   // Função nova só é aceita pelo banco atualizado; ministério de outro tipo já é dele.
   const functionOptions = type === 'music' && !data.extraFunctions ? ORIGINAL_INSTRUMENTS : functionsOf(type);
   const ministryOptions = (memberships ?? []).map((m) => ({
@@ -825,7 +827,7 @@ function Cloud() {
       )}
 
       <AppShell
-        currentTab={currentTab}
+        currentTab={tab}
         setCurrentTab={setCurrentTab}
         activeOrg={org}
         currentUser={me}
@@ -839,7 +841,7 @@ function Cloud() {
         onSelectMinistry={(id) => void openMinistry(id)}
         onOtherMinistry={() => setChoosing(true)}
       >
-        {currentTab === 'home' && (
+        {tab === 'home' && (
           <DashboardOverview
             events={events}
             songs={songs}
@@ -860,7 +862,7 @@ function Cloud() {
           />
         )}
 
-        {currentTab === 'schedules' && (
+        {tab === 'schedules' && (
           <SchedulesView
             events={events}
             readOnly={!canManage}
@@ -879,7 +881,7 @@ function Cloud() {
           />
         )}
 
-        {currentTab === 'songs' && hasRepertoire(type) && (
+        {tab === 'songs' && (
           <SongsRepertoireView
             songs={songs}
             organizationId={org.id}
@@ -897,7 +899,7 @@ function Cloud() {
           />
         )}
 
-        {currentTab === 'musicians' && (
+        {tab === 'musicians' && (
           <MusiciansView
             musicians={team}
             events={events}
@@ -929,10 +931,10 @@ function Cloud() {
               const member = team.find((u) => u.id === id);
               const warning = member ? await payerWarning(member) : '';
               if (shownOrg.current !== org.id) return;
-              if (!confirm(`Remover este voluntário? Ele sai das escalas. Depois, gere um novo código para que não volte.${warning}`)) return;
+              if (!confirm(`Remover este membro? Ele sai das escalas. Depois, gere um novo código para que não volte.${warning}`)) return;
               if (await store.commit(() => api.deleteMember(id))) {
                 syncBilling();
-                showToast('Voluntário removido.');
+                showToast('Membro removido.');
               }
               else if (users.find((u) => u.id === id)?.role === 'ADMIN') {
                 showToast('Administrador não removido. Mude antes o “Papel no app” dessa pessoa e tente de novo.');
@@ -948,7 +950,7 @@ function Cloud() {
           />
         )}
 
-        {currentTab === 'notifications' && canManage && (
+        {tab === 'notifications' && canManage && (
           <ResendNotificationsView
             logs={emailLogs}
             events={events}
@@ -1107,7 +1109,7 @@ function Cloud() {
                   if (!confirm([`Mudar o tipo para ${typeInfo(next).label}? Nada é apagado.`, ...warnings].join('\n'))) return;
                   await store.flushAll();
                   if (await store.commit(() => api.setMinistryType(org.id, next))) {
-                    showToast('Tipo do ministério alterado.');
+                    showToast(say(next, 'Tipo do ministério alterado.'));
                     await loadMemberships(shownOrg.current ?? org.id);
                   }
                 }
@@ -1131,7 +1133,7 @@ function Cloud() {
           {canManage && <ImportSection onImport={importFile} />}
           <section className="space-y-2 border-t border-slate-200 pt-5">
             <p className="text-sm font-bold text-slate-900">Sua conta</p>
-            <p className="text-xs text-slate-500">Apaga os seus dados pessoais de todos os ministérios.</p>
+            <p className="text-xs text-slate-500">Apaga os seus dados pessoais de todos os {say(type, 'ministérios')}.</p>
             <button
               type="button"
               onClick={() => setDeletingAccount(true)}

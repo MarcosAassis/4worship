@@ -6,7 +6,7 @@ import {
   buildInviteShareText,
   getInviteLink,
 } from '../services/inviteCode';
-import { ministryType, roleLabels } from '../services/ministry';
+import { ministryType, roleLabels, say } from '../services/ministry';
 
 interface InviteCodeCardProps {
   org: Organization;
@@ -55,7 +55,7 @@ export const InviteCodeCard: React.FC<InviteCodeCardProps> = ({
             <KeyRound className="h-5 w-5" />
           </div>
           <div>
-            <p className="text-sm font-bold text-slate-900">Código do ministério</p>
+            <p className="text-sm font-bold text-slate-900">{say(ministryType(org.type), 'Código do ministério')}</p>
             <p className="mt-0.5 max-w-md text-xs leading-relaxed text-slate-500">
               Envie este código para a equipe. Quem tiver o código entra como {roleLabels(ministryType(org.type)).MUSICIAN.toLowerCase()}, sem precisar ser cadastrado por você.
             </p>

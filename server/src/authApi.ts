@@ -11,7 +11,7 @@ import {
   type SendEmailResult,
 } from './services/email';
 import { inviteHtml, inviteSubject } from './services/inviteEmail';
-import { ministryType, usesSongs } from '../../src/services/ministry';
+import { ministryType, usesSongs, isPresentation, say } from '../../src/services/ministry';
 import { isPushEndpoint, pushConfig, sendWebPush, type PushSender, type PushTarget } from './services/push';
 import { supabaseConfig, supabaseFetch, verifyUser, type SupabaseConfig } from './services/supabaseUser';
 
@@ -200,7 +200,7 @@ export function createAuthRouter(senders: Senders = defaultSenders): Router {
       if (!found.ok) return fail(res, 502, 'database_error', 'Não foi possível ler a escala.');
       const event = found.data[0];
       if (!event || !(await canManage(who, event.organization_id))) {
-        return fail(res, 403, 'not_allowed', 'Só a liderança deste ministério envia convites.');
+        return fail(res, 403, 'not_allowed', say(ministryType(event?.organizations?.type), 'Só a liderança deste ministério envia convites.'));
       }
       if (event.status !== 'PUBLISHED') {
         return fail(res, 409, 'not_published', 'Publique a escala antes de enviar.');
@@ -248,6 +248,7 @@ export function createAuthRouter(senders: Senders = defaultSenders): Router {
           memberName: recipient.name,
           instrument: line.instrument,
           organizationName: event.organizations.name,
+          songsTitle: isPresentation(ministryType(event.organizations.type), event) ? 'Músicas' : undefined,
           churchName: event.organizations.church_name,
           title: event.title,
           date: event.date,

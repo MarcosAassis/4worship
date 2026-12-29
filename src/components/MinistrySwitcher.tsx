@@ -1,7 +1,7 @@
 import React from 'react';
 import { Check, Plus } from 'lucide-react';
 import { MinistryType, UserRole } from '../types';
-import { roleLabels, typeInfo } from '../services/ministry';
+import { roleLabels, typeInfo, say } from '../services/ministry';
 import { Sheet } from './Sheet';
 
 export interface MinistryOption {
@@ -21,8 +21,10 @@ interface MinistrySwitcherProps {
 }
 
 /** Lista dos ministérios da conta: um toque troca. */
-export const MinistrySwitcher: React.FC<MinistrySwitcherProps> = ({ ministries, activeId, onSelect, onOther, onClose }) => (
-  <Sheet label="Trocar de ministério" title="Trocar de ministério" onClose={onClose}>
+export const MinistrySwitcher: React.FC<MinistrySwitcherProps> = ({ ministries, activeId, onSelect, onOther, onClose }) => {
+  const title = say(ministries.find((m) => m.id === activeId)?.type ?? 'music', 'Trocar de ministério');
+  return (
+  <Sheet label={title} title={title} onClose={onClose}>
     <div className="safe-area-pb min-h-0 space-y-1 overflow-y-auto p-2">
       {ministries.map((ministry) => {
         const active = ministry.id === activeId;
@@ -61,4 +63,5 @@ export const MinistrySwitcher: React.FC<MinistrySwitcherProps> = ({ ministries, 
       </button>
     </div>
   </Sheet>
-);
+  );
+};

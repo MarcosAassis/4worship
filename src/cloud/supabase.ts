@@ -95,7 +95,7 @@ export function errorMessage(error: unknown): string {
   };
   const reason = Object.keys(refused).find((name) => message === name);
   if (reason) return refused[reason];
-  if (/last_admin/.test(message)) return 'O ministério precisa de pelo menos um administrador.';
+  if (/last_admin/.test(message)) return 'É preciso ter pelo menos um administrador.';
   if (/organization_limit/.test(message)) return 'Você atingiu o limite de ministérios criados.';
   if (/member_without_account/.test(message)) return 'Só quem já tem conta pode ganhar esse papel.';
   if (/fetch|network/i.test(message)) return 'Sem conexão com o servidor. Confira a internet.';
