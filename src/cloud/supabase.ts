@@ -9,6 +9,8 @@ export interface GoogleReturn {
   eventId?: string;
   /** A ida foi para confirmar a identidade antes de excluir esta conta. */
   deleteUserId?: string;
+  /** A ida foi para conectar uma conta Google a esta conta, já com a sessão aberta. */
+  linkUserId?: string;
 }
 
 const GOOGLE_KEY = '4worship_google';
@@ -34,15 +36,30 @@ export const openedFromRecovery = hash.get('type') === 'recovery';
 export const openedWithLogin = hash.has('access_token');
 export const googleReturn = takeGoogleReturn();
 const failed = fromUrl('error_code') || fromUrl('error');
+/** Voltando de "Conectar conta Google": a conta que pediu. */
+export const linkReturn = failed || openedWithLogin ? googleReturn?.linkUserId : undefined;
+const cancelled = fromUrl('error') === 'access_denied' && !fromUrl('error_code');
+/** O Google escolhido já é a forma de entrar de outra conta. Nada é mudado sozinho. */
+const GOOGLE_TAKEN =
+  'Essa conta Google já pertence a outra conta do 4worship, e nada foi alterado. Para usá-la aqui: saia, toque em “Entrar com Google”, exclua aquela conta em Configurações (os dados dela são apagados), depois entre nesta e conecte.';
+const unverified = 'O Google informou que este e-mail ainda não foi verificado. Verifique-o';
 export const linkError = !failed
   ? null
   : !googleReturn
     ? 'Este link não vale mais. Peça um novo.'
-    : fromUrl('error_code') === 'provider_email_needs_verification'
-      ? 'O Google informou que este e-mail ainda não foi verificado. Verifique-o ou entre com e-mail e senha.'
-      : fromUrl('error') === 'access_denied' && !fromUrl('error_code')
-        ? 'A entrada com o Google foi cancelada.'
-        : 'Não foi possível entrar com o Google. Tente de novo.';
+    : googleReturn.linkUserId
+      ? fromUrl('error_code') === 'identity_already_exists'
+        ? GOOGLE_TAKEN
+        : fromUrl('error_code') === 'provider_email_needs_verification'
+          ? `${unverified} e tente conectar de novo.`
+          : cancelled
+            ? 'A conexão com o Google foi cancelada.'
+            : 'Não foi possível conectar o Google. Tente de novo.'
+      : fromUrl('error_code') === 'provider_email_needs_verification'
+        ? `${unverified} ou entre com e-mail e senha.`
+        : cancelled
+          ? 'A entrada com o Google foi cancelada.'
+          : 'Não foi possível entrar com o Google. Tente de novo.';
 // Recarregar a página não repete o aviso.
 if (failed && googleReturn) window.history.replaceState({}, '', window.location.pathname);
 
@@ -98,6 +115,23 @@ export async function startGoogle(
     },
   });
   return error ? errorMessage(error) : null;
+}
+
+/**
+ * Sai para o Google e volta com ele conectado à conta aberta. Devolve a mensagem de erro, ou null.
+ * O e-mail do Google pode ser outro. Quem tem senha a confirma antes (na tela; o serviço de login
+ * aceita o pedido de qualquer sessão válida).
+ */
+export async function linkGoogle(userId: string): Promise<string | null> {
+  if (!navigator.onLine) return 'Sem conexão com o servidor. Confira a internet.';
+  sessionStorage.setItem(GOOGLE_KEY, JSON.stringify({ linkUserId: userId, at: Date.now() }));
+  const { error } = await supabase!.auth.linkIdentity({
+    provider: 'google',
+    options: { redirectTo: window.location.origin, queryParams: { prompt: 'select_account' } },
+  });
+  if (!error) return null;
+  sessionStorage.removeItem(GOOGLE_KEY);
+  return errorMessage(error);
 }
 
 /** Há quanto tempo a pessoa entrou pelo Google nesta sessão: menos de 5 minutos? */
@@ -166,6 +200,10 @@ export function errorMessage(error: unknown): string {
     same_password: 'A nova senha precisa ser diferente da atual.',
     over_email_send_rate_limit: 'Muitos e-mails seguidos. Espere alguns minutos e tente de novo.',
     over_request_rate_limit: 'Muitas tentativas. Espere alguns minutos.',
+    manual_linking_disabled:
+      'Conectar e desconectar o Google ainda não está ligado neste app. O responsável precisa ativar “Allow manual linking” no Supabase.',
+    identity_already_exists: GOOGLE_TAKEN,
+    single_identity_not_deletable: 'O Google é a única forma de entrar nesta conta e não pode ser desconectado.',
   };
   if (known[code]) return known[code];
   if (message === 'plan_limit_reached') {

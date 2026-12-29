@@ -42,6 +42,7 @@ import { TERMS_VERSION } from '../config/legal';
 import { setErrorReportToken } from '../services/errorReport';
 import { DeleteAccountDialog } from './DeleteAccount';
 import { TermsGate, useTerms } from './TermsGate';
+import { GoogleLink } from './GoogleLink';
 import { DeviceSettings } from './DeviceSettings';
 import { InviteReport, inviteSummary } from './InviteReport';
 import { dateLocked, Periods } from './Periods';
@@ -63,6 +64,7 @@ import {
   errorMessage,
   googleEnabled,
   googleReturn,
+  linkReturn,
   planLimit,
   hasStoredSession,
   linkError,
@@ -135,6 +137,8 @@ function Cloud() {
   const [deletingAccount, setDeletingAccount] = useState(false);
   // Voltou do Google para terminar a exclusão desta conta.
   const resumeDelete = useRef(googleReturn?.deleteUserId);
+  // Voltou de "Conectar conta Google": as Configurações abrem com o resultado.
+  const [linkedGoogle, setLinkedGoogle] = useState(linkReturn);
   const [google, setGoogle] = useState(false);
   useEffect(() => void googleEnabled().then(setGoogle), []);
   const [farewell, setFarewell] = useState<string | null>(null);
@@ -285,6 +289,9 @@ function Cloud() {
   useEffect(() => {
     if (billingReturn && loadedOrg) setIsSettingsOpen(true);
   }, [billingReturn, loadedOrg]);
+  useEffect(() => {
+    if (linkedGoogle && linkedGoogle === userId && loadedOrg) setIsSettingsOpen(true);
+  }, [linkedGoogle, userId, loadedOrg]);
 
   const songs = useMemo(() => data?.songs.filter((s) => !s.archivedAt) ?? [], [data]);
 
@@ -300,6 +307,7 @@ function Cloud() {
 
   const logout = async () => {
     resumeDelete.current = undefined;
+    setLinkedGoogle(undefined);
     await store.flushAll();
     // A conta que sai não continua recebendo aviso neste aparelho.
     await disablePush().catch(() => undefined);
@@ -353,7 +361,8 @@ function Cloud() {
 
   const remote: RemoteAuth = {
     recovering: recovering && Boolean(session),
-    notice: farewell ?? chooserNotice ?? linkError,
+    // O resultado de "Conectar" é de quem estava com a conta aberta: não vai para a tela de entrada.
+    notice: farewell ?? chooserNotice ?? (linkReturn && !session ? null : linkError),
     deleteAccount: () => setDeletingAccount(true),
     ministryTypes: typesReady,
     ministries: (memberships ?? []).map((m) => ({
@@ -1178,6 +1187,7 @@ function Cloud() {
           onClose={() => {
             setIsSettingsOpen(false);
             setBillingReturn(null);
+            setLinkedGoogle(undefined);
           }}
           activeOrg={org}
           canManageInvite={canManage}
@@ -1217,6 +1227,13 @@ function Cloud() {
             }
           />
           {canManage && <ImportSection onImport={importFile} />}
+          <GoogleLink
+            key={session!.user.id}
+            userId={session!.user.id}
+            available={google}
+            returned={linkedGoogle === session!.user.id ? { error: linkError } : undefined}
+            flush={store.flushAll}
+          />
           <section className="space-y-2 border-t border-slate-200 pt-5">
             <p className="text-sm font-bold text-slate-900">Sua conta</p>
             <p className="text-xs text-slate-500">Apaga os seus dados pessoais de todos os {say(type, 'ministérios')}.</p>

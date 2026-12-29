@@ -70,7 +70,7 @@ No menu **Authentication**:
    - **Não ligue o CAPTCHA** por enquanto: o app ainda não envia a verificação, e ninguém conseguiria entrar.
 3. Em **URL Configuration**, coloque o endereço do site em **Site URL** e também em **Redirect URLs**. É para onde os links de confirmação e de nova senha levam.
 
-   **Entrar com Google (opcional).** Em **Sign In / Providers > Google**, ligue o provedor com o Client ID e o Client Secret do Google Cloud (o segredo fica só no painel). No Google Cloud, o endereço de retorno autorizado é o que o Supabase mostra nessa tela. O endereço do site precisa estar em **Redirect URLs** (passo 3). O botão só aparece no app quando o provedor está ligado.
+   **Entrar com Google (opcional).** Em **Sign In / Providers > Google**, ligue o provedor com o Client ID e o Client Secret do Google Cloud (o segredo fica só no painel). No Google Cloud, o endereço de retorno autorizado é o que o Supabase mostra nessa tela. O endereço do site precisa estar em **Redirect URLs** (passo 3). O botão só aparece no app quando o provedor está ligado. Para quem já tem conta poder **conectar o Google** em Configurações (mesmo com outro e-mail), ligue também **Allow manual linking**, nas opções de login do mesmo painel (**Authentication > Sign In / Providers**). Sem ela, o app avisa que o recurso não está ligado.
 4. O e-mail que vem pronto no Supabase é só para testes: envia pouco e apenas para quem é da sua conta. Antes de convidar a equipe, configure um **SMTP próprio** (o Resend serve). A senha do SMTP fica só no painel do Supabase.
 
 ## 4. Quais chaves vão onde

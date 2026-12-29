@@ -20,7 +20,7 @@ export const Privacy: React.FC = () => (
       <List
         items={[
           'Conta: nome, e-mail, telefone (opcional) e senha, guardada apenas em forma cifrada (hash) pelo serviço de login.',
-          'Se você usar “Entrar com Google”: recebemos do Google o seu nome, e-mail, se ele é verificado, um código que identifica a sua conta Google e o endereço da foto do Google. O serviço de login guarda esses dados; o app não usa nem mostra essa foto. O 4worship não recebe a sua senha do Google e não pede acesso a contatos, agenda ou arquivos. No seu aparelho, a sessão pode guardar o código de acesso temporário entregue pelo Google.',
+          'Se você usar “Entrar com Google” ou conectar uma conta Google em Configurações: recebemos do Google o seu nome, e-mail, se ele é verificado, um código que identifica a sua conta Google e o endereço da foto do Google. O serviço de login guarda esses dados (o e-mail do Google pode ser diferente do da sua conta); o app não usa nem mostra essa foto. O 4worship não recebe a sua senha do Google e não pede acesso a contatos, agenda ou arquivos. No seu aparelho, a sessão pode guardar o código de acesso temporário entregue pelo Google.',
           'Igreja e ministério: nome, igreja, cidade, imagem, fuso horário e código de convite.',
           'Equipe: nome, e-mail, telefone, foto, instrumentos e papel. A liderança pode cadastrar uma pessoa que ainda não tem conta.',
           'Foto de perfil, se você enviar: um quadrado pequeno, gerado no seu aparelho, sem os dados escondidos da foto original (como o local). Fica em armazenamento privado.',
@@ -68,7 +68,7 @@ export const Privacy: React.FC = () => (
       <List
         items={[
           'Supabase: banco de dados, login e e-mails de confirmação e de senha.',
-          'Google, só se você usar “Entrar com Google”: confirma quem você é e fica sabendo que você entrou no 4worship.',
+          'Google, só se você usar “Entrar com Google” ou conectar a conta Google: confirma quem você é e fica sabendo que você entrou no 4worship.',
           'Vercel: hospedagem do site.',
           'Render: servidor que envia convites e notificações e faz a busca de músicas (nos Estados Unidos).',
           'Resend: envio de e-mails (recebe o endereço e o conteúdo da mensagem).',
