@@ -150,6 +150,22 @@ export function changeWarnings(
   });
 }
 
+/**
+ * Confirmação por culto, não por função: quem está em duas funções conta uma vez, e o culto só
+ * vale como confirmado se todas estiverem confirmadas. Rascunho ainda não pediu confirmação.
+ */
+export function confirmationCount(userId: string, events: WorshipEvent[]): { asked: number; confirmed: number } {
+  let asked = 0;
+  let confirmed = 0;
+  for (const event of events) {
+    const lines = event.members.filter((m) => m.userId === userId);
+    if (event.status === 'DRAFT' || !lines.length) continue;
+    asked += 1;
+    if (lines.every((m) => m.status === 'CONFIRMED')) confirmed += 1;
+  }
+  return { asked, confirmed };
+}
+
 export const functionChangeText = (member: ScheduleMember) =>
   `Função mudou: ${member.previousInstrument} → ${member.instrument}. Aguardando nova confirmação.`;
 

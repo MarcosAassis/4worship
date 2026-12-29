@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { ArrowLeft, LogOut, Mail, MessageCircle, Pencil, Trash2 } from 'lucide-react';
 import { User, UserRole, ROLE_LABELS, WorshipEvent } from '../types';
-import { groupDates } from '../services/roster';
+import { groupDates, confirmationCount } from '../services/roster';
 import { initials } from '../services/songMedia';
 import { rangeLabel, UnavailabilityEditor } from './UnavailabilityEditor';
 
@@ -49,9 +49,7 @@ export const MemberProfile: React.FC<MemberProfileProps> = ({
 
   const lines = events.flatMap((event) => event.members.filter((m) => m.userId === member.id).map((line) => ({ event, line })));
   const scales = new Set(lines.map((l) => l.event.id)).size;
-  // Rascunho ainda não pediu confirmação a ninguém.
-  const asked = lines.filter((l) => l.event.status !== 'DRAFT');
-  const confirmed = asked.filter((l) => l.line.status === 'CONFIRMED').length;
+  const { asked, confirmed } = confirmationCount(member.id, events);
   const noShows = new Set(lines.filter((l) => l.line.noShowAt && l.line.status !== 'DECLINED').map((l) => l.event.id)).size;
   const ranges = groupDates(
     (member.blockedDates ?? []).filter((d) => d >= today),
@@ -59,7 +57,7 @@ export const MemberProfile: React.FC<MemberProfileProps> = ({
   );
   const stats = [
     { label: 'Escalas', value: String(scales) },
-    { label: 'Confirmação', value: asked.length ? `${Math.round((confirmed / asked.length) * 100)}%` : '—' },
+    { label: 'Confirmação', value: asked ? `${Math.round((confirmed / asked) * 100)}%` : '—' },
     ...(canSeePrivate ? [{ label: 'Faltas sem aviso', value: String(noShows) }] : []),
     { label: 'Indisponibilidades futuras', value: String(ranges.length) },
   ];

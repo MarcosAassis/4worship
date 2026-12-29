@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { InstrumentType, ScheduleMember, User, WorshipEvent } from '../types';
-import { datesBetween, groupDates, MAX_PERIOD_DAYS, changeFunction, changeWarnings, applyChoices, currentChoices, heldKey, defaultInstrument, servingSummary, unavailability } from './roster';
+import { datesBetween, groupDates, MAX_PERIOD_DAYS, changeFunction, changeWarnings, applyChoices, confirmationCount, currentChoices, heldKey, defaultInstrument, servingSummary, unavailability } from './roster';
 
 const user = (id: string, extra: Partial<User> = {}): User => ({
   id, name: id, email: '', phone: '', role: 'MUSICIAN', organizationId: 'o', instruments: ['Violão'],
@@ -134,4 +134,15 @@ test('datas seguidas com o mesmo motivo e a mesma trava formam um período', () 
     ['2027-01-04', '2027-01-04', 'b', true],
     ['2027-01-06', '2027-01-06', undefined, false],
   ]);
+});
+
+test('confirmação conta por culto, não por função', () => {
+  const yes = { status: 'CONFIRMED' } as const;
+  const events = [
+    event('a', '2027-01-03', [line('ana', 'Violão', yes), line('ana', 'Baixo', yes)]),
+    event('b', '2027-01-10', [line('ana', 'Violão', yes), line('ana', 'Baixo')]),
+    event('rascunho', '2027-01-17', [line('ana', 'Violão', yes)], { status: 'DRAFT' }),
+    event('sem', '2027-01-24', [line('bia')]),
+  ];
+  assert.deepEqual(confirmationCount('ana', events), { asked: 2, confirmed: 1 });
 });
