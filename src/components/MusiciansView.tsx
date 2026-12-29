@@ -43,8 +43,6 @@ interface MusiciansViewProps {
   unavailability?: { withReason?: boolean; isLocked?: (date: string) => boolean };
   /** Data de hoje no fuso do ministério. */
   today?: string;
-  /** Limite de pessoas do plano, só quando está valendo. */
-  memberLimit?: number | null;
   /** Na nuvem: entrar em outro ministério por código ou criar um. */
   onOtherMinistry?: () => void;
   /** Na nuvem: sair deste ministério. */
@@ -70,7 +68,6 @@ export const MusiciansView: React.FC<MusiciansViewProps> = ({
   onChangeRole,
   unavailability,
   today = localIsoDate(),
-  memberLimit,
   onOtherMinistry,
   onLeaveMinistry,
 }) => {
@@ -183,7 +180,7 @@ export const MusiciansView: React.FC<MusiciansViewProps> = ({
       <h2 className="text-lg font-extrabold tracking-tight text-slate-900 md:hidden">Equipe</h2>
       <div role="tablist" aria-label="Equipe" className="flex border-b border-slate-200">
         {tabButton('info', 'Informações')}
-        {tabButton('members', `Membros ${musicians.length}${memberLimit ? `/${memberLimit}` : ''}`)}
+        {tabButton('members', 'Membros')}
       </div>
 
       {tab === 'info' ? (

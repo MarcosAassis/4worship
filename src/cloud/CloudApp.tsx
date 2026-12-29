@@ -204,18 +204,6 @@ function Cloud() {
 
   useEffect(() => applyTheme(theme), [theme]);
 
-  // Limite de pessoas do plano, mostrado na Equipe. null: não está valendo.
-  const [limit, setLimit] = useState<{ org: string; value: number | null } | null>(null);
-  const teamSize = data?.users.filter((u) => !u.removedAt).length;
-  useEffect(() => {
-    if (!orgId || currentTab !== 'musicians') return;
-    let alive = true;
-    void loadBilling(orgId).then((status) => alive && setLimit({ org: orgId, value: status?.limit ?? null }));
-    return () => {
-      alive = false;
-    };
-  }, [orgId, currentTab, teamSize]);
-
   // Outra conta ou outro ministério: nada aberto do anterior fica na tela.
   useEffect(() => {
     setCurrentTab('home');
@@ -937,7 +925,6 @@ function Cloud() {
             onRegenerateInvite={regenerate}
             unavailability={unavailability}
             today={today}
-            memberLimit={limit?.org === org.id ? limit.value : null}
             onOpenSettings={() => setIsSettingsOpen(true)}
             onNavigate={setCurrentTab}
             onOtherMinistry={() => setChoosing(true)}
