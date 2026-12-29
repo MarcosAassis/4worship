@@ -68,7 +68,7 @@ export const SchedulesView: React.FC<SchedulesViewProps> = ({
     .sort((a, b) => (tab === 'next' ? when(a).localeCompare(when(b)) : when(b).localeCompare(when(a))));
 
   const handleShareWhatsApp = (evt: WorshipEvent) => {
-    const text = `*🎸 ESCALA DE LOUVOR: ${evt.title}*\n📅 Data: ${evt.date} às ${evt.time}\n📍 Local: ${evt.location}\n👤 Líder: ${evt.leaderName}\n\n*👥 Equipe Escalada:*\n${evt.members.map(m => `• ${m.user.name} - ${m.instrument} [${m.status === 'CONFIRMED' ? '✅ Confirmado' : m.status === 'DECLINED' ? '❌ Recusou' : '⏳ Pendente'}]`).join('\n')}\n\n*🎵 Repertório:* ${evt.setlist.length} músicas selecionadas.`;
+    const text = `*🎸 ESCALA DE LOUVOR: ${evt.title}*\n📅 Data: ${evt.date} às ${evt.time}\n📍 Local: ${evt.location}${evt.leaderName ? `\n👤 Líder: ${evt.leaderName}` : ''}\n\n*👥 Equipe Escalada:*\n${evt.members.map(m => `• ${m.user.name} - ${m.instrument} [${m.status === 'CONFIRMED' ? '✅ Confirmado' : m.status === 'DECLINED' ? '❌ Recusou' : '⏳ Pendente'}]`).join('\n')}\n\n*🎵 Repertório:* ${evt.setlist.length} músicas selecionadas.`;
     
     if (navigator.clipboard) {
       navigator.clipboard.writeText(text);

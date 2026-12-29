@@ -39,7 +39,8 @@ export const NewEventModal: React.FC<NewEventModalProps> = ({
   const [time, setTime] = useState('19:00');
   const [endTime, setEndTime] = useState('21:00');
   const [location, setLocation] = useState('Nave Principal - Altar Central');
-  const [leaderId, setLeaderId] = useState(currentUser.id);
+  // Quem cria a escala não vira líder dela: líder é uma escolha.
+  const [leaderId, setLeaderId] = useState('');
   const [generalNotes, setGeneralNotes] = useState('Passagem de som às 17h30. Vestimenta preto e azul.');
 
   const [saving, setSaving] = useState(false);
@@ -71,7 +72,7 @@ export const NewEventModal: React.FC<NewEventModalProps> = ({
       return;
     }
 
-    const leader = allUsers.find(u => u.id === leaderId) || currentUser;
+    const leader = allUsers.find(u => u.id === leaderId);
 
     const newEvent: WorshipEvent = {
       id: eventId,
@@ -81,8 +82,8 @@ export const NewEventModal: React.FC<NewEventModalProps> = ({
       time,
       endTime: endTime || undefined,
       location,
-      leaderId: leader.id,
-      leaderName: leader.name,
+      leaderId: leader?.id ?? '',
+      leaderName: leader?.name ?? '',
       status: 'DRAFT',
       generalNotes,
       members: applyChoices(chosen, allUsers, draft, memberIds),
@@ -167,15 +168,16 @@ export const NewEventModal: React.FC<NewEventModalProps> = ({
             </div>
 
             <div>
-              <label className="block font-bold text-slate-700 mb-1">Líder Responsável</label>
+              <label className="block font-bold text-slate-700 mb-1">Líder do culto (opcional)</label>
               <select
                 value={leaderId}
                 onChange={(e) => setLeaderId(e.target.value)}
                 className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 font-semibold"
               >
-                {allUsers.map(u => (
+                <option value="">Sem líder</option>
+                {allUsers.filter(u => !u.removedAt).map(u => (
                   <option key={u.id} value={u.id}>
-                    {u.name} ({u.role})
+                    {u.name}
                   </option>
                 ))}
               </select>

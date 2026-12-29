@@ -174,10 +174,12 @@ export const RsvpTokenPortal: React.FC<RsvpTokenPortalProps> = ({
                 <MapPin className="w-4 h-4 text-indigo-600 flex-shrink-0" />
                 <span>Local: <strong className="text-slate-900">{event.location}</strong></span>
               </div>
+              {event.leaderName && (
               <div className="flex items-center space-x-2 text-slate-700">
                 <UserCheck className="w-4 h-4 text-indigo-600 flex-shrink-0" />
                 <span>Líder: <strong className="text-slate-900">{event.leaderName}</strong></span>
               </div>
+              )}
             </div>
 
             {event.generalNotes && (

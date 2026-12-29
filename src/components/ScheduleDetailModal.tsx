@@ -339,6 +339,27 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
                 </div>
 
                 <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Líder do culto</label>
+                  <select
+                    aria-label="Líder do culto"
+                    value={currentEvent.leaderId}
+                    onChange={(e) => {
+                      const leader = allUsers.find((u) => u.id === e.target.value);
+                      onSaveEvent({ ...currentEvent, leaderId: leader?.id ?? '', leaderName: leader?.name ?? '' });
+                    }}
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900"
+                  >
+                    <option value="">Sem líder</option>
+                    {allUsers
+                      .filter((u) => !u.removedAt || u.id === currentEvent.leaderId)
+                      .map((u) => (
+                        <option key={u.id} value={u.id}>
+                          {u.name}
+                        </option>
+                      ))}
+                  </select>
+                </div>
+                <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">Local</label>
                   <input
                     type="text"
