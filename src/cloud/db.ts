@@ -222,6 +222,9 @@ export async function loadOrg(orgId: string): Promise<OrgData | null> {
         token: m.id,
         notifiedAt: m.notified_at ?? undefined,
         respondedAt: m.responded_at ?? undefined,
+        // Antes da migração 001000 estas colunas não existem.
+        previousInstrument: m.previous_instrument ?? undefined,
+        linkedAt: m.linked_at ?? undefined,
       })),
     setlist: setlistRows
       .filter((s) => s.event_id === row.id && songById.has(s.song_id))
@@ -319,13 +322,37 @@ export const updateSong = (song: Song) =>
 export const archiveSong = (id: string) =>
   mustAffect(db().from('songs').update({ archived_at: new Date().toISOString() }).eq('id', id).select('id'));
 
+/**
+ * Pode ser repetido com o mesmo id: se a rede caiu no meio, a nova tentativa completa
+ * o culto que ficou gravado, sem criar outro.
+ */
 export async function insertEvent(event: WorshipEvent) {
   const scope = { organization_id: event.organizationId };
-  await mustAffect(db().from('events').insert({ id: event.id, ...scope, ...eventColumns(event) }).select('id'));
+  let retried = false;
   try {
-    await insertRows(event, event.members, event.setlist);
+    await mustAffect(db().from('events').insert({ id: event.id, ...scope, ...eventColumns(event) }).select('id'));
   } catch (error) {
-    // Não deixa uma escala pela metade.
+    if ((error as { code?: string }).code !== '23505') throw error;
+    retried = true;
+    await mustAffect(db().from('events').update(eventColumns(event)).eq('id', event.id).select('id'));
+  }
+  try {
+    let { members, setlist } = event;
+    if (retried) {
+      const key = (memberId: string, instrument: string) => `${memberId} ${instrument}`;
+      const saved = await run(db().from('event_members').select('id, member_id, instrument').eq('event_id', event.id));
+      const wanted = new Set(members.map((m) => key(m.userId, m.instrument)));
+      for (const row of saved.filter((r) => !wanted.has(key(r.member_id, r.instrument)))) {
+        await mustAffect(db().from('event_members').delete().eq('id', row.id).select('id'));
+      }
+      const present = new Set(saved.map((r) => key(r.member_id, r.instrument)));
+      members = members.filter((m) => !present.has(key(m.userId, m.instrument)));
+      const songs = await run(db().from('setlist_songs').select('id').eq('event_id', event.id));
+      setlist = setlist.filter((item) => !songs.some((r) => r.id === item.id));
+    }
+    await insertRows(event, members, setlist);
+  } catch (error) {
+    // Não deixa uma escala pela metade (se a rede caiu, a nova tentativa completa).
     await db().from('events').delete().eq('id', event.id);
     throw error;
   }

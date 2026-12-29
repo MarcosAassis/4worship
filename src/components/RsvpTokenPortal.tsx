@@ -109,6 +109,12 @@ export const RsvpTokenPortal: React.FC<RsvpTokenPortalProps> = ({
         {/* Status Confirmation Feedback */}
         <div className="p-5 sm:p-6 space-y-4">
           
+          {member.previousInstrument && member.status === 'PENDING' && (
+            <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs font-semibold text-amber-900">
+              Sua função mudou: {member.previousInstrument} → {member.instrument}. Confirme de novo.
+            </p>
+          )}
+
           {/* Current Status Box */}
           <div className={`p-4 rounded-xl border flex items-center justify-between ${
             member.status === 'CONFIRMED'

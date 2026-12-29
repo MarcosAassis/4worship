@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { InstrumentType, ScheduleMember, User, WorshipEvent } from '../types';
-import { choiceMembers, defaultInstrument, servingSummary, unavailability } from './roster';
+import { changeFunction, choiceMembers, defaultInstrument, servingSummary, unavailability } from './roster';
 
 const user = (id: string, extra: Partial<User> = {}): User => ({
   id, name: id, email: '', phone: '', role: 'MUSICIAN', organizationId: 'o', instruments: ['Violão'],
@@ -58,4 +58,14 @@ test('função sugerida e linhas novas sem repetir', () => {
     ids,
   );
   assert.deepEqual(added.map((m) => [m.userId, m.instrument, m.status]), [['ana', 'Backing Vocal', 'PENDING']]);
+});
+
+test('mudar a função: quem respondeu volta a pendente; culto já começado mantém', () => {
+  const confirmed = line('ana', 'Violão', { status: 'CONFIRMED', respondedAt: 'x' });
+  const moved = changeFunction(confirmed, 'Baixo', false);
+  assert.deepEqual([moved.id, moved.instrument, moved.status, moved.respondedAt, moved.previousInstrument], [confirmed.id, 'Baixo', 'PENDING', undefined, 'Violão']);
+  assert.equal(changeFunction(moved, 'Bateria', false).previousInstrument, 'Violão');
+  assert.equal(changeFunction(moved, 'Violão', false).previousInstrument, undefined);
+  assert.equal(changeFunction(line('ana'), 'Baixo', false).previousInstrument, undefined);
+  assert.equal(changeFunction(confirmed, 'Baixo', true).status, 'CONFIRMED');
 });

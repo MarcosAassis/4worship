@@ -57,7 +57,8 @@ export type NotifyKind =
   | 'rsvp_declined'
   | 'substitution_requested'
   | 'substitution_accepted'
-  | 'substitution_decided';
+  | 'substitution_decided'
+  | 'function_changed';
 
 /** Quantos aparelhos receberam. Nunca interrompe quem chamou: push é um extra. */
 export async function notify(kind: NotifyKind, id: string): Promise<number> {

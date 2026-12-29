@@ -32,6 +32,7 @@ const PUSH_KINDS = [
   'substitution_requested',
   'substitution_accepted',
   'substitution_decided',
+  'function_changed',
 ];
 
 // Pedir e cancelar gera um id novo a cada vez: o limite é por pessoa e tipo (15 min).

@@ -110,6 +110,10 @@ export interface ScheduleMember {
   respondedAt?: string;
   /** Falta registrada pela liderança (não veio e não avisou). */
   noShowAt?: string;
+  /** A liderança mudou a função depois da resposta; vale até a pessoa responder de novo. */
+  previousInstrument?: InstrumentType;
+  /** Há link de confirmação gerado (só na nuvem). */
+  linkedAt?: string;
 }
 
 export interface AvailabilityPeriod {

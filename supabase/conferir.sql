@@ -112,5 +112,16 @@ union all select '20. segunda onda: capa, duração e ordem do culto (arquivo 00
     and a.attname in ('cover_url', 'duration_seconds') and not a.attisdropped
     and has_column_privilege('authenticated', a.attrelid, a.attname, 'insert')
     and has_column_privilege('authenticated', a.attrelid, a.attname, 'update'))
+union all select '21. mudança de função: volta a pendente, link continua valendo (arquivo 001000)',
+  (select count(*) = 3 from pg_trigger where tgenabled = 'O'
+    and tgname in ('event_members_funcao', 'event_members_funcao_link', 'rsvp_tokens_marca'))
+  and (select count(*) = 2 from pg_attribute a where a.attrelid = to_regclass('public.event_members')
+    and a.attname in ('previous_instrument', 'linked_at') and not a.attisdropped
+    and not has_column_privilege('authenticated', a.attrelid, a.attname, 'insert')
+    and not has_column_privilege('authenticated', a.attrelid, a.attname, 'update'))
+  and exists (select 1 from pg_proc where oid = to_regprocedure('public.view_rsvp(text)')
+    and prosrc like '%previous_instrument%')
+  and exists (select 1 from pg_proc where oid = to_regprocedure('public.push_targets(text,text,uuid,text)')
+    and prosrc like '%function_changed%')
 ) as itens
 order by split_part(item, '.', 1)::int;

@@ -45,6 +45,8 @@ export const NewEventModal: React.FC<NewEventModalProps> = ({
   const [saving, setSaving] = useState(false);
   const [picking, setPicking] = useState(false);
   const [chosen, setChosen] = useState<Choice[]>([]);
+  // O mesmo id em uma nova tentativa não cria um segundo culto.
+  const [eventId] = useState(() => newId('evt'));
 
   const draft: WorshipEvent = {
     id: '',
@@ -77,7 +79,7 @@ export const NewEventModal: React.FC<NewEventModalProps> = ({
     const leader = allUsers.find(u => u.id === leaderId) || currentUser;
 
     const newEvent: WorshipEvent = {
-      id: newId('evt'),
+      id: eventId,
       organizationId,
       title,
       date,

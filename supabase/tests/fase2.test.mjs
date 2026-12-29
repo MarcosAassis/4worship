@@ -312,3 +312,50 @@ test('apagar a igreja continua funcionando com os dados novos', async () => {
   ok(await admin.rpc('delete_organization', { p_organization_id: B.id, p_confirm_name: `Igreja f2b ${run}` }));
   nothing(await admin.select('organizations'));
 });
+
+test('mudar a função: volta a pendente, avisa e mantém o link (arquivo 001000)', async () => {
+  const { admin, lider, musico, musico2 } = A.who;
+  const event = await A.event({ date: day(12), status: 'PUBLISHED' }, [[musico, 'Baixo']]);
+  const [mine] = event.lines;
+  const token = ok(await lider.rpc('create_rsvp_link', { p_event_member_id: mine }));
+  assert.ok((await line(admin, mine)).linked_at);
+  ok(await musico.rpc('respond_to_event', { p_event_member_id: mine, p_status: 'DECLINED', p_reason: 'motivo-antigo' }));
+
+  // Ninguém grava as colunas do aviso pela API, e músico não troca a função.
+  denied(await lider.update('event_members', `id=eq.${mine}`, { previous_instrument: 'Violão' }));
+  denied(await lider.update('event_members', `id=eq.${mine}`, { linked_at: null }));
+  nothing(await musico.update('event_members', `id=eq.${mine}`, { instrument: 'Violão' }));
+  const push = (who) => who.rpc('push_targets', { p_secret: SECRET, p_kind: 'function_changed', p_id: mine });
+  denied(await push(lider));
+
+  // Mesmo que a tela mande "confirmado" junto, quem já respondeu volta a pendente.
+  ok(await lider.update('event_members', `id=eq.${mine}`, { instrument: 'Violão', status: 'CONFIRMED' }));
+  let row = await line(admin, mine);
+  assert.deepEqual([row.status, row.previous_instrument, row.responded_at], ['PENDING', 'Baixo', null]);
+  assert.equal(ok(await lider.select('roster_private', `&event_member_id=eq.${mine}`))[0].decline_reason, null);
+
+  const view = ok(await anon.rpc('view_rsvp', { p_token: token }));
+  assert.deepEqual([view.ok, view.instrument, view.previous_instrument, view.status], [true, 'Violão', 'Baixo', 'PENDING']);
+  assert.match(ok(await push(lider)).title, /Violão/);
+  denied(await push(musico2));
+  denied(await push(B.who.admin));
+
+  assert.equal(ok(await anon.rpc('respond_rsvp', { p_token: token, p_status: 'CONFIRMED' })).ok, true);
+  row = await line(admin, mine);
+  assert.deepEqual([row.status, row.previous_instrument], ['CONFIRMED', null]);
+  denied(await push(lider));
+
+  ok(await lider.update('event_members', `id=eq.${mine}`, { instrument: 'Guitarra' }));
+  ok(await musico.rpc('respond_to_event', { p_event_member_id: mine, p_status: 'CONFIRMED' }));
+  assert.equal((await line(admin, mine)).previous_instrument, null);
+
+  ok(await lider.rpc('revoke_rsvp_links', { p_event_member_id: mine }));
+  assert.equal((await line(admin, mine)).linked_at, null);
+
+  // Culto que já passou: corrigir o registro não pede nova confirmação.
+  const old = await A.event({ date: day(-3), status: 'PUBLISHED' }, [[musico, 'Baixo']]);
+  ok(await admin.update('event_members', `id=eq.${old.lines[0]}`, { status: 'CONFIRMED' }));
+  ok(await admin.update('event_members', `id=eq.${old.lines[0]}`, { instrument: 'Violão' }));
+  row = await line(admin, old.lines[0]);
+  assert.deepEqual([row.status, row.previous_instrument], ['CONFIRMED', null]);
+});

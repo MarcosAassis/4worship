@@ -26,8 +26,11 @@ No menu **SQL Editor**, abra uma consulta nova. Faça isto com cada arquivo, **n
 8. `supabase/migrations/20261228000700_planos_e_pagamento.sql`
 9. `supabase/migrations/20261228000800_periodos_de_cobranca.sql`
 10. `supabase/migrations/20261228000900_capa_e_duracao.sql`
+11. `supabase/migrations/20261228001000_mudanca_de_funcao.sql`
 
-**Já rodou até o 9 (000800)?** Rode só o 10 (000900). Ele acrescenta a capa e a duração das músicas e a gravação segura da ordem do culto, e pode ser rodado de novo. Enquanto não rodar, o app funciona, sem guardar capa e duração e sem a proteção contra duas pessoas mudando a ordem ao mesmo tempo.
+**Já rodou até o 10 (000900)?** Rode só o 11 (001000). Ele não apaga registros e pode ser rodado de novo. Com ele, trocar a função de quem já respondeu volta a presença para pendente e a pessoa é avisada, e o link de confirmação continua valendo. Enquanto não rodar, o app funciona, mas perde: o link enviado antes para de valer quando a função muda (gere outro), o aviso de mudança some ao recarregar e não aparece para a pessoa, não há notificação, e a volta para pendente só acontece quando a troca é feita nesta versão do app. O aviso no celular também exige o servidor atualizado.
+
+**Já rodou até o 9 (000800)?** Rode o 10 (000900) e depois o 11. O 10 acrescenta a capa e a duração das músicas e a gravação segura da ordem do culto, e pode ser rodado de novo. Enquanto não rodar, o app funciona, sem guardar capa e duração e sem a proteção contra duas pessoas mudando a ordem ao mesmo tempo.
 
 **Já rodou até o 8 (000700)?** Rode só o 9 (000800). Ele não apaga registros, pode ser rodado de novo e não liga cobrança nenhuma. Se algum dia rodar o 8 de novo, rode o 9 em seguida.
 
@@ -41,7 +44,7 @@ Abra o arquivo, copie **todo** o conteúdo, cole no editor e clique em **Run**. 
 
 ### Conferir
 
-Cole o conteúdo de `supabase/conferir.sql` em uma consulta nova e clique em **Run**. Ele só lê. O esperado são **20 linhas, todas com `ok = true`**. Se alguma vier `false`, não convide ninguém e peça ajuda.
+Cole o conteúdo de `supabase/conferir.sql` em uma consulta nova e clique em **Run**. Ele só lê. O esperado são **21 linhas, todas com `ok = true`**. Se alguma vier `false`, não convide ninguém e peça ajuda.
 
 ## 3. Ajustar o login
 

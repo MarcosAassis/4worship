@@ -3,7 +3,8 @@ import { ExternalLink, Trash2 } from 'lucide-react';
 import type { AttendanceStatus, InstrumentType, ScheduleMember, User, WorshipEvent } from '../types';
 import { INSTRUMENTS } from '../services/autoSchedule';
 import { initials } from '../services/songMedia';
-import { heldInstruments, unavailability } from '../services/roster';
+import { formatDate, hasStarted } from '../services/dates';
+import { changeFunction, functionChangeText, heldInstruments, unavailability } from '../services/roster';
 
 interface RosterListProps {
   event: WorshipEvent;
@@ -16,6 +17,9 @@ interface RosterListProps {
   memberExtras?: (member: ScheduleMember) => React.ReactNode;
   /** Linhas com pedido de substituição em aberto. */
   openRequests?: Set<string>;
+  timeZone?: string;
+  /** Na nuvem: a função de quem já tinha respondido mudou (manda o aviso). */
+  onFunctionChanged?: (memberId: string) => void;
 }
 
 const STATUS_STYLE: Record<AttendanceStatus, string> = {
@@ -35,6 +39,8 @@ export const RosterList: React.FC<RosterListProps> = ({
   onPreviewInvite,
   memberExtras,
   openRequests,
+  timeZone,
+  onFunctionChanged,
 }) => {
   // O projeto não tem os tipos do React, então as props chegam sem tipo.
   const members: ScheduleMember[] = event.members;
@@ -42,9 +48,17 @@ export const RosterList: React.FC<RosterListProps> = ({
     onChange(members.map((m) => (m.id === id ? { ...m, ...changes } : m)));
 
   const changeInstrument = (member: ScheduleMember, instrument: InstrumentType) => {
-    if (openRequests?.has(member.id) && !confirm('Há um pedido de substituição em aberto. Mudar a função cancela o pedido. Continuar?')) return;
-    // A linha é a mesma: a resposta de presença e os links continuam valendo.
-    patch(member.id, { instrument });
+    const started = hasStarted(event, timeZone);
+    const warnings = [
+      !started && member.status !== 'PENDING' &&
+        `${member.user.name} já respondeu. Ao mudar para ${instrument}, a presença volta para Pendente e será preciso confirmar de novo.`,
+      openRequests?.has(member.id) && 'O pedido de substituição em aberto será cancelado.',
+    ].filter(Boolean);
+    if (warnings.length && !confirm(`${warnings.join(' ')} Continuar?`)) return;
+    // A linha é a mesma: os links continuam valendo.
+    const next = changeFunction(member, instrument, started);
+    onChange(members.map((m) => (m.id === member.id ? next : m)));
+    if (next.previousInstrument) onFunctionChanged?.(member.id);
   };
 
   const remove = (member: ScheduleMember) => {
@@ -54,8 +68,12 @@ export const RosterList: React.FC<RosterListProps> = ({
       member.noShowAt && 'a falta registrada',
       openRequests?.has(member.id) && 'o pedido de substituição',
     ].filter(Boolean);
-    const lose = lost.length ? ` Isso apaga ${lost.join(' e ')}.` : '';
-    if ((lose || member.notifiedAt) && !confirm(`Retirar ${member.user.name} (${member.instrument}) da escala?${lose}`)) return;
+    // Pode haver link enviado ou copiado: ele deixa de valer.
+    const linked = Boolean(member.notifiedAt || member.linkedAt || event.status !== 'DRAFT');
+    const lose =
+      (lost.length ? ` Isso apaga ${lost.join(' e ')}.` : '') +
+      (linked ? ' O link de confirmação desta pessoa deixa de valer.' : '');
+    if (lose && !confirm(`Retirar ${member.user.name} (${member.instrument}) da escala?${lose}`)) return;
     onChange(members.filter((m) => m.id !== member.id));
   };
 
@@ -126,6 +144,7 @@ export const RosterList: React.FC<RosterListProps> = ({
                     const status = e.target.value as AttendanceStatus;
                     patch(member.id, {
                       status,
+                      previousInstrument: undefined,
                       respondedAt: new Date().toISOString(),
                       // Quem avisou que não vai não tem falta.
                       noShowAt: status === 'DECLINED' ? undefined : member.noShowAt,
@@ -148,12 +167,29 @@ export const RosterList: React.FC<RosterListProps> = ({
                   {!readOnly && `: ${blocked.text}${blocked.detail ? ` (${blocked.detail})` : ''}`}
                 </p>
               )}
+              {member.previousInstrument && member.status === 'PENDING' && (
+                <div role="status" className="space-y-1 rounded-md border border-amber-200 bg-amber-50 px-2 py-1 text-[11px] text-amber-800">
+                  <p className="font-semibold">{functionChangeText(member)}</p>
+                  {!readOnly && (
+                    <p>
+                      Se a pessoa não usa o app ou não recebe notificações, avise por WhatsApp
+                      {memberExtras ? ' ou use “Copiar link”.' : '.'}
+                    </p>
+                  )}
+                </div>
+              )}
               {memberExtras?.(member)}
 
               <div className="flex flex-wrap items-center gap-2">
                 {phone && (
                   <a
-                    href={`https://wa.me/${phone}`}
+                    href={`https://wa.me/${phone}${
+                      !readOnly && member.previousInstrument && member.status === 'PENDING'
+                        ? `?text=${encodeURIComponent(
+                            `Olá, ${name}! Sua função em "${event.title}" (${formatDate(event.date)}) mudou de ${member.previousInstrument} para ${member.instrument}. Pode confirmar de novo?`,
+                          )}`
+                        : ''
+                    }`}
                     target="_blank"
                     rel="noreferrer"
                     className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-1 font-semibold text-emerald-700"

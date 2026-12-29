@@ -35,6 +35,7 @@ import { NewMusicianModal } from './components/NewMusicianModal';
 import { SettingsModal } from './components/SettingsModal';
 import { AuthOnboarding } from './components/AuthOnboarding';
 import { AutoScheduleModal } from './components/AutoScheduleModal';
+import { FunctionChanges } from './components/FunctionChanges';
 import { ResendEmailService } from './services/resendService';
 import { SessionStore } from './services/sessionStore';
 import { loadDataFile, saveDataFile } from './services/dataFile';
@@ -291,6 +292,7 @@ export default function App() {
           status,
           declineReason: reason || m.declineReason,
           respondedAt: new Date().toISOString(),
+          previousInstrument: undefined,
         };
       }
       return m;
@@ -456,6 +458,9 @@ export default function App() {
       >
         {currentTab === 'home' && (
           <DashboardOverview
+            extra={
+              <FunctionChanges events={orgEvents} userId={currentUser.id} today={todayIso()} onOpen={setSelectedDetailEvent} />
+            }
             events={orgEvents}
             songs={orgSongs}
             musicians={orgUsers}

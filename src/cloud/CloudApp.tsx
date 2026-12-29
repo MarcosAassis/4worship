@@ -13,6 +13,7 @@ import type {
 import { AppShell } from '../components/AppShell';
 import { AuthOnboarding, type RemoteAuth } from '../components/AuthOnboarding';
 import { AutoScheduleModal } from '../components/AutoScheduleModal';
+import { FunctionChanges } from '../components/FunctionChanges';
 import { canSuggestFor } from '../services/autoSchedule';
 import { DashboardOverview } from '../components/DashboardOverview';
 import { SchedulesView } from '../components/SchedulesView';
@@ -505,6 +506,20 @@ function Cloud() {
     return true;
   };
 
+  /** A função de quem já respondeu mudou: grava e manda o aviso. */
+  const announceFunctionChange = async (eventId: string, eventMemberId: string) => {
+    if (!(await store.flushEvent(eventId))) return;
+    await store.reload();
+    const event = store.dataRef.current?.events.find((e) => e.id === eventId);
+    if (event?.status !== 'PUBLISHED' || hasStarted(event, data.org.timeZone)) return;
+    const sent = await notify('function_changed', eventMemberId);
+    showToast(
+      sent > 0
+        ? 'A pessoa recebeu uma notificação para confirmar a nova função.'
+        : 'Nenhuma notificação saiu. Avise a pessoa por WhatsApp ou copie o link.',
+    );
+  };
+
   const publish = async (event: WorshipEvent) => {
     if (!canManage || publishing.current) return;
     publishing.current = true;
@@ -658,6 +673,7 @@ function Cloud() {
 
   const homeExtra = (
     <>
+      <FunctionChanges events={events} userId={me.id} today={today} onOpen={(evt) => setDetailId(evt.id)} />
       <SubstitutionCard items={relevant} {...substitutionProps} />
       <Periods
         periods={data.periods}
@@ -909,6 +925,7 @@ function Cloud() {
           started={hasStarted(detail, org.timeZone)}
           periods={data.periods}
           timeZone={org.timeZone}
+          onFunctionChanged={(memberId) => void announceFunctionChange(detail.id, memberId)}
           openRequests={new Set(data.substitutions.filter(isOpen).map((s) => s.eventMemberId))}
         />
       )}
@@ -948,7 +965,7 @@ function Cloud() {
               ...rsvpEvent,
               members: rsvpEvent.members.map((m) =>
                 m.id === memberId
-                  ? { ...m, status, declineReason: reason, respondedAt: new Date().toISOString() }
+                  ? { ...m, status, declineReason: reason, respondedAt: new Date().toISOString(), previousInstrument: undefined }
                   : m,
               ),
             });

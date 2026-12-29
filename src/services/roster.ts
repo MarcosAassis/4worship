@@ -83,3 +83,27 @@ export function choiceMembers(
     );
   });
 }
+
+/**
+ * Troca a função sem criar outra linha. Antes de o culto começar, quem já respondeu volta a
+ * pendente e precisa confirmar a nova função. Na nuvem o banco aplica a mesma regra.
+ */
+export function changeFunction(member: ScheduleMember, instrument: InstrumentType, started: boolean): ScheduleMember {
+  if (instrument === member.instrument) return member;
+  if (started) return { ...member, instrument, previousInstrument: undefined };
+  if (member.status === 'PENDING') {
+    const back = instrument === member.previousInstrument;
+    return { ...member, instrument, previousInstrument: back ? undefined : member.previousInstrument };
+  }
+  return {
+    ...member,
+    instrument,
+    status: 'PENDING',
+    respondedAt: undefined,
+    declineReason: undefined,
+    previousInstrument: member.instrument,
+  };
+}
+
+export const functionChangeText = (member: ScheduleMember) =>
+  `Função mudou: ${member.previousInstrument} → ${member.instrument}. Aguardando nova confirmação.`;

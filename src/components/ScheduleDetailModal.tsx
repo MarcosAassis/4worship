@@ -48,6 +48,8 @@ interface ScheduleDetailModalProps {
   timeZone?: string;
   /** Na nuvem: linhas da escala com pedido de substituição em aberto. */
   openRequests?: Set<string>;
+  /** Na nuvem: a função de quem já tinha respondido mudou. */
+  onFunctionChanged?: (memberId: string) => void;
 }
 
 export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
@@ -71,6 +73,7 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
   periods,
   timeZone,
   openRequests,
+  onFunctionChanged,
 }) => {
   const [activeTab, setActiveTab] = useState<'members' | 'setlist' | 'info'>('members');
   
@@ -211,6 +214,11 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
                     Sua escala: {mine.instrument} ·{' '}
                     {mine.status === 'CONFIRMED' ? 'presença confirmada' : mine.status === 'DECLINED' ? 'você avisou que não pode' : 'aguardando sua resposta'}
                   </p>
+                  {mine.previousInstrument && mine.status === 'PENDING' && (
+                    <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-2 font-semibold text-amber-800">
+                      Sua função mudou: {mine.previousInstrument} → {mine.instrument}. Confirme de novo.
+                    </p>
+                  )}
                   {started ? (
                     <p className="text-slate-600">
                       O culto já começou: a resposta não pode mais ser alterada. Se precisar, fale com a liderança.
@@ -293,6 +301,8 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
                 onPreviewInvite={(member) => onSimulateRsvp(currentEvent, member.token)}
                 memberExtras={memberExtras}
                 openRequests={openRequests}
+                timeZone={timeZone}
+                onFunctionChanged={onFunctionChanged}
               />
 
             </div>

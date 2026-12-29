@@ -19,6 +19,8 @@ interface Invite {
   member_name: string;
   instrument: string;
   status: 'PENDING' | 'CONFIRMED' | 'DECLINED';
+  /** Só com a migração 001000. */
+  previous_instrument?: string | null;
   event: {
     title: string;
     date: string;
@@ -70,13 +72,21 @@ export default function PublicRsvp({ token }: { token: string }) {
     setBusy(true);
     setMessage(null);
     try {
+      // A função pode ter mudado com a página aberta: mostra antes de aceitar a resposta.
+      const current = await rpc<{ ok: boolean } & Invite>('view_rsvp', { p_token: token });
+      if (!current.ok) return setPage({ kind: 'invalid' });
+      if (current.instrument !== page.invite.instrument) {
+        setPage({ kind: 'ready', invite: current });
+        setDeclining(false);
+        return setMessage('Sua função mudou. Confira e responda de novo.');
+      }
       const result = await rpc<{ ok: boolean }>('respond_rsvp', {
         p_token: token,
         p_status: status,
         p_reason: status === 'DECLINED' ? reason.trim() : null,
       });
       if (!result.ok) return setPage({ kind: 'invalid' });
-      setPage({ kind: 'ready', invite: { ...page.invite, status } });
+      setPage({ kind: 'ready', invite: { ...current, status, previous_instrument: null } });
       setDeclining(false);
       setMessage(status === 'CONFIRMED' ? 'Presença confirmada. Obrigado!' : 'Resposta registrada. Obrigado por avisar.');
       if (status === 'DECLINED') {
@@ -143,6 +153,12 @@ export default function PublicRsvp({ token }: { token: string }) {
           Olá, <strong>{invite.member_name}</strong>. Sua função: <strong>{invite.instrument}</strong>.
         </p>
       </header>
+
+      {invite.previous_instrument && invite.status === 'PENDING' && (
+        <p role="status" className="rounded-2xl border border-amber-200 bg-amber-50 p-3 text-center text-sm font-semibold text-amber-900">
+          Sua função mudou: {invite.previous_instrument} → {invite.instrument}.{!started && ' Confirme de novo.'}
+        </p>
+      )}
 
       <div className={`${card} space-y-2 text-sm text-slate-700`}>
         <p className="flex items-center gap-2"><Calendar className="h-4 w-4 text-indigo-600" />{formatDate(event.date)}</p>
