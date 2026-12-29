@@ -70,30 +70,28 @@ test('só escolhe quem toca a função', () => {
   assert.equal(empty.unfilled[0].reason, 'Ninguém da equipe está cadastrado em Baixo.');
 });
 
-test('respeita data bloqueada e dia da semana, sem citar motivos', () => {
+test('respeita data bloqueada, sem citar o motivo', () => {
   const users = [
     user('ana', ['Baixo'], { blockedDates: ['2030-03-10'], blockedReasons: { '2030-03-10': 'cirurgia' } }),
-    user('bia', ['Baixo'], {
-      weeklyAvailability: [{ day: 'DOMINGO_NOITE', available: false, notes: 'faculdade' }],
-    }),
-    user('cida', ['Baixo'], { weeklyAvailability: [{ day: 'DOMINGO_MANHA', available: false }] }),
+    user('bia', ['Baixo']),
   ];
   const plan = suggestRoster(target, one('Baixo', 2), [target], users);
-  assert.deepEqual(names(plan), ['cida']);
-  assert.match(plan.unfilled[0].reason, /ana: marcou que não pode nesta data; bia: não pode domingo à noite/);
-  assert.doesNotMatch(JSON.stringify(plan), /cirurgia|faculdade/);
-  const morning = { ...target, time: '09:00' };
-  assert.deepEqual(names(suggestRoster(morning, one('Baixo', 2), [morning], users)), ['bia']);
+  assert.deepEqual(names(plan), ['bia']);
+  assert.match(plan.unfilled[0].reason, /ana: marcou que não pode nesta data/);
+  assert.doesNotMatch(JSON.stringify(plan), /cirurgia/);
 });
 
-test('dias de terça, quinta e sexta também são verificados', () => {
-  for (const [date, day] of [
-    ['2030-03-12', 'TERCA'],
-    ['2030-03-14', 'QUINTA'],
-    ['2030-03-15', 'SEXTA'],
+test('disponibilidade semanal gravada antes não bloqueia ninguém', () => {
+  for (const [date, time, day] of [
+    ['2030-03-10', '09:00', 'DOMINGO_MANHA'],
+    ['2030-03-10', '19:00', 'DOMINGO_NOITE'],
+    ['2030-03-13', '19:00', 'QUARTA'],
+    ['2030-03-16', '19:00', 'SABADO'],
   ] as const) {
-    const u = user('ana', ['Baixo'], { weeklyAvailability: [{ day, available: false }] });
-    assert.match(blockReason(u, event('x', date), [])!, /^não pode/);
+    const u = user('ana', ['Baixo'], { weeklyAvailability: [{ day, available: false, notes: 'faculdade' }] });
+    const e = { ...event('x', date), time };
+    assert.equal(blockReason(u, e, [e]), null);
+    assert.deepEqual(names(suggestRoster(e, one('Baixo'), [e], [u])), ['ana']);
   }
 });
 

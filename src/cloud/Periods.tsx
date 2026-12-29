@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 import { CalendarRange } from 'lucide-react';
 import type { AvailabilityPeriod, User } from '../types';
 import { formatDate } from '../services/dates';
-import { UnavailabilityEditor } from '../components/UnavailabilityEditor';
+import { rangeLabel, UnavailabilityEditor } from '../components/UnavailabilityEditor';
+import { groupDates } from '../services/roster';
 
 export const periodOpen = (period: AvailabilityPeriod, now = Date.now()) =>
   !period.closedAt && (!period.closesAt || Date.parse(period.closesAt) > now);
@@ -19,7 +20,7 @@ interface PeriodsProps {
   me: User;
   canManage: boolean;
   today: string;
-  onSaveMember: (user: User) => void;
+  onSaveMember: (user: User) => void | Promise<boolean>;
   onCreate: (period: Omit<AvailabilityPeriod, 'id' | 'closedAt'>) => Promise<boolean>;
   onClose: (id: string) => void;
   onReopen: (id: string) => void;
@@ -130,8 +131,8 @@ export function Periods(props: PeriodsProps) {
               <UnavailabilityEditor
                 user={me}
                 onUpdate={onSaveMember}
-                compact
                 withReason
+                today={today}
                 min={period.startsOn > today ? period.startsOn : today}
                 max={period.endsOn}
               />
@@ -146,8 +147,8 @@ export function Periods(props: PeriodsProps) {
                     {answers.map(({ user, dates }) => (
                       <li key={user.id} className="break-words">
                         <strong>{user.name}:</strong>{' '}
-                        {dates
-                          .map((d) => `${d.slice(8)}/${d.slice(5, 7)}${user.blockedReasons?.[d] ? ` (${user.blockedReasons[d]})` : ''}`)
+                        {groupDates(dates, user.blockedReasons)
+                          .map((r) => `${rangeLabel(r.start, r.end)}${r.reason ? ` (${r.reason})` : ''}`)
                           .join(', ')}
                       </li>
                     ))}

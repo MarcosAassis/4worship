@@ -45,8 +45,8 @@ export const Privacy: React.FC = () => (
     <Section title="3. Quem vê">
       <p>
         Pessoas de outra igreja não veem os dados da sua. Dentro da equipe, os membros veem as escalas, o repertório, o
-        cadastro dos colegas (inclusive e-mail e telefone) e as datas de indisponibilidade e a disponibilidade semanal
-        deles, mas não os motivos. Motivos de ausência e faltas de outras pessoas ficam visíveis apenas para a
+        cadastro dos colegas (inclusive e-mail e telefone) e as datas de indisponibilidade deles, mas não os
+        motivos. Registros antigos de disponibilidade semanal continuam guardados, sem uso. Motivos de ausência e faltas de outras pessoas ficam visíveis apenas para a
         liderança. Quem recebe um link de confirmação vê aquele culto e o repertório. Quem
         administra o serviço tem acesso técnico ao banco para manutenção e suporte.
       </p>

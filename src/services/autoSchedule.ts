@@ -64,22 +64,12 @@ const when = (e: { date: string; time: string }) => `${e.date} ${e.time}`;
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
-/** Chave da disponibilidade semanal. Segunda-feira não tem cadastro. */
+/** Dia e turno do culto, para achar a escala anterior mais parecida. */
 export function weekDayKey(date: string, time: string): DayOfWeek | undefined {
   const day = weekday(date);
   if (day === 0) return minutes(time) < 13 * 60 ? 'DOMINGO_MANHA' : 'DOMINGO_NOITE';
   return ([undefined, undefined, 'TERCA', 'QUARTA', 'QUINTA', 'SEXTA', 'SABADO'] as const)[day];
 }
-
-const WEEK_LABELS: Record<DayOfWeek, string> = {
-  DOMINGO_MANHA: 'domingo de manhã',
-  DOMINGO_NOITE: 'domingo à noite',
-  TERCA: 'às terças',
-  QUARTA: 'às quartas',
-  QUINTA: 'às quintas',
-  SEXTA: 'às sextas',
-  SABADO: 'aos sábados',
-};
 
 /** Só rascunho que ainda não começou recebe sugestão. */
 export const canSuggestFor = (event: WorshipEvent, timeZone?: string, now?: Date) =>
@@ -106,10 +96,6 @@ export function blockReason(user: User, event: WorshipEvent, events: WorshipEven
     return event.members.some(active) ? 'já está nesta escala' : 'recusou esta escala';
   }
   if (user.blockedDates.includes(event.date)) return 'marcou que não pode nesta data';
-  const key = weekDayKey(event.date, event.time);
-  if (key && user.weeklyAvailability.some((slot) => slot.day === key && !slot.available)) {
-    return `não pode ${WEEK_LABELS[key]}`;
-  }
   // Escolha fixa do culto citado: primeiro onde a pessoa não recusou, depois por data e nome.
   const other = events
     .filter((e) => e.id !== event.id && sameTime(e, event) && e.members.some((m) => m.userId === user.id))

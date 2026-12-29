@@ -92,12 +92,7 @@ export const JoinMinistryView: React.FC<JoinMinistryViewProps> = ({
       role: 'MUSICIAN',
       organizationId: matchedOrg.id,
       instruments: [],
-      weeklyAvailability: [
-        { day: 'DOMINGO_MANHA', available: true },
-        { day: 'DOMINGO_NOITE', available: true },
-        { day: 'QUARTA', available: true },
-        { day: 'SABADO', available: true },
-      ],
+      weeklyAvailability: [],
       blockedDates: [],
       createdAt: new Date().toISOString(),
     };

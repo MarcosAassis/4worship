@@ -148,7 +148,13 @@ export function useOrgData(orgId: string | null, showToast: (msg: string) => voi
       const prev = current?.users.find((u) => u.id === next.id);
       if (!current || !prev) return;
       put({ ...current, users: current.users.map((u) => (u.id === next.id ? next : u)) });
-      void write(() => api.saveMemberChanges(prev, next));
+      const result = write(() => api.saveMemberChanges(prev, next));
+      // Recusado ou sem internet: a tela não continua mostrando o que não foi gravado.
+      void result.then((ok) => {
+        const shown = dataRef.current;
+        if (!ok && shown) put({ ...shown, users: shown.users.map((u) => (u === next ? prev : u)) });
+      });
+      return result;
     },
     [put, write],
   );

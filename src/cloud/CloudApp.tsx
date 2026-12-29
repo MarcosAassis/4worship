@@ -885,6 +885,7 @@ function Cloud() {
             }}
             onRegenerateInvite={regenerate}
             unavailability={unavailability}
+            today={today}
           />
         )}
 

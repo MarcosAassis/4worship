@@ -30,7 +30,7 @@ interface DashboardOverviewProps {
   onOpenSettings?: () => void;
   onSelectEvent: (event: WorshipEvent) => void;
   onNavigateToTab: (tab: AppTab) => void;
-  onUpdateMusician: (user: User) => void;
+  onUpdateMusician: (user: User) => void | Promise<boolean>;
   /** Na nuvem: substituições e período de restrições. */
   extra?: React.ReactNode;
   unavailability?: { withReason?: boolean; isLocked?: (date: string) => boolean };
@@ -235,7 +235,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
             Ver equipe <ChevronRight className="h-3.5 w-3.5" />
           </button>
         </div>
-        <UnavailabilityEditor user={currentUser} onUpdate={onUpdateMusician} compact {...unavailability} />
+        <UnavailabilityEditor user={currentUser} onUpdate={onUpdateMusician} {...unavailability} />
       </section>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">

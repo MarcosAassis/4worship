@@ -21,13 +21,6 @@ import logoOnDark from '../assets/4worship-horizontal-escura.svg';
 import { compressImageFile } from '../theme';
 import { TermsCheckbox } from './TermsCheckbox';
 
-export const DEFAULT_AVAILABILITY: User['weeklyAvailability'] = [
-  { day: 'DOMINGO_MANHA', available: true },
-  { day: 'DOMINGO_NOITE', available: true },
-  { day: 'QUARTA', available: true },
-  { day: 'SABADO', available: true },
-];
-
 type Step = 'login' | 'choice' | 'create' | 'join' | 'confirm' | 'forgot' | 'newPassword';
 
 /** Login e ministérios na nuvem. Cada função devolve a mensagem de erro, ou null. */
@@ -176,7 +169,7 @@ export const AuthOnboarding: React.FC<AuthOnboardingProps> = ({
       role: 'MUSICIAN',
       organizationId: null,
       instruments: [],
-      weeklyAvailability: DEFAULT_AVAILABILITY,
+      weeklyAvailability: [],
       blockedDates: [],
       createdAt: new Date().toISOString(),
     };

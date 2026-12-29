@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { InstrumentType, ScheduleMember, User, WorshipEvent } from '../types';
-import { changeFunction, changeWarnings, applyChoices, currentChoices, heldKey, defaultInstrument, servingSummary, unavailability } from './roster';
+import { datesBetween, groupDates, MAX_PERIOD_DAYS, changeFunction, changeWarnings, applyChoices, currentChoices, heldKey, defaultInstrument, servingSummary, unavailability } from './roster';
 
 const user = (id: string, extra: Partial<User> = {}): User => ({
   id, name: id, email: '', phone: '', role: 'MUSICIAN', organizationId: 'o', instruments: ['Violão'],
@@ -30,12 +30,12 @@ test('histórico: ignora recusa, falta, rascunho passado e o próprio culto', ()
   assert.deepEqual(servingSummary('ana', events, '2026-12-29', 'atual'), { count: 1, last: '2026-12-20', next: '2027-01-10' });
 });
 
-test('indisponibilidade: data bloqueada com motivo, semana e mesmo horário', () => {
+test('indisponibilidade: data bloqueada com motivo e mesmo horário; semana não conta', () => {
   const target = event('t', '2027-01-03');
   const blocked = user('ana', { blockedDates: ['2027-01-03'], blockedReasons: { '2027-01-03': 'Viagem' } });
   assert.deepEqual(unavailability(blocked, target, []), { text: 'marcou que não pode nesta data', detail: 'Viagem' });
   const weekly = user('bia', { weeklyAvailability: [{ day: 'DOMINGO_NOITE', available: false, notes: 'Plantão' }] });
-  assert.equal(unavailability(weekly, target, [])?.detail, 'Plantão');
+  assert.equal(unavailability(weekly, target, []), null);
   const other = event('Ensaio', '2027-01-03', [line('caio')], { time: '18:00' });
   assert.match(unavailability(user('caio'), target, [other])!.text, /mesmo horário/);
   // Já estar neste culto não é indisponibilidade.
@@ -110,4 +110,28 @@ test('escolha feita antes de a função mudar é descartada', () => {
   assert.equal(currentChoices([choice], before).length, 1);
   assert.equal(currentChoices([choice], event('t', '2027-01-03', [line('ana', 'Baixo')])).length, 0);
   assert.equal(currentChoices([choice], event('t', '2027-01-03', [])).length, 0);
+});
+
+test('período vira uma data por dia e avisa na escala em qualquer dia dele', () => {
+  const dates = datesBetween('2026-12-30', '2027-01-03');
+  assert.deepEqual(dates, ['2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03']);
+  assert.deepEqual(datesBetween('2027-01-03', '2027-01-02'), []);
+  assert.equal(datesBetween('2027-01-01', '2030-01-01').length, MAX_PERIOD_DAYS + 1);
+  const away = user('ana', { blockedDates: dates, blockedReasons: Object.fromEntries(dates.map((d) => [d, 'Férias'])) });
+  for (const date of dates) assert.equal(unavailability(away, event('t', date), [])?.detail, 'Férias');
+  assert.equal(unavailability(away, event('t', '2027-01-04'), []), null);
+});
+
+test('datas seguidas com o mesmo motivo e a mesma trava formam um período', () => {
+  const ranges = groupDates(
+    ['2027-01-03', '2027-01-01', '2027-01-02', '2027-01-04', '2027-01-06'],
+    { '2027-01-01': 'a', '2027-01-02': 'a', '2027-01-03': 'b', '2027-01-04': 'b' },
+    (date) => date === '2027-01-04',
+  );
+  assert.deepEqual(ranges.map((r) => [r.start, r.end, r.reason, r.locked]), [
+    ['2027-01-01', '2027-01-02', 'a', false],
+    ['2027-01-03', '2027-01-03', 'b', false],
+    ['2027-01-04', '2027-01-04', 'b', true],
+    ['2027-01-06', '2027-01-06', undefined, false],
+  ]);
 });

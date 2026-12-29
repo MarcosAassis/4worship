@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { newId } from '../services/ids';
 import { X, UserPlus, Users, Plus, Check } from 'lucide-react';
-import { User, InstrumentType, UserRole, DayOfWeek } from '../types';
+import { User, InstrumentType, UserRole } from '../types';
 
 interface NewMusicianModalProps {
   onClose: () => void;
@@ -38,12 +38,6 @@ export const NewMusicianModal: React.FC<NewMusicianModalProps> = ({
   const [role, setRole] = useState<UserRole>('MUSICIAN');
   const [selectedInstruments, setSelectedInstruments] = useState<InstrumentType[]>(['Vocal Líder']);
   
-  // Weekly availability
-  const [domManha, setDomManha] = useState(true);
-  const [domNoite, setDomNoite] = useState(true);
-  const [quarta, setQuarta] = useState(true);
-  const [sabado, setSabado] = useState(true);
-
   const toggleInstrument = (inst: InstrumentType) => {
     if (selectedInstruments.includes(inst)) {
       if (selectedInstruments.length > 1) {
@@ -71,12 +65,7 @@ export const NewMusicianModal: React.FC<NewMusicianModalProps> = ({
       role,
       organizationId,
       instruments: selectedInstruments,
-      weeklyAvailability: [
-        { day: 'DOMINGO_MANHA', available: domManha },
-        { day: 'DOMINGO_NOITE', available: domNoite },
-        { day: 'QUARTA', available: quarta },
-        { day: 'SABADO', available: sabado },
-      ],
+      weeklyAvailability: [],
       blockedDates: [],
       createdAt: new Date().toISOString(),
     };
@@ -191,54 +180,6 @@ export const NewMusicianModal: React.FC<NewMusicianModalProps> = ({
                   </button>
                 );
               })}
-            </div>
-          </div>
-
-          {/* Weekly Availability Checkboxes */}
-          <div>
-            <label className="block font-bold text-slate-700 mb-1.5">
-              Disponibilidade Semanal Inicial
-            </label>
-            <div className="grid grid-cols-2 gap-2">
-              <label className="flex items-center space-x-2 bg-slate-50 border border-slate-200 rounded-xl p-2.5 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={domManha}
-                  onChange={(e) => setDomManha(e.target.checked)}
-                  className="rounded text-indigo-600 focus:ring-indigo-500"
-                />
-                <span className="font-semibold text-slate-800">Domingo Manhã</span>
-              </label>
-
-              <label className="flex items-center space-x-2 bg-slate-50 border border-slate-200 rounded-xl p-2.5 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={domNoite}
-                  onChange={(e) => setDomNoite(e.target.checked)}
-                  className="rounded text-indigo-600 focus:ring-indigo-500"
-                />
-                <span className="font-semibold text-slate-800">Domingo Noite</span>
-              </label>
-
-              <label className="flex items-center space-x-2 bg-slate-50 border border-slate-200 rounded-xl p-2.5 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={quarta}
-                  onChange={(e) => setQuarta(e.target.checked)}
-                  className="rounded text-indigo-600 focus:ring-indigo-500"
-                />
-                <span className="font-semibold text-slate-800">Quarta-feira</span>
-              </label>
-
-              <label className="flex items-center space-x-2 bg-slate-50 border border-slate-200 rounded-xl p-2.5 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={sabado}
-                  onChange={(e) => setSabado(e.target.checked)}
-                  className="rounded text-indigo-600 focus:ring-indigo-500"
-                />
-                <span className="font-semibold text-slate-800">Sábado</span>
-              </label>
             </div>
           </div>
 

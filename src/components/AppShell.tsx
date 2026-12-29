@@ -54,7 +54,7 @@ const PAGE_TITLES: Record<AppTab, { title: string; subtitle: string }> = {
   home: { title: 'Início', subtitle: 'Visão geral do ministério' },
   schedules: { title: 'Escalas', subtitle: 'Cultos, equipe e repertório' },
   songs: { title: 'Repertório', subtitle: 'Tons, links e referências' },
-  musicians: { title: 'Equipe', subtitle: 'Músicos, funções e disponibilidade' },
+  musicians: { title: 'Equipe', subtitle: 'Músicos, funções e indisponibilidade' },
   notifications: { title: 'Convites', subtitle: 'Envios e confirmações por e-mail' },
 };
 

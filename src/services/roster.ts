@@ -1,6 +1,6 @@
 // Montagem manual da equipe: disponibilidade, histórico recente e escolhas. Funções puras.
 import type { InstrumentType, ScheduleMember, User, WorshipEvent } from '../types';
-import { blockReason, weekDayKey } from './autoSchedule';
+import { blockReason } from './autoSchedule';
 
 /** Dias para trás que contam em "quantas vezes serviu". */
 export const RECENT_DAYS = 60;
@@ -33,10 +33,7 @@ export function unavailability(
 ): { text: string; detail?: string } | null {
   const text = blockReason(user, { ...event, members: [] }, events);
   if (!text) return null;
-  if (user.blockedDates.includes(event.date)) return { text, detail: user.blockedReasons?.[event.date] };
-  const key = weekDayKey(event.date, event.time);
-  const slot = user.weeklyAvailability.find((s) => s.day === key && !s.available);
-  return { text, detail: slot?.notes };
+  return { text, detail: user.blockedDates.includes(event.date) ? user.blockedReasons?.[event.date] : undefined };
 }
 
 const dayNumber = (date: string) => Date.parse(`${date}T00:00:00Z`) / 86_400_000;
@@ -155,3 +152,44 @@ export function changeWarnings(
 
 export const functionChangeText = (member: ScheduleMember) =>
   `Função mudou: ${member.previousInstrument} → ${member.instrument}. Aguardando nova confirmação.`;
+
+/** Maior período aceito de uma vez: cada dia vira uma data bloqueada. */
+export const MAX_PERIOD_DAYS = 90;
+
+/** Todas as datas de `start` a `end`, inclusive. Para de contar logo depois do limite. */
+export function datesBetween(start: string, end: string): string[] {
+  const dates: string[] = [];
+  for (let day = dayNumber(start); day <= dayNumber(end) && dates.length <= MAX_PERIOD_DAYS; day += 1) {
+    dates.push(new Date(day * 86_400_000).toISOString().slice(0, 10));
+  }
+  return dates;
+}
+
+export interface DateRange {
+  start: string;
+  end: string;
+  dates: string[];
+  reason?: string;
+  locked: boolean;
+}
+
+/** Datas seguidas, com o mesmo motivo e a mesma trava, viram um período só. */
+export function groupDates(
+  dates: string[],
+  reasons: Record<string, string | undefined> = {},
+  isLocked: (date: string) => boolean = () => false,
+): DateRange[] {
+  const ranges: DateRange[] = [];
+  for (const date of [...new Set(dates)].sort()) {
+    const reason = reasons[date] || undefined;
+    const locked = isLocked(date);
+    const last = ranges[ranges.length - 1];
+    if (last && dayNumber(date) - dayNumber(last.end) === 1 && last.reason === reason && last.locked === locked) {
+      last.end = date;
+      last.dates.push(date);
+    } else {
+      ranges.push({ start: date, end: date, dates: [date], reason, locked });
+    }
+  }
+  return ranges;
+}

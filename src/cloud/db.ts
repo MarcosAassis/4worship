@@ -473,12 +473,13 @@ export async function saveMemberChanges(prev: User, next: User) {
       await mustAffect(db().from('weekly_availability').insert({ ...scope, day: slot.day, ...value }).select('day'));
     }
   }
-  for (const date of changes.blocked) {
-    const reason = next.blockedReasons?.[date]?.trim() || null;
-    await mustAffect(db().from('unavailability').insert({ ...scope, date, reason }).select('id'));
+  // Um comando só para cada lado: um período entra (ou sai) inteiro ou nada muda.
+  if (changes.blocked.length) {
+    const rows = changes.blocked.map((date) => ({ ...scope, date, reason: next.blockedReasons?.[date]?.trim() || null }));
+    await mustAffect(db().from('unavailability').insert(rows).select('id'));
   }
-  for (const date of changes.unblocked) {
-    await mustAffect(db().from('unavailability').delete().eq('member_id', next.id).eq('date', date).select('id'));
+  if (changes.unblocked.length) {
+    await mustAffect(db().from('unavailability').delete().eq('member_id', next.id).in('date', changes.unblocked).select('id'));
   }
 }
 

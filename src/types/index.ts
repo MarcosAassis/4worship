@@ -41,6 +41,7 @@ export interface User {
   role: UserRole;
   organizationId: string | null;
   instruments: InstrumentType[];
+  /** Sem uso nas telas e na escala; fica para não perder o que já está gravado. */
   weeklyAvailability: AvailabilitySchedule[];
   blockedDates: string[]; // ISO date strings YYYY-MM-DD
   createdAt: string;
