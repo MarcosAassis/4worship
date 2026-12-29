@@ -206,9 +206,18 @@ As funções estão em `.claude/agents/`.
 
 Nada vai para o `main` sem a sua aprovação.
 
-## Próximo passo (ainda não feito)
+## Próximos passos (anotados, ainda não feitos)
 
-- **Outros tipos de ministério (mídia, kids, dança, recepção) com funções próprias.** Cada ministério escolhe o tipo e vê as funções que fazem sentido para ele. Pede mudança no banco e nas telas.
+Ideias para depois. Nenhuma começa sem pedido.
+
+1. **Avisos:** o líder publica um recado para o grupo, e todos veem no app. Pede tabela nova no banco.
+2. **Aniversariantes:** data de aniversário (só dia e mês) na ficha e lista do mês. É dado pessoal: opcional, e entra na Política de Privacidade.
+3. **Foto de perfil:** cada pessoa envia a sua. Pede armazenamento de imagens, limite de tamanho e atualização da Privacidade.
+4. **Metrônomo:** ferramenta simples para os ministérios de música e dança. Não usa o banco.
+5. **Indisponibilidades no menu:** atalho no menu lateral para registrar a ausência, sem passar pela Equipe.
+6. **Panorama de escalas:** números por período (quantas escalas, confirmações e faltas).
+
+Feito: os tipos de ministério (música, teatro, mídia, dança e outros).
 
 ## Segunda onda de melhorias (publicada)
 
