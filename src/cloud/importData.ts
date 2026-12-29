@@ -179,6 +179,11 @@ export function planImport(
       });
     }
 
+    const rehearsalDate = isRealDate(raw.rehearsalDate) ? raw.rehearsalDate : undefined;
+    if (!rehearsalDate && (raw.rehearsalDate || raw.rehearsalTime || raw.rehearsalLocation)) {
+      skipped.push(`${label}: o ensaio não foi importado (dia inválido ou ausente).`);
+    }
+
     const leader = userByFileId.get(raw.leaderId) ?? matchUser({ name: raw.leaderName });
     events.push({
       id: id(),
@@ -195,6 +200,11 @@ export function planImport(
       generalNotes: text(raw.generalNotes, 2000),
       // Só o arquivo de um ministério de dança traz isto.
       ...(raw.purpose === 'presentation' && { purpose: 'presentation' as const }),
+      ...(rehearsalDate && {
+        rehearsalDate,
+        rehearsalTime: TIME.test(raw.rehearsalTime ?? '') ? raw.rehearsalTime.slice(0, 5) : undefined,
+        rehearsalLocation: text(raw.rehearsalLocation, 120),
+      }),
       createdAt: new Date().toISOString(),
       members,
       setlist,

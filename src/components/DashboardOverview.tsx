@@ -17,6 +17,7 @@ import { WorshipEvent, Song, User, Organization, AppTab } from '../types';
 import { UnavailabilityEditor } from './UnavailabilityEditor';
 import { todayIso } from '../services/songUpdates';
 import { hasRepertoire, ministryType } from '../services/ministry';
+import { rehearsalLabel } from '../services/rehearsal';
 
 interface DashboardOverviewProps {
   events: WorshipEvent[];
@@ -283,6 +284,9 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
                       <MapPin className="h-3 w-3" />
                       <span className="truncate">{evt.location}</span>
                     </p>
+                    {rehearsalLabel(evt) && (
+                      <p className="mt-0.5 break-words text-xs font-semibold text-indigo-700">Ensaio: {rehearsalLabel(evt)}</p>
+                    )}
                   </div>
                   <div className="shrink-0 text-right">
                     <span

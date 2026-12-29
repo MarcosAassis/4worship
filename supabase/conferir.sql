@@ -174,5 +174,17 @@ union all select '26. foto e aniversário em todos os grupos (arquivo 001500)',
   and (select count(*) = 2 from pg_policies where schemaname = 'public' and tablename = 'member_extra_removals')
   and (select count(*) = 2 from pg_trigger where tgenabled = 'O'
     and tgname in ('member_photos_removida', 'member_birthdays_removido'))
+union all select '27. ensaio da escala (arquivo 001600)',
+  (select count(*) = 3 from pg_attribute a where a.attrelid = to_regclass('public.events')
+    and a.attname in ('rehearsal_date', 'rehearsal_time', 'rehearsal_location') and not a.attisdropped
+    and has_column_privilege('authenticated', a.attrelid, a.attname, 'insert')
+    and has_column_privilege('authenticated', a.attrelid, a.attname, 'update'))
+  and exists (select 1 from pg_constraint where conrelid = to_regclass('public.events')
+    and conname = 'events_rehearsal_check')
+  and exists (select 1 from pg_proc p where p.oid = to_regprocedure('public.has_rehearsal()')
+    and has_function_privilege('authenticated', p.oid, 'execute')
+    and not has_function_privilege('anon', p.oid, 'execute'))
+  and exists (select 1 from pg_proc where oid = to_regprocedure('public.view_rsvp(text)')
+    and prosrc like '%rehearsal_date%')
 ) as itens
 order by split_part(item, '.', 1)::int;

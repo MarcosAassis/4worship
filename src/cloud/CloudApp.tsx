@@ -892,6 +892,9 @@ function Cloud() {
         if (partial) {
           result.skipped.push(`Capa e duração de ${partial} música(s) ficaram de fora: falta atualizar o banco.`);
         }
+        if (!fresh.rehearsal && plan.events.some((e) => e.rehearsalDate)) {
+          result.skipped.push('Os ensaios ficaram de fora: falta atualizar o banco.');
+        }
         for (const event of plan.events) {
           const label = `Escala "${event.title}" (${event.date})`;
           const setlist = event.setlist.filter((item) => !refused.has(item.songId));
@@ -900,7 +903,12 @@ function Cloud() {
           }
           try {
             // A finalidade só vale na dança (e só o banco atualizado tem a coluna).
-            await api.insertEvent({ ...event, setlist, purpose: type === 'dance' ? event.purpose : undefined });
+            await api.insertEvent({
+              ...event,
+              setlist,
+              purpose: type === 'dance' ? event.purpose : undefined,
+              ...(!fresh.rehearsal && { rehearsalDate: undefined, rehearsalTime: undefined, rehearsalLocation: undefined }),
+            });
             result.events += 1;
           } catch (error) {
             result.skipped.push(`${label}: ${errorMessage(error)}`);
@@ -1140,6 +1148,7 @@ function Cloud() {
           started={hasStarted(detail, org.timeZone)}
           periods={data.periods}
           timeZone={org.timeZone}
+          rehearsal={data.rehearsal}
           onFunctionChanged={(memberId) => void announceFunctionChange(detail.id, memberId)}
           openRequests={new Set(data.substitutions.filter(isOpen).map((s) => s.eventMemberId))}
         />
@@ -1203,6 +1212,7 @@ function Cloud() {
           allUsers={team}
           allEvents={events}
           today={today}
+          rehearsal={data.rehearsal}
           organizationId={org.id}
         />
       )}

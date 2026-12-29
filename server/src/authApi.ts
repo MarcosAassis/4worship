@@ -255,6 +255,10 @@ export function createAuthRouter(senders: Senders = defaultSenders): Router {
           time: event.time,
           location: event.location,
           leaderName: event.leader_name,
+          // Ausente antes da migração 001600.
+          rehearsal: event.rehearsal_date
+            ? { date: event.rehearsal_date, time: event.rehearsal_time, location: event.rehearsal_location }
+            : undefined,
           setlist,
           // Depois do #: o código não vai para os registros de acesso do site.
           link: `${siteUrl()}/#rsvp=${link.data}`,

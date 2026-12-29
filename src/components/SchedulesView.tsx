@@ -19,6 +19,7 @@ import { initials, relativeDay, searchText } from '../services/songMedia';
 import { scaleShareText } from '../services/shareText';
 import { usesSongs } from '../services/ministry';
 import { MinistryKind } from './functionOptions';
+import { rehearsalLabel } from '../services/rehearsal';
 
 interface SchedulesViewProps {
   events: WorshipEvent[];
@@ -248,6 +249,9 @@ export const SchedulesView: React.FC<SchedulesViewProps> = ({
                         </span>
                       )}
                     </p>
+                    {rehearsalLabel(evt) && (
+                      <p className="break-words text-xs font-semibold text-indigo-700">Ensaio: {rehearsalLabel(evt)}</p>
+                    )}
                     <p className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
                       <span className="rounded-full bg-slate-100 px-2 py-0.5 text-slate-700">{relative}</span>
                       <span

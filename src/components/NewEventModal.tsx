@@ -8,6 +8,8 @@ import { MinistryKind } from './functionOptions';
 import { applyChoices, type Choice } from '../services/roster';
 import { MemberPicker } from './MemberPicker';
 import { memberIds } from './AddMembers';
+import { RehearsalFields } from './RehearsalFields';
+import { missingRehearsalDate, type Rehearsal } from '../services/rehearsal';
 
 interface NewEventModalProps {
   onClose: () => void;
@@ -18,6 +20,8 @@ interface NewEventModalProps {
   allEvents: WorshipEvent[];
   /** Na nuvem: hoje no fuso da igreja. */
   today?: string;
+  /** Falso na nuvem sem a migração 001600. */
+  rehearsal?: boolean;
 }
 
 /** Próximo domingo depois de hoje, no fuso do aparelho. */
@@ -35,6 +39,7 @@ export const NewEventModal: React.FC<NewEventModalProps> = ({
   organizationId,
   allEvents,
   today,
+  rehearsal = true,
 }) => {
   const type = useContext(MinistryKind);
   const [purpose, setPurpose] = useState<EventPurpose>('service');
@@ -48,6 +53,8 @@ export const NewEventModal: React.FC<NewEventModalProps> = ({
   const [generalNotes, setGeneralNotes] = useState(
     `${type === 'music' ? 'Passagem de som' : 'Chegada'} às 17h30. Vestimenta preto e azul.`,
   );
+
+  const [practice, setPractice] = useState<Rehearsal>({});
 
   const [saving, setSaving] = useState(false);
   const [picking, setPicking] = useState(false);
@@ -79,6 +86,10 @@ export const NewEventModal: React.FC<NewEventModalProps> = ({
       alert('Preencha os campos obrigatórios.');
       return;
     }
+    if (rehearsal && missingRehearsalDate(practice)) {
+      alert('Informe o dia do ensaio, ou toque em "Remover ensaio".');
+      return;
+    }
 
     const leader = allUsers.find(u => u.id === leaderId);
 
@@ -97,6 +108,7 @@ export const NewEventModal: React.FC<NewEventModalProps> = ({
       members: applyChoices(chosen, allUsers, draft, memberIds),
       setlist: [],
       ...(type === 'dance' && { purpose }),
+      ...(rehearsal && practice.rehearsalDate ? practice : {}),
       createdAt: new Date().toISOString(),
     };
 
@@ -205,6 +217,10 @@ export const NewEventModal: React.FC<NewEventModalProps> = ({
               className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
             />
           </div>
+
+          {rehearsal && (
+            <RehearsalFields value={practice} eventDate={date} onChange={(patch) => setPractice((p) => ({ ...p, ...patch }))} />
+          )}
 
           <div>
             <label className="block font-bold text-slate-700 mb-1">Observações para a Equipe</label>

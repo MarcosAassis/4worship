@@ -32,6 +32,9 @@ No menu **SQL Editor**, abra uma consulta nova. Faça isto com cada arquivo, **n
 14. `supabase/migrations/20261228001300_avisos_aniversarios_fotos.sql`
 15. `supabase/migrations/20261228001400_login_com_google.sql`
 16. `supabase/migrations/20261228001500_foto_e_aniversario_em_todos.sql`
+17. `supabase/migrations/20261228001600_ensaio_da_escala.sql`
+
+**Já rodou até o 16 (001500)?** Rode só o 17 (001600). Ele não apaga registros e pode ser rodado de novo. Com ele, a escala passa a ter dia, horário e local do ensaio, mostrados no app, no convite e na página do link. Enquanto não rodar, o app funciona como antes, sem esses campos. Se algum dia rodar o 11 (001000) ou o 13 (001200) de novo, rode o 17 em seguida. O servidor (convites por e-mail) também precisa estar atualizado. Depois rode o `conferir.sql`. Quem estiver atrás deste passo segue os avisos abaixo e roda o 17 por último.
 
 **Já rodou até o 15 (001400)?** Rode só o 16 (001500). Ele não apaga registros e pode ser rodado de novo. Com ele, a foto e o aniversário de cada pessoa são copiados sozinhos para os outros grupos dela (inclusive os enviados antes e os grupos criados depois), quando ela abre o app, sem repor o que um administrador removeu. Enquanto não rodar, o que a pessoa enviar, trocar ou remover já vale em todos os grupos em que está, mas nada é copiado sozinho. Depois rode o `conferir.sql`.
 
@@ -59,7 +62,7 @@ Abra o arquivo, copie **todo** o conteúdo, cole no editor e clique em **Run**. 
 
 ### Conferir
 
-Cole o conteúdo de `supabase/conferir.sql` em uma consulta nova e clique em **Run**. Ele só lê. O esperado são **26 linhas, todas com `ok = true`**. Se alguma vier `false`, não convide ninguém e peça ajuda.
+Cole o conteúdo de `supabase/conferir.sql` em uma consulta nova e clique em **Run**. Ele só lê. O esperado são **27 linhas, todas com `ok = true`**. Se alguma vier `false`, não convide ninguém e peça ajuda.
 
 ## 3. Ajustar o login
 

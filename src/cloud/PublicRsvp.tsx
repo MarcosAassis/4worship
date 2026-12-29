@@ -1,7 +1,7 @@
 // Página do link de confirmação (/#rsvp=<código>). Funciona sem login.
 // Abrir a página não responde nada: a resposta só sai no toque de um botão.
 import React, { useCallback, useEffect, useState } from 'react';
-import { Calendar, Clock, MapPin, UserCheck } from 'lucide-react';
+import { Calendar, Clock, MapPin, Repeat, UserCheck } from 'lucide-react';
 import { CifraClubButton } from '../components/CifraClubButton';
 import { apiUrl } from '../services/apiBase';
 import { safeHttpUrl } from '../services/cifraClub';
@@ -9,6 +9,7 @@ import { DEFAULT_TIME_ZONE, formatDate, hasStarted } from '../services/dates';
 import { formatKey } from '../services/musicKeys';
 import logo from '../assets/4worship-horizontal-clara.svg';
 import logoDark from '../assets/4worship-horizontal-escura.svg';
+import { rehearsalLabel } from '../services/rehearsal';
 
 const URL_BASE = import.meta.env.VITE_SUPABASE_URL ?? '';
 const KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? '';
@@ -32,6 +33,10 @@ interface Invite {
     leader_name: string;
     time_zone: string;
     purpose?: string;
+    /** Só com a migração 001600. */
+    rehearsal_date?: string | null;
+    rehearsal_time?: string | null;
+    rehearsal_location?: string | null;
   };
   setlist: { title: string; artist: string; key: string; cifra_club_url: string | null; youtube_url: string | null }[];
 }
@@ -144,6 +149,11 @@ export default function PublicRsvp({ token }: { token: string }) {
   const { invite } = page;
   const { event } = invite;
   const started = hasStarted(event, event.time_zone);
+  const rehearsal = rehearsalLabel({
+    rehearsalDate: event.rehearsal_date ?? undefined,
+    rehearsalTime: event.rehearsal_time ?? undefined,
+    rehearsalLocation: event.rehearsal_location ?? undefined,
+  });
   const presentation = invite.ministry_type === 'dance' && event.purpose === 'presentation';
   const otherZone = event.time_zone !== Intl.DateTimeFormat().resolvedOptions().timeZone;
   return shell(
@@ -173,6 +183,12 @@ export default function PublicRsvp({ token }: { token: string }) {
         </p>
         {event.location && <p className="flex items-center gap-2"><MapPin className="h-4 w-4 text-indigo-600" />{event.location}</p>}
         {event.leader_name && <p className="flex items-center gap-2"><UserCheck className="h-4 w-4 text-indigo-600" />{event.leader_name}</p>}
+        {rehearsal && (
+          <p className="flex items-start gap-2 font-semibold">
+            <Repeat className="mt-0.5 h-4 w-4 shrink-0 text-indigo-600" />
+            <span className="min-w-0 break-words">Ensaio: {rehearsal}</span>
+          </p>
+        )}
       </div>
 
       <div className={`${card} space-y-3 text-center`}>

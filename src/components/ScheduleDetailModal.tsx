@@ -8,7 +8,8 @@ import {
   Clock, 
   MapPin, 
   Info,
-  Sparkles
+  Sparkles,
+  Repeat
 } from 'lucide-react';
 import { WorshipEvent, User, Song, ScheduleMember, AvailabilityPeriod } from '../types';
 import { formatDate } from '../services/dates';
@@ -21,6 +22,8 @@ import { canSuggestFor } from '../services/autoSchedule';
 import { usesSongs, isPresentation } from '../services/ministry';
 import { MinistryKind } from './functionOptions';
 import { PurposeField } from './PurposeField';
+import { RehearsalFields } from './RehearsalFields';
+import { rehearsalLabel } from '../services/rehearsal';
 
 interface ScheduleDetailModalProps {
   event: WorshipEvent;
@@ -53,6 +56,8 @@ interface ScheduleDetailModalProps {
   openRequests?: Set<string>;
   /** Na nuvem: a função de quem já tinha respondido mudou. */
   onFunctionChanged?: (memberId: string) => void;
+  /** Falso na nuvem sem a migração 001600: os campos do ensaio somem. */
+  rehearsal?: boolean;
 }
 
 export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
@@ -77,6 +82,7 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
   timeZone,
   openRequests,
   onFunctionChanged,
+  rehearsal = true,
 }) => {
   const [activeTab, setActiveTab] = useState<'members' | 'setlist' | 'info'>('members');
   
@@ -136,6 +142,12 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
                 <MapPin className="w-3.5 h-3.5 text-slate-400" />
                 <span>{currentEvent.location}</span>
               </span>
+              {rehearsalLabel(currentEvent) && (
+                <span className="flex w-full min-w-0 items-start gap-1 font-semibold text-indigo-700">
+                  <Repeat className="mt-0.5 w-3.5 h-3.5 shrink-0" />
+                  <span className="min-w-0 break-words">Ensaio: {rehearsalLabel(currentEvent)}</span>
+                </span>
+              )}
             </div>
           </div>
 
@@ -445,6 +457,14 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
                   />
                 </div>
               </div>
+
+              {rehearsal && (
+                <RehearsalFields
+                  value={currentEvent}
+                  eventDate={currentEvent.date}
+                  onChange={(patch) => onSaveEvent({ ...currentEvent, ...patch })}
+                />
+              )}
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">

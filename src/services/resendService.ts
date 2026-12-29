@@ -3,6 +3,7 @@ import { typeInfo, usesSongs, isPresentation } from './ministry';
 import { apiUrl } from './apiBase';
 import { cifraClubLink, safeHttpUrl } from './cifraClub';
 import { formatKey } from './musicKeys';
+import { rehearsalLabel } from './rehearsal';
 
 /** Só SENT significa que um e-mail saiu de verdade. */
 export type EmailSendStatus = 'SENT' | 'SIMULATED' | 'DISABLED' | 'FAILED';
@@ -168,6 +169,9 @@ export class ResendEmailService {
                     <div style="font-size: 14px; margin-bottom: 6px; color: #334155;">
                       📍 <strong>Local:</strong> ${escapeHtml(event.location)}
                     </div>
+                    ${rehearsalLabel(event) ? `<div style="font-size: 14px; margin-bottom: 6px; color: #334155;">
+                      🔁 <strong>Ensaio:</strong> ${escapeHtml(rehearsalLabel(event)!)}
+                    </div>` : ''}
                     <div style="font-size: 14px; margin-bottom: 6px; color: #334155;">
                       👑 <strong>${music ? 'Sua Função/Instrumento' : 'Sua Função'}:</strong> <span style="background-color: #dbeafe; color: #1e40af; font-weight: 700; padding: 2px 8px; border-radius: 4px;">${instrument}</span>
                     </div>

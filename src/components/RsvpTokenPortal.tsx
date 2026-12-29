@@ -20,6 +20,7 @@ import { formatKey } from '../services/musicKeys';
 import { CifraClubButton } from './CifraClubButton';
 import { MinistryKind } from './functionOptions';
 import { usesSongs, isPresentation } from '../services/ministry';
+import { rehearsalLabel } from '../services/rehearsal';
 
 interface RsvpTokenPortalProps {
   event: WorshipEvent;
@@ -184,6 +185,12 @@ export const RsvpTokenPortal: React.FC<RsvpTokenPortalProps> = ({
               </div>
               )}
             </div>
+
+            {rehearsalLabel(event) && (
+              <p className="break-words text-xs text-slate-700">
+                Ensaio: <strong className="text-slate-900">{rehearsalLabel(event)}</strong>
+              </p>
+            )}
 
             {event.generalNotes && (
               <div className="mt-2.5 pt-2.5 border-t border-slate-200 text-xs text-slate-600">

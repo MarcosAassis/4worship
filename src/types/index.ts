@@ -196,6 +196,10 @@ export interface WorshipEvent {
   status: 'DRAFT' | 'PUBLISHED' | 'COMPLETED';
   members: ScheduleMember[];
   setlist: SetlistSong[];
+  /** Ensaio (opcional). Vazio = sem ensaio; ausente na nuvem = banco sem a migração 001600. */
+  rehearsalDate?: string;
+  rehearsalTime?: string;
+  rehearsalLocation?: string;
   generalNotes?: string;
   /** Sem valor, é de culto. */
   purpose?: EventPurpose;

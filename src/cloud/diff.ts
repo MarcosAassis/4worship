@@ -54,6 +54,12 @@ export function eventColumns(event: WorshipEvent): Record<string, unknown> {
     general_notes: event.generalNotes || null,
     // Sem valor (banco sem a coluna ou ministério que não é de dança) não vai na gravação.
     ...(event.purpose && { purpose: event.purpose }),
+    // Ausente (banco sem a 001600) não vai. Sem o dia, não há ensaio: os três ficam vazios.
+    ...([event.rehearsalDate, event.rehearsalTime, event.rehearsalLocation].some((v) => v !== undefined) && {
+      rehearsal_date: event.rehearsalDate || null,
+      rehearsal_time: (event.rehearsalDate && event.rehearsalTime) || null,
+      rehearsal_location: (event.rehearsalDate && event.rehearsalLocation?.trim()) || null,
+    }),
   };
 }
 

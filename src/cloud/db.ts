@@ -48,6 +48,8 @@ export interface OrgData {
   substitutions: Substitution[];
   /** A migração 001100 rodou: o cadastro aceita as funções novas. */
   extraFunctions: boolean;
+  /** A migração 001600 rodou: a escala tem ensaio. */
+  rehearsal: boolean;
   /** A migração 001300 rodou: avisos, aniversários e fotos. */
   extras: boolean;
   notices: Notice[];
@@ -183,6 +185,7 @@ export async function loadOrg(orgId: string): Promise<OrgData | null> {
     invites, members, songRows, eventRows, rosterRows, setlistRows, blocked, weekly,
     // Reservado: as regras do banco só devolvem o que a conta pode ler.
     rosterPrivate, blockedReasons, weeklyNotes, periodRows, substitutionRows, substitutionReasons, extra, group,
+    rehearsal,
   ] = await Promise.all([
     run(db().from('organization_invites').select('code, updated_at').eq('organization_id', orgId)),
     all('members', orgId, '*', ['name', 'id']),
@@ -201,6 +204,7 @@ export async function loadOrg(orgId: string): Promise<OrgData | null> {
     // Sem a migração a função não existe e o erro vira "não".
     db().rpc('has_extra_functions').then(({ data }) => data === true),
     loadExtras(orgId),
+    db().rpc('has_rehearsal').then(({ data }) => data === true),
   ]);
 
   const reasonByBlock = new Map(blockedReasons.map((r) => [r.unavailability_id, r.reason]));
@@ -265,6 +269,12 @@ export async function loadOrg(orgId: string): Promise<OrgData | null> {
     generalNotes: row.general_notes ?? undefined,
     // Antes da migração 001200 a coluna não existe.
     purpose: row.purpose ?? undefined,
+    // Antes da migração 001600 estas colunas não existem: ficam ausentes.
+    ...(row.rehearsal_date !== undefined && {
+      rehearsalDate: row.rehearsal_date ?? '',
+      rehearsalTime: row.rehearsal_time?.slice(0, 5) ?? '',
+      rehearsalLocation: row.rehearsal_location ?? '',
+    }),
     createdAt: row.created_at,
     members: rosterRows
       .filter((m) => m.event_id === row.id && userById.has(m.member_id))
@@ -311,6 +321,7 @@ export async function loadOrg(orgId: string): Promise<OrgData | null> {
       type: orgRow.type ?? undefined,
     },
     extraFunctions: extra,
+    rehearsal,
     extras: group.extras,
     notices: group.notices,
     users,
