@@ -63,12 +63,16 @@ export const supabase = key
 
 let googleSetting: Promise<boolean> | null = null;
 
-/** O projeto tem o login com Google ligado? Sem resposta, o botão não aparece. */
+/**
+ * O projeto tem o login com Google ligado? Sem resposta, o botão não aparece. Também não aparece sem a
+ * confirmação de e-mail: sem ela, quem cadastrasse antes o e-mail de outra pessoa continuaria na conta dela.
+ */
 export function googleEnabled(): Promise<boolean> {
   googleSetting ??= fetch(`${url}/auth/v1/settings`, { headers: { apikey: key } })
     .then(async (response) => {
       if (!response.ok) throw new Error();
-      return (await response.json()).external?.google === true;
+      const settings = await response.json();
+      return settings.external?.google === true && settings.mailer_autoconfirm === false;
     })
     .catch(() => {
       googleSetting = null;
