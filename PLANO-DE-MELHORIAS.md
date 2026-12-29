@@ -151,7 +151,7 @@ Hoje não dá para editar uma música, nem abrir todos os dados do cadastro. Um 
 
 Primeiro por regras (função, indisponibilidade, conflito, rodízio justo). IA depois, só para observações em texto livre e para explicar as escolhas.
 
-### Fase 4: vender (etapa A publicada; faltam B e C)
+### Fase 4: vender (etapas A e B publicadas, com a cobrança desligada; falta C)
 
 1. Planos, teste grátis e Stripe, com os limites conferidos no servidor.
 2. Termos, privacidade (LGPD), exclusão de conta e página de vendas.
@@ -206,7 +206,7 @@ As funções estão em `.claude/agents/`.
 
 Nada vai para o `main` sem a sua aprovação.
 
-## Segunda onda de melhorias (depois de concluir todas as fases)
+## Segunda onda de melhorias (publicada)
 
 1. Melhorar a forma de adicionar músicas à escala e ao repertório.
 2. Melhorar a tela de escala.
