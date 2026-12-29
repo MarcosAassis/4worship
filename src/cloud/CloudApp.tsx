@@ -14,7 +14,8 @@ import { AppShell } from '../components/AppShell';
 import { AuthOnboarding, type RemoteAuth } from '../components/AuthOnboarding';
 import { AutoScheduleModal } from '../components/AutoScheduleModal';
 import { FunctionChanges } from '../components/FunctionChanges';
-import { canSuggestFor } from '../services/autoSchedule';
+import { canSuggestFor, INSTRUMENTS, ORIGINAL_INSTRUMENTS } from '../services/autoSchedule';
+import { FunctionOptions } from '../components/functionOptions';
 import { DashboardOverview } from '../components/DashboardOverview';
 import { SchedulesView } from '../components/SchedulesView';
 import { ScheduleDetailModal } from '../components/ScheduleDetailModal';
@@ -167,6 +168,23 @@ function Cloud() {
   const store = useOrgData(userId ? orgId : null, showToast, useCallback(() => void loadMemberships(), [loadMemberships]));
   const { data } = store;
 
+  // Ministério da tela agora: o que ficou em andamento no anterior não aparece neste.
+  const shownOrg = useRef(orgId);
+  shownOrg.current = orgId;
+  const [switching, setSwitching] = useState(false);
+  /** Grava o que falta e só então troca. A tela é desmontada antes: nada do anterior fica nela. */
+  const openMinistry = async (id: string) => {
+    setSwitching(true);
+    try {
+      await store.flushAll();
+    } finally {
+      window.clearTimeout(toastTimer.current);
+      setToast(null);
+      setOrgId(id);
+      setSwitching(false);
+    }
+  };
+
   const [currentTab, setCurrentTab] = useState<AppTab>('home');
   const [report, setReport] = useState<{ event: WorshipEvent; outcome: InviteOutcome } | null>(null);
   const publishing = useRef(false);
@@ -184,6 +202,18 @@ function Cloud() {
   const [theme, setTheme] = useState<AppTheme>(() => SessionStore.getTheme());
 
   useEffect(() => applyTheme(theme), [theme]);
+
+  // Limite de pessoas do plano, mostrado na Equipe. null: não está valendo.
+  const [limit, setLimit] = useState<{ org: string; value: number | null } | null>(null);
+  const teamSize = data?.users.filter((u) => !u.removedAt).length;
+  useEffect(() => {
+    if (!orgId || currentTab !== 'musicians') return;
+    let alive = true;
+    void loadBilling(orgId).then((status) => alive && setLimit({ org: orgId, value: status?.limit ?? null }));
+    return () => {
+      alive = false;
+    };
+  }, [orgId, currentTab, teamSize]);
 
   // Outra conta ou outro ministério: nada aberto do anterior fica na tela.
   useEffect(() => {
@@ -242,7 +272,7 @@ function Cloud() {
       showToast(`Não foi possível sair. ${errorMessage(error)}`);
       return;
     }
-    localStorage.removeItem(ORG_KEY);
+    // O ministério usado por último continua guardado para a próxima entrada.
     forgetCode();
   };
 
@@ -280,6 +310,7 @@ function Cloud() {
     forgetCode();
     setChoosing(false);
     setChooserNotice(null);
+    await store.flushAll();
     await loadMemberships(id);
   };
 
@@ -366,7 +397,7 @@ function Cloud() {
       forgetCode();
       setChooserNotice(null);
       setChoosing(false);
-      setOrgId(id);
+      if (id !== orgId) void openMinistry(id);
     },
     leaveMinistry: async (id) => {
       const name = memberships?.find((m) => m.organizationId === id)?.organizationName;
@@ -374,6 +405,7 @@ function Cloud() {
       const warning = billing?.is_payer && renews(billing) ? `\n\n${RENEWAL_WARNING}` : '';
       if (!confirm(`Sair de ${name}? Você deixa de ver as escalas e precisará do código para voltar.${warning}`)) return;
       try {
+        await store.flushAll();
         await api.leaveOrganization(id);
         syncBilling();
         setChooserNotice(null);
@@ -384,6 +416,8 @@ function Cloud() {
         setMemberships((list) => list?.filter((m) => m.organizationId !== id) ?? null);
       } catch (error) {
         setChooserNotice(errorMessage(error));
+        // Pedido de dentro do ministério (ficha da pessoa), onde o aviso da tela inicial não aparece.
+        if (!choosing) showToast(errorMessage(error));
       }
     },
   };
@@ -449,6 +483,8 @@ function Cloud() {
 
   const invitedCode = localStorage.getItem(CODE_KEY) ?? '';
 
+  if (switching) return <Screen>Trocando de ministério…</Screen>;
+
   if (!session || recovering || !orgId || choosing) {
     return (
       <>
@@ -479,6 +515,12 @@ function Cloud() {
   const pendingCount = events.reduce((n, e) => n + e.members.filter((m) => m.status === 'PENDING' && !m.user.removedAt).length, 0);
 
   const today = todayIn(org.timeZone);
+  const ministryOptions = (memberships ?? []).map((m) => ({
+    id: m.organizationId,
+    name: m.organizationId === org.id ? org.name : m.organizationName,
+    churchName: m.organizationId === org.id ? org.churchName : m.churchName,
+    role: m.organizationId === org.id ? me.role : m.role,
+  }));
   const upcomingDrafts = events.filter((e) => canSuggestFor(e, org.timeZone));
 
   /** Aviso para juntar à confirmação quando a mudança atinge quem paga a assinatura. */
@@ -540,6 +582,8 @@ function Cloud() {
       // O servidor marca quem foi avisado.
       await store.reload();
       void notify('event_published', current.id);
+      // Trocou de ministério enquanto os convites saíam: o relatório não é deste.
+      if (shownOrg.current !== org.id) return;
       setReport({ event: current, outcome });
       showToast(`Escala publicada. ${inviteSummary(outcome)}`);
       if (outcome.ok) {
@@ -766,7 +810,8 @@ function Cloud() {
   };
 
   return (
-    <div className="min-h-screen selection:bg-indigo-500 selection:text-white">
+    <FunctionOptions.Provider value={data.extraFunctions ? INSTRUMENTS : ORIGINAL_INSTRUMENTS}>
+    <div key={org.id} className="min-h-screen selection:bg-indigo-500 selection:text-white">
       {toastView}
       {store.saving && (
         <p className="pointer-events-none fixed bottom-20 left-3 z-[60] rounded-lg bg-slate-900/90 px-2.5 py-1.5 text-[11px] font-semibold text-white md:bottom-3">
@@ -785,6 +830,9 @@ function Cloud() {
         onLeaveMinistry={() => setChoosing(true)}
         onLogout={logout}
         pendingCount={pendingCount}
+        ministries={ministryOptions}
+        onSelectMinistry={(id) => void openMinistry(id)}
+        onOtherMinistry={() => setChoosing(true)}
       >
         {currentTab === 'home' && (
           <DashboardOverview
@@ -862,11 +910,12 @@ function Cloud() {
                       member.id === me.id
                         ? 'Mudar o seu próprio papel? Você pode perder o acesso de administrador.'
                         : warning && `Mudar o papel de ${member.name}?`;
+                    if (shownOrg.current !== org.id) return;
                     if (question && !confirm(question + warning)) return;
                     if (await store.commit(() => api.setRole(member.id, role))) {
                       syncBilling();
                       showToast('Papel alterado.');
-                      await loadMemberships(org.id);
+                      await loadMemberships(shownOrg.current ?? org.id);
                     }
                   }
                 : undefined
@@ -874,6 +923,7 @@ function Cloud() {
             onDeleteMusician={async (id) => {
               const member = team.find((u) => u.id === id);
               const warning = member ? await payerWarning(member) : '';
+              if (shownOrg.current !== org.id) return;
               if (!confirm(`Remover este voluntário? Ele sai das escalas. Depois, gere um novo código para que não volte.${warning}`)) return;
               if (await store.commit(() => api.deleteMember(id))) {
                 syncBilling();
@@ -886,6 +936,11 @@ function Cloud() {
             onRegenerateInvite={regenerate}
             unavailability={unavailability}
             today={today}
+            memberLimit={limit?.org === org.id ? limit.value : null}
+            onOpenSettings={() => setIsSettingsOpen(true)}
+            onNavigate={setCurrentTab}
+            onOtherMinistry={() => setChoosing(true)}
+            onLeaveMinistry={() => void remote.leaveMinistry(org.id)}
           />
         )}
 
@@ -1070,6 +1125,7 @@ function Cloud() {
         </SettingsModal>
       )}
     </div>
+    </FunctionOptions.Provider>
   );
 
   async function regenerate() {

@@ -123,5 +123,11 @@ union all select '21. mudança de função: volta a pendente, link continua vale
     and prosrc like '%previous_instrument%')
   and exists (select 1 from pg_proc where oid = to_regprocedure('public.push_targets(text,text,uuid,text)')
     and prosrc like '%function_changed%')
+union all select '22. mais funções no cadastro (arquivo 001100)',
+  exists (select 1 from pg_constraint where conrelid = to_regclass('public.members')
+    and conname = 'members_instruments_check' and pg_get_constraintdef(oid) like '%Coordenador Musical%')
+  and exists (select 1 from pg_proc p where p.oid = to_regprocedure('public.has_extra_functions()')
+    and has_function_privilege('authenticated', p.oid, 'execute')
+    and not has_function_privilege('anon', p.oid, 'execute'))
 ) as itens
 order by split_part(item, '.', 1)::int;

@@ -10,19 +10,26 @@ const DEFAULT_MINUTES = 120;
 /** Menos pessoas que isto não é uma escala completa para servir de modelo. */
 const MIN_TEAM = 3;
 
-export const INSTRUMENTS: InstrumentType[] = [
-  'Vocal Líder',
-  'Backing Vocal',
-  'Violão',
-  'Guitarra',
-  'Teclado / Piano',
-  'Baixo',
-  'Bateria',
-  'Percussão',
-  'Saxofone',
-  'Mesa de Som (Áudio)',
-  'Transmissão / Live',
-  'Projeção / Mídia',
+/** Funções de escala. Não são permissões: quem manda no app é o papel (administrador, líder, músico). */
+export const FUNCTION_GROUPS: { title: string; functions: InstrumentType[] }[] = [
+  { title: 'Vozes', functions: ['Vocal Líder', 'Backing Vocal'] },
+  {
+    title: 'Instrumentos',
+    functions: ['Violão', 'Guitarra', 'Teclado / Piano', 'Baixo', 'Bateria', 'Percussão', 'Saxofone', 'Violino', 'Flauta', 'Trompete'],
+  },
+  {
+    title: 'Técnica e mídia',
+    functions: ['Mesa de Som (Áudio)', 'Transmissão / Live', 'Projeção / Mídia', 'Iluminação', 'Fotografia', 'Vídeo'],
+  },
+  { title: 'Liderança', functions: ['Ministro', 'Líder', 'Pastor', 'Coordenador Musical'] },
+];
+
+export const INSTRUMENTS: InstrumentType[] = FUNCTION_GROUPS.flatMap((g) => g.functions);
+
+/** O que o banco sem a migração 001100 aceita no cadastro das pessoas. */
+export const ORIGINAL_INSTRUMENTS: InstrumentType[] = [
+  'Vocal Líder', 'Backing Vocal', 'Violão', 'Guitarra', 'Teclado / Piano', 'Baixo', 'Bateria',
+  'Percussão', 'Saxofone', 'Mesa de Som (Áudio)', 'Transmissão / Live', 'Projeção / Mídia',
 ];
 
 const DEFAULT_POSITIONS: InstrumentType[] = ['Vocal Líder', 'Violão', 'Teclado / Piano', 'Baixo', 'Bateria'];

@@ -20,7 +20,17 @@ export type InstrumentType =
   | 'Saxofone'
   | 'Mesa de Som (Áudio)'
   | 'Transmissão / Live'
-  | 'Projeção / Mídia';
+  | 'Projeção / Mídia'
+  | 'Violino'
+  | 'Flauta'
+  | 'Trompete'
+  | 'Iluminação'
+  | 'Fotografia'
+  | 'Vídeo'
+  | 'Ministro'
+  | 'Líder'
+  | 'Pastor'
+  | 'Coordenador Musical';
 
 export type AttendanceStatus = 'PENDING' | 'CONFIRMED' | 'DECLINED';
 

@@ -1,11 +1,10 @@
-import React, { useState } from 'react';
+import React, { useContext, useState } from 'react';
 import { Minus, Plus, Sparkles, Trash2, X } from 'lucide-react';
 import type { AvailabilityPeriod, InstrumentType, User, WorshipEvent } from '../types';
 import {
   applyPicks,
   canSuggestFor,
   eventNotes,
-  INSTRUMENTS,
   openSlots,
   rankCandidates,
   suggestMany,
@@ -14,6 +13,7 @@ import {
   type Plan,
   type Position,
 } from '../services/autoSchedule';
+import { FunctionOptions } from './functionOptions';
 import { formatDate, nowIn } from '../services/dates';
 import { newId } from '../services/ids';
 
@@ -41,6 +41,7 @@ export function AutoScheduleModal({ targets, events, users, periods, timeZone, o
   const [edited, setEdited] = useState<Record<string, Position[]>>({});
   const [plans, setPlans] = useState<Plan[] | null>(null);
   const [skipped, setSkipped] = useState<string[] | null>(null);
+  const offered = useContext(FunctionOptions);
 
   const chosen = sorted.filter((e) => selected.includes(e.id));
   const positionsOf = (event: WorshipEvent) => edited[event.id] ?? suggestPositions(event, events).positions;
@@ -183,7 +184,7 @@ export function AutoScheduleModal({ targets, events, users, periods, timeZone, o
                         className={select}
                       >
                         <option value="">Adicionar função…</option>
-                        {INSTRUMENTS.filter((i) => !positions.some((p) => p.instrument === i)).map((i) => (
+                        {offered.filter((i) => !positions.some((p) => p.instrument === i)).map((i) => (
                           <option key={i}>{i}</option>
                         ))}
                       </select>

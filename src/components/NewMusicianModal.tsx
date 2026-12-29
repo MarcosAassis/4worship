@@ -1,7 +1,9 @@
-import React, { useState } from 'react';
+import React, { useContext, useState } from 'react';
 import { newId } from '../services/ids';
 import { X, UserPlus, Users, Plus, Check } from 'lucide-react';
 import { User, InstrumentType, UserRole } from '../types';
+import { FUNCTION_GROUPS } from '../services/autoSchedule';
+import { FunctionOptions } from './functionOptions';
 
 interface NewMusicianModalProps {
   onClose: () => void;
@@ -11,27 +13,13 @@ interface NewMusicianModalProps {
   organizationId: string;
 }
 
-const ALL_AVAILABLE_INSTRUMENTS: InstrumentType[] = [
-  'Vocal Líder',
-  'Backing Vocal',
-  'Violão',
-  'Guitarra',
-  'Teclado / Piano',
-  'Baixo',
-  'Bateria',
-  'Percussão',
-  'Saxofone',
-  'Mesa de Som (Áudio)',
-  'Transmissão / Live',
-  'Projeção / Mídia'
-];
-
 export const NewMusicianModal: React.FC<NewMusicianModalProps> = ({
   onClose,
   onSave,
   organizationId,
   musicianOnly = false,
 }) => {
+  const options = useContext(FunctionOptions);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('+55 11 9');
@@ -161,8 +149,13 @@ export const NewMusicianModal: React.FC<NewMusicianModalProps> = ({
             <label className="block font-bold text-slate-700 mb-1.5">
               Instrumentos & Habilidades (selecione um ou mais)
             </label>
+            {FUNCTION_GROUPS.map((group) => {
+              const list = group.functions.filter((i) => options.includes(i));
+              return list.length > 0 && (
+            <fieldset key={group.title} className="mt-2">
+            <legend className="mb-1 text-[11px] font-bold uppercase tracking-wider text-slate-500">{group.title}</legend>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-              {ALL_AVAILABLE_INSTRUMENTS.map(inst => {
+              {list.map(inst => {
                 const selected = selectedInstruments.includes(inst);
                 return (
                   <button
@@ -181,6 +174,9 @@ export const NewMusicianModal: React.FC<NewMusicianModalProps> = ({
                 );
               })}
             </div>
+            </fieldset>
+              );
+            })}
           </div>
 
           {/* Footer */}

@@ -206,6 +206,10 @@ As funções estão em `.claude/agents/`.
 
 Nada vai para o `main` sem a sua aprovação.
 
+## Próximo passo (ainda não feito)
+
+- **Outros tipos de ministério (mídia, kids, dança, recepção) com funções próprias.** Cada ministério escolhe o tipo e vê as funções que fazem sentido para ele. Pede mudança no banco e nas telas.
+
 ## Segunda onda de melhorias (publicada)
 
 1. Melhorar a forma de adicionar músicas à escala e ao repertório.

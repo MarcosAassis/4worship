@@ -27,6 +27,9 @@ No menu **SQL Editor**, abra uma consulta nova. Faça isto com cada arquivo, **n
 9. `supabase/migrations/20261228000800_periodos_de_cobranca.sql`
 10. `supabase/migrations/20261228000900_capa_e_duracao.sql`
 11. `supabase/migrations/20261228001000_mudanca_de_funcao.sql`
+12. `supabase/migrations/20261228001100_mais_funcoes.sql`
+
+**Já rodou até o 11 (001000)?** Rode só o 12 (001100). Ele não apaga registros e pode ser rodado de novo. Ele libera as funções novas (Ministro, Líder, Pastor, Coordenador Musical, Violino, Flauta, Trompete, Iluminação, Fotografia e Vídeo). Enquanto não rodar, o app oferece só as funções antigas e nada se perde. Essas funções servem para a escala: não mudam o que cada pessoa pode fazer no app.
 
 **Já rodou até o 10 (000900)?** Rode só o 11 (001000). Ele não apaga registros e pode ser rodado de novo. Com ele, trocar a função de quem já respondeu volta a presença para pendente e a pessoa é avisada, e o link de confirmação continua valendo. Enquanto não rodar, o app funciona, mas perde: o link enviado antes para de valer quando a função muda (gere outro), o aviso de mudança some ao recarregar e não aparece para a pessoa, não há notificação, e a volta para pendente só acontece quando a troca é feita nesta versão do app. O aviso no celular também exige o servidor atualizado.
 
@@ -44,7 +47,7 @@ Abra o arquivo, copie **todo** o conteúdo, cole no editor e clique em **Run**. 
 
 ### Conferir
 
-Cole o conteúdo de `supabase/conferir.sql` em uma consulta nova e clique em **Run**. Ele só lê. O esperado são **21 linhas, todas com `ok = true`**. Se alguma vier `false`, não convide ninguém e peça ajuda.
+Cole o conteúdo de `supabase/conferir.sql` em uma consulta nova e clique em **Run**. Ele só lê. O esperado são **22 linhas, todas com `ok = true`**. Se alguma vier `false`, não convide ninguém e peça ajuda.
 
 ## 3. Ajustar o login
 

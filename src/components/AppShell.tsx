@@ -9,10 +9,12 @@ import {
   LogOut,
   Sun,
   Moon,
+  ChevronsUpDown,
 } from 'lucide-react';
 import { AppTab, Organization, User, ROLE_LABELS } from '../types';
 import { AppTheme } from '../theme';
 import { MinistryLogo } from './MinistryLogo';
+import { MinistrySwitcher, type MinistryOption } from './MinistrySwitcher';
 import logoOnLight from '../assets/4worship-horizontal-clara.svg';
 import logoOnDark from '../assets/4worship-horizontal-escura.svg';
 
@@ -27,6 +29,10 @@ interface AppShellProps {
   onLeaveMinistry: () => void;
   onLogout: () => void;
   pendingCount?: number;
+  /** Ministérios da conta; o seletor só aparece quando há mais de um. */
+  ministries?: MinistryOption[];
+  onSelectMinistry?: (id: string) => void;
+  onOtherMinistry?: () => void;
   children: React.ReactNode;
 }
 
@@ -69,9 +75,14 @@ export const AppShell: React.FC<AppShellProps> = ({
   onLeaveMinistry,
   onLogout,
   pendingCount = 0,
+  ministries = [],
+  onSelectMinistry,
+  onOtherMinistry,
   children,
 }) => {
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [switching, setSwitching] = useState(false);
+  const canSwitch = ministries.length > 1;
   const page = PAGE_TITLES[currentTab];
   const initials = currentUser.name
     .split(' ')
@@ -277,10 +288,15 @@ export const AppShell: React.FC<AppShellProps> = ({
       </aside>
 
       {/* Main column */}
-      <div className="flex min-h-screen flex-1 flex-col md:pl-[248px]">
+      <div className="flex min-h-screen min-w-0 flex-1 flex-col md:pl-[248px]">
         {/* Mobile top bar */}
         <header className="sticky top-0 z-30 flex items-center justify-between border-b border-slate-200/80 bg-[#f6f5f2]/90 px-4 py-3 backdrop-blur-md md:hidden">
-          <button onClick={() => setCurrentTab('home')} className="flex items-center gap-2.5">
+          <button
+            onClick={() => (canSwitch ? setSwitching(true) : setCurrentTab('home'))}
+            aria-label={canSwitch ? `Trocar de ministério (atual: ${activeOrg.name})` : undefined}
+            aria-haspopup={canSwitch ? 'dialog' : undefined}
+            className="flex min-w-0 items-center gap-2.5"
+          >
             <MinistryLogo org={activeOrg} size="sm" className="rounded-xl" />
             <div className="text-left">
               <p className="max-w-[180px] truncate text-sm font-extrabold leading-none">{activeOrg.name}</p>
@@ -288,8 +304,9 @@ export const AppShell: React.FC<AppShellProps> = ({
                 <p className="mt-0.5 max-w-[180px] truncate text-[10px] text-slate-500">{activeOrg.churchName}</p>
               ) : null}
             </div>
+            {canSwitch && <ChevronsUpDown className="h-4 w-4 shrink-0 text-indigo-600" />}
           </button>
-          <div className="flex items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-1.5">
             <button
               onClick={onToggleTheme}
               aria-label={isDark ? 'Usar tema claro' : 'Usar tema escuro'}
@@ -314,6 +331,17 @@ export const AppShell: React.FC<AppShellProps> = ({
             <p className="text-xs text-slate-500">{page.subtitle}</p>
           </div>
           <div className="flex items-center gap-2">
+            {canSwitch && (
+              <button
+                onClick={() => setSwitching(true)}
+                aria-label={`Trocar de ministério (atual: ${activeOrg.name})`}
+                aria-haspopup="dialog"
+                className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-xs hover:bg-slate-50 transition"
+              >
+                <span className="max-w-[220px] truncate">{activeOrg.name}</span>
+                <ChevronsUpDown className="h-3.5 w-3.5 text-indigo-600" />
+              </button>
+            )}
             <button
               onClick={onToggleTheme}
               aria-label={isDark ? 'Usar tema claro' : 'Usar tema escuro'}
@@ -335,6 +363,16 @@ export const AppShell: React.FC<AppShellProps> = ({
           {children}
         </main>
       </div>
+
+      {switching && (
+        <MinistrySwitcher
+          ministries={ministries}
+          activeId={activeOrg.id}
+          onSelect={(id) => onSelectMinistry?.(id)}
+          onOther={() => onOtherMinistry?.()}
+          onClose={() => setSwitching(false)}
+        />
+      )}
 
       {/* Mobile bottom nav */}
       <nav

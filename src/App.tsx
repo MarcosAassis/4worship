@@ -514,6 +514,8 @@ export default function App() {
             onDeleteMusician={handleDeleteMusician}
             onUpdateMusician={handleUpdateMusician}
             onRegenerateInvite={handleRegenerateInvite}
+            onOpenSettings={() => setIsSettingsOpen(true)}
+            onNavigate={setCurrentTab}
           />
         )}
 

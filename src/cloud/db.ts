@@ -40,6 +40,8 @@ export interface OrgData {
   events: WorshipEvent[];
   periods: AvailabilityPeriod[];
   substitutions: Substitution[];
+  /** A migração 001100 rodou: o cadastro aceita as funções novas. */
+  extraFunctions: boolean;
 }
 
 const db = () => supabase!;
@@ -132,7 +134,7 @@ export async function loadOrg(orgId: string): Promise<OrgData | null> {
   const [
     invites, members, songRows, eventRows, rosterRows, setlistRows, blocked, weekly,
     // Reservado: as regras do banco só devolvem o que a conta pode ler.
-    rosterPrivate, blockedReasons, weeklyNotes, periodRows, substitutionRows, substitutionReasons,
+    rosterPrivate, blockedReasons, weeklyNotes, periodRows, substitutionRows, substitutionReasons, extra,
   ] = await Promise.all([
     run(db().from('organization_invites').select('code, updated_at').eq('organization_id', orgId)),
     all('members', orgId, '*', ['name', 'id']),
@@ -148,6 +150,8 @@ export async function loadOrg(orgId: string): Promise<OrgData | null> {
     all('availability_periods', orgId, '*', ['starts_on', 'id']),
     all('substitutions', orgId, '*', ['created_at', 'id']),
     all('substitution_reasons', orgId, 'substitution_id, reason', ['substitution_id']),
+    // Sem a migração a função não existe e o erro vira "não".
+    db().rpc('has_extra_functions').then(({ data }) => data === true),
   ]);
 
   const reasonByBlock = new Map(blockedReasons.map((r) => [r.unavailability_id, r.reason]));
@@ -252,6 +256,7 @@ export async function loadOrg(orgId: string): Promise<OrgData | null> {
       inviteCodeUpdatedAt: invites[0]?.updated_at ?? '',
       timeZone: orgRow.time_zone,
     },
+    extraFunctions: extra,
     users,
     songs,
     events,
