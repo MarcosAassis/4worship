@@ -73,7 +73,7 @@ function NewUnavailability({
           ? `Escolha datas a partir de ${formatIsoDatePtBr(min)}${max ? ` até ${formatIsoDatePtBr(max)}` : ''}.`
           : dates.some((d) => isLocked?.(d))
             ? 'O período de restrições dessa data está fechado. Fale com a liderança.'
-            : !fresh.length
+            : !fresh.length && !saving
               ? dates.length > 1 ? 'Essas datas já estão registradas.' : 'Essa data já está registrada.'
               : '';
 

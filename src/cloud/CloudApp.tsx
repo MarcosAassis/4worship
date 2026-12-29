@@ -175,11 +175,12 @@ function Cloud() {
   /** Grava o que falta e só então troca. A tela é desmontada antes: nada do anterior fica nela. */
   const openMinistry = async (id: string) => {
     setSwitching(true);
+    // O aviso antigo sai antes de gravar: um "Não salvo" desta gravação tem de continuar na tela.
+    window.clearTimeout(toastTimer.current);
+    setToast(null);
     try {
       await store.flushAll();
     } finally {
-      window.clearTimeout(toastTimer.current);
-      setToast(null);
       setOrgId(id);
       setSwitching(false);
     }
