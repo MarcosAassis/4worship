@@ -42,7 +42,7 @@ import { TERMS_VERSION } from '../config/legal';
 import { setErrorReportToken } from '../services/errorReport';
 import { DeleteAccountDialog } from './DeleteAccount';
 import { TermsGate, useTerms } from './TermsGate';
-import { GoogleLink } from './GoogleLink';
+import { IntegrationsCard } from './IntegrationsCard';
 import { DeviceSettings } from './DeviceSettings';
 import { InviteReport, inviteSummary } from './InviteReport';
 import { dateLocked, Periods } from './Periods';
@@ -137,7 +137,7 @@ function Cloud() {
   const [deletingAccount, setDeletingAccount] = useState(false);
   // Voltou do Google para terminar a exclusão desta conta.
   const resumeDelete = useRef(googleReturn?.deleteUserId);
-  // Voltou de "Conectar conta Google": as Configurações abrem com o resultado.
+  // Voltou de "Conectar conta Google": Meu perfil abre com o resultado.
   const [linkedGoogle, setLinkedGoogle] = useState(linkReturn);
   const [google, setGoogle] = useState(false);
   useEffect(() => void googleEnabled().then(setGoogle), []);
@@ -241,6 +241,16 @@ function Cloud() {
   const [editingSong, setEditingSong] = useState<Song | null>(null);
   const [isNewMusicianOpen, setIsNewMusicianOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  /** Pediram "Meu perfil": a tela da equipe abre a própria ficha. */
+  const [openOwn, setOpenOwn] = useState(false);
+  const openProfile = useCallback(() => {
+    setCurrentTab('musicians');
+    setOpenOwn(true);
+  }, []);
+  /** Trocou de ministério pela ficha: ela abre de novo no outro. */
+  const profileAfterSwitch = useRef<string | null>(null);
+  /** O resultado do Google já foi levado à tela: ao sair dela, some. */
+  const linkShown = useRef(false);
   const [billingReturn, setBillingReturn] = useState(urlBilling);
   const [suggesting, setSuggesting] = useState(false);
   const [emailLogs, setEmailLogs] = useState<EmailNotificationLog[]>([]);
@@ -259,6 +269,7 @@ function Cloud() {
     setIsNewSongOpen(false);
     setIsNewMusicianOpen(false);
     setIsSettingsOpen(false);
+    setOpenOwn(false);
     setEmailLogs([]);
     setReport(null);
     setSuggesting(false);
@@ -290,8 +301,23 @@ function Cloud() {
     if (billingReturn && loadedOrg) setIsSettingsOpen(true);
   }, [billingReturn, loadedOrg]);
   useEffect(() => {
-    if (linkedGoogle && linkedGoogle === userId && loadedOrg) setIsSettingsOpen(true);
+    if (!linkedGoogle || linkedGoogle !== userId || !loadedOrg || linkShown.current) return;
+    linkShown.current = true;
+    openProfile();
   }, [linkedGoogle, userId, loadedOrg]);
+  const forgetLinkResult = () => {
+    if (!linkShown.current) return;
+    linkShown.current = false;
+    setLinkedGoogle(undefined);
+  };
+  useEffect(() => {
+    if (currentTab !== 'musicians') forgetLinkResult();
+  }, [currentTab]);
+  useEffect(() => {
+    if (!loadedOrg || profileAfterSwitch.current !== loadedOrg) return;
+    profileAfterSwitch.current = null;
+    openProfile();
+  }, [loadedOrg]);
 
   const songs = useMemo(() => data?.songs.filter((s) => !s.archivedAt) ?? [], [data]);
 
@@ -307,6 +333,7 @@ function Cloud() {
 
   const logout = async () => {
     resumeDelete.current = undefined;
+    linkShown.current = false;
     setLinkedGoogle(undefined);
     await store.flushAll();
     // A conta que sai não continua recebendo aviso neste aparelho.
@@ -926,6 +953,7 @@ function Cloud() {
         theme={theme}
         onToggleTheme={() => handleChangeTheme(theme === 'dark' ? 'light' : 'dark')}
         onOpenSettings={() => setIsSettingsOpen(true)}
+        onOpenProfile={openProfile}
         onLeaveMinistry={() => setChoosing(true)}
         onLogout={logout}
         onQuitMinistry={() => void remote.leaveMinistry(org.id)}
@@ -1042,6 +1070,23 @@ function Cloud() {
             onNavigate={setCurrentTab}
             onOtherMinistry={() => setChoosing(true)}
             onLeaveMinistry={() => void remote.leaveMinistry(org.id)}
+            openOwn={openOwn}
+            onOwnOpened={() => setOpenOwn(false)}
+            onOwnClosed={forgetLinkResult}
+            ministries={ministryOptions}
+            onSelectMinistry={(id) => {
+              profileAfterSwitch.current = id;
+              void openMinistry(id);
+            }}
+            account={
+              <IntegrationsCard
+                key={session!.user.id}
+                userId={session!.user.id}
+                available={google}
+                returned={linkedGoogle === session!.user.id ? { error: linkError } : undefined}
+                flush={store.flushAll}
+              />
+            }
           />
         )}
 
@@ -1187,7 +1232,6 @@ function Cloud() {
           onClose={() => {
             setIsSettingsOpen(false);
             setBillingReturn(null);
-            setLinkedGoogle(undefined);
           }}
           activeOrg={org}
           canManageInvite={canManage}
@@ -1227,13 +1271,23 @@ function Cloud() {
             }
           />
           {canManage && <ImportSection onImport={importFile} />}
-          <GoogleLink
-            key={session!.user.id}
-            userId={session!.user.id}
-            available={google}
-            returned={linkedGoogle === session!.user.id ? { error: linkError } : undefined}
-            flush={store.flushAll}
-          />
+          {google && (
+            <p className="border-t border-slate-200 pt-5 text-xs text-slate-500">
+              Conta Google: conecte ou desconecte em{' '}
+              <button
+                type="button"
+                onClick={() => {
+                  setIsSettingsOpen(false);
+                  setBillingReturn(null);
+                  openProfile();
+                }}
+                className="min-h-11 font-bold text-indigo-700 underline"
+              >
+                Meu perfil
+              </button>
+              .
+            </p>
+          )}
           <section className="space-y-2 border-t border-slate-200 pt-5">
             <p className="text-sm font-bold text-slate-900">Sua conta</p>
             <p className="text-xs text-slate-500">Apaga os seus dados pessoais de todos os {say(type, 'ministérios')}.</p>

@@ -22,6 +22,7 @@ import { FunctionsDialog } from './FunctionsDialog';
 import { InviteCodeCard } from './InviteCodeCard';
 import { MemberProfile, ROLE_STYLES } from './MemberProfile';
 import { MinistryLogo } from './MinistryLogo';
+import type { MinistryOption } from './MinistrySwitcher';
 import { Sheet } from './Sheet';
 import { localIsoDate } from './UnavailabilityEditor';
 
@@ -49,6 +50,16 @@ interface MusiciansViewProps {
   onOtherMinistry?: () => void;
   /** Na nuvem: sair deste ministério. */
   onLeaveMinistry?: () => void;
+  /** Pediram "Meu perfil": abre a própria ficha e avisa que abriu. */
+  openOwn?: boolean;
+  onOwnOpened?: () => void;
+  /** Saiu da própria ficha (para a lista ou para a de outra pessoa). */
+  onOwnClosed?: () => void;
+  /** Na nuvem: integrações e conta, só na própria ficha. */
+  account?: React.ReactNode;
+  /** Na nuvem: os ministérios da conta, para trocar pela própria ficha. */
+  ministries?: MinistryOption[];
+  onSelectMinistry?: (id: string) => void;
 }
 
 const menuItem =
@@ -72,6 +83,12 @@ export const MusiciansView: React.FC<MusiciansViewProps> = ({
   today = localIsoDate(),
   onOtherMinistry,
   onLeaveMinistry,
+  openOwn,
+  onOwnOpened,
+  onOwnClosed,
+  account,
+  ministries,
+  onSelectMinistry,
 }) => {
   // Também as que alguém já tem gravadas, mesmo que não sejam do tipo do ministério.
   const functions = [...new Set([...useContext(FunctionOptions), ...musicians.flatMap((m) => m.instruments)])];
@@ -103,6 +120,19 @@ export const MusiciansView: React.FC<MusiciansViewProps> = ({
   const closeProfile = () => (window.history.state?.member ? window.history.back() : setProfileId(null));
   useEffect(() => {
     window.scrollTo(0, profileId ? 0 : listScroll.current);
+  }, [profileId]);
+  useEffect(() => {
+    if (!openOwn) return;
+    if (profileId !== currentUserId) openProfile(currentUserId);
+    onOwnOpened?.();
+  }, [openOwn]);
+  const wasOwn = useRef(false);
+  useEffect(() => {
+    if (profileId === currentUserId) wasOwn.current = true;
+    else if (wasOwn.current) {
+      wasOwn.current = false;
+      onOwnClosed?.();
+    }
   }, [profileId]);
 
   const find = (id: string | null) => musicians.find((m) => m.id === id);
@@ -152,6 +182,7 @@ export const MusiciansView: React.FC<MusiciansViewProps> = ({
           member={profile}
           events={events}
           today={today}
+          ministryName={activeOrg.name}
           onBack={closeProfile}
           canSeePrivate={canEditDates(profile)}
           onUpdate={onUpdateMusician}
@@ -160,6 +191,10 @@ export const MusiciansView: React.FC<MusiciansViewProps> = ({
           onChangeRole={onChangeRole && profile.hasAccount ? (role) => onChangeRole(profile, role) : undefined}
           onRemove={canRemove(profile) ? () => onDeleteMusician(profile.id) : undefined}
           onLeave={profile.id === currentUserId ? onLeaveMinistry : undefined}
+          account={profile.id === currentUserId ? account : undefined}
+          ministries={profile.id === currentUserId ? ministries : undefined}
+          activeMinistryId={activeOrg.id}
+          onSelectMinistry={onSelectMinistry}
         />
         {functionsDialog}
       </>

@@ -1,4 +1,5 @@
-// Janelas abertas pelo menu lateral: avisos, aniversariantes, metrônomo, indisponibilidades e perfil.
+// Janelas abertas pelo menu lateral: avisos, aniversariantes, metrônomo e indisponibilidades.
+// "Meu perfil" não é janela: abre a ficha da própria pessoa.
 import React, { useContext, useState } from 'react';
 import { Cake, CalendarOff, ChevronLeft, ChevronRight, CircleUser, Megaphone, Timer, Trash2 } from 'lucide-react';
 import { MinistryType, Notice } from '../types';
@@ -8,7 +9,6 @@ import { Avatar } from './Avatar';
 import { MinistryKind } from './functionOptions';
 import { Group, type GroupData } from './group';
 import { Metronome } from './Metronome';
-import { PersonExtras } from './PersonExtras';
 import { Sheet } from './Sheet';
 import { UnavailabilityEditor } from './UnavailabilityEditor';
 
@@ -27,7 +27,7 @@ export function groupTools(type: MinistryType, extras: boolean): Tool[] {
     ...(extras ? [{ id: 'birthdays', label: 'Aniversariantes', icon: Cake } as const] : []),
     ...(hasRepertoire(type) ? [{ id: 'metronome', label: 'Metrônomo', icon: Timer } as const] : []),
     { id: 'unavailability', label: 'Minhas indisponibilidades', icon: CalendarOff },
-    ...(extras ? [{ id: 'profile', label: 'Meu perfil', icon: CircleUser } as const] : []),
+    { id: 'profile', label: 'Meu perfil', icon: CircleUser },
   ];
 }
 
@@ -158,15 +158,6 @@ export const GroupSheet: React.FC<{ tool: Tool; onClose: () => void }> = ({ tool
       {tool.id === 'unavailability' && (
         <div className={body}>
           <UnavailabilityEditor user={group.me} onUpdate={group.updateMember} today={group.today} {...group.unavailability} />
-        </div>
-      )}
-      {tool.id === 'profile' && (
-        <div className={body}>
-          <div className="flex items-center gap-3">
-            <Avatar user={group.me} className="h-16 w-16 rounded-2xl bg-indigo-600 text-xl text-white" />
-            <p className="min-w-0 break-words text-sm font-extrabold text-slate-900">{group.me.name.replace(' (Você)', '')}</p>
-          </div>
-          <PersonExtras member={group.me} />
         </div>
       )}
     </Sheet>

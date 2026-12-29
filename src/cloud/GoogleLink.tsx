@@ -1,4 +1,4 @@
-// Conectar uma conta Google a quem já tem conta (Configurações).
+// Conectar uma conta Google a quem já tem conta (Meu perfil → Integrações e conta).
 import React, { useEffect, useRef, useState } from 'react';
 import { GoogleButton } from '../components/GoogleButton';
 import { errorMessage, linkGoogle, supabase } from './supabase';
@@ -20,6 +20,9 @@ interface Account {
 const field =
   'w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20';
 
+/** O que o resumo do cartão mostra; `hidden`: não há o que oferecer a esta conta. */
+export type GoogleStatus = 'hidden' | 'loading' | 'error' | 'connected' | 'disconnected';
+
 export const GoogleLink: React.FC<{
   userId: string;
   /** O projeto tem o login com Google ligado. */
@@ -28,7 +31,8 @@ export const GoogleLink: React.FC<{
   returned?: { error: string | null };
   /** Grava o que estiver pendente antes de sair da página. */
   flush: () => Promise<unknown>;
-}> = ({ userId, available, returned, flush }) => {
+  onStatus?: (status: GoogleStatus) => void;
+}> = ({ userId, available, returned, flush, onStatus }) => {
   const [account, setAccount] = useState<Account | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
@@ -70,7 +74,18 @@ export const GoogleLink: React.FC<{
 
   const google = account?.identities.filter((i) => i.provider === 'google') ?? [];
   // Sem o Google no projeto, só quem já está conectado vê a seção.
-  if (!available && !google.length && !returned) return null;
+  const hidden = !available && !google.length && !returned;
+  const status: GoogleStatus = hidden
+    ? 'hidden'
+    : loadError
+      ? 'error'
+      : !account
+        ? 'loading'
+        : google.length
+          ? 'connected'
+          : 'disconnected';
+  useEffect(() => onStatus?.(status), [status]);
+  if (hidden) return null;
 
   const connect = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -119,7 +134,7 @@ export const GoogleLink: React.FC<{
   };
 
   return (
-    <section ref={section} aria-label="Conta Google" className="space-y-2 border-t border-slate-200 pt-5">
+    <section ref={section} aria-label="Conta Google" className="space-y-2">
       <p className="text-sm font-bold text-slate-900">Conta Google</p>
 
       {!account && !loadError && <p className="text-xs text-slate-500">Carregando…</p>}

@@ -20,7 +20,7 @@ export const Privacy: React.FC = () => (
       <List
         items={[
           'Conta: nome, e-mail, telefone (opcional) e senha, guardada apenas em forma cifrada (hash) pelo serviço de login.',
-          'Se você usar “Entrar com Google” ou conectar uma conta Google em Configurações: recebemos do Google o seu nome, e-mail, se ele é verificado, um código que identifica a sua conta Google e o endereço da foto do Google. O serviço de login guarda esses dados (o e-mail do Google pode ser diferente do da sua conta); o app não usa nem mostra essa foto. O 4worship não recebe a sua senha do Google e não pede acesso a contatos, agenda ou arquivos. No seu aparelho, a sessão pode guardar o código de acesso temporário entregue pelo Google.',
+          'Se você usar “Entrar com Google” ou conectar uma conta Google em Meu perfil: recebemos do Google o seu nome, e-mail, se ele é verificado, um código que identifica a sua conta Google e o endereço da foto do Google. O serviço de login guarda esses dados (o e-mail do Google pode ser diferente do da sua conta); o app não usa nem mostra essa foto. O 4worship não recebe a sua senha do Google e não pede acesso a contatos, agenda ou arquivos. No seu aparelho, a sessão pode guardar o código de acesso temporário entregue pelo Google.',
           'Igreja e ministério: nome, igreja, cidade, imagem, fuso horário e código de convite.',
           'Equipe: nome, e-mail, telefone, foto, instrumentos e papel. A liderança pode cadastrar uma pessoa que ainda não tem conta.',
           'Foto de perfil, se você enviar: um quadrado pequeno, gerado no seu aparelho, sem os dados escondidos da foto original (como o local). Fica em armazenamento privado.',

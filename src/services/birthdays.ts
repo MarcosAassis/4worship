@@ -16,3 +16,6 @@ export const birthdaysIn = (users: User[], month: number) =>
   users
     .filter((u): u is User & { birthday: Birthday } => !u.removedAt && u.birthday?.month === month)
     .sort((a, b) => a.birthday.day - b.birthday.day || a.name.localeCompare(b.name, 'pt-BR'));
+
+/** Dia e mês curto, para a ficha: "12 mar". */
+export const birthdayShort = ({ day, month }: Birthday) => `${day} ${MONTHS[month - 1].slice(0, 3)}`;

@@ -102,6 +102,7 @@ export default function App() {
   const [editingSong, setEditingSong] = useState<Song | null>(null);
   const [isNewMusicianOpen, setIsNewMusicianOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [openOwn, setOpenOwn] = useState(false);
   const [suggesting, setSuggesting] = useState(false);
   const [theme, setTheme] = useState<AppTheme>(() => SessionStore.getTheme());
 
@@ -521,6 +522,10 @@ export default function App() {
         theme={theme}
         onToggleTheme={() => handleChangeTheme(theme === 'dark' ? 'light' : 'dark')}
         onOpenSettings={() => setIsSettingsOpen(true)}
+        onOpenProfile={() => {
+          setCurrentTab('musicians');
+          setOpenOwn(true);
+        }}
         onLeaveMinistry={handleLeaveMinistry}
         onLogout={handleLogout}
         pendingCount={pendingCount}
@@ -585,6 +590,8 @@ export default function App() {
             onRegenerateInvite={handleRegenerateInvite}
             onOpenSettings={() => setIsSettingsOpen(true)}
             onNavigate={setCurrentTab}
+            openOwn={openOwn}
+            onOwnOpened={() => setOpenOwn(false)}
           />
         )}
 

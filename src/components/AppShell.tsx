@@ -34,6 +34,8 @@ interface AppShellProps {
   theme: AppTheme;
   onToggleTheme: () => void;
   onOpenSettings: () => void;
+  /** "Meu perfil": abre a ficha da própria pessoa. */
+  onOpenProfile: () => void;
   onLeaveMinistry: () => void;
   onLogout: () => void;
   /** Sair deste ministério de vez (só na nuvem). */
@@ -82,6 +84,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   theme,
   onToggleTheme,
   onOpenSettings,
+  onOpenProfile,
   onLeaveMinistry,
   onLogout,
   onQuitMinistry,
@@ -101,6 +104,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   const group = useContext(Group);
   const tools = group ? groupTools(type, group.extras) : [];
   const [toolId, setToolId] = useState<ToolId | null>(null);
+  const openTool = (id: ToolId) => (id === 'profile' ? onOpenProfile() : setToolId(id));
   // Pode sumir com a janela aberta (o tipo mudou em outro aparelho).
   const tool = tools.find((t) => t.id === toolId);
   // A foto e o aviso mais recente vêm da mesma fonte das janelas.
@@ -327,7 +331,7 @@ export const AppShell: React.FC<AppShellProps> = ({
               >
                 {tools.some((t) => t.id === 'profile') && (
                   <button
-                    onClick={() => { setToolId('profile'); setUserMenuOpen(false); }}
+                    onClick={() => { onOpenProfile(); setUserMenuOpen(false); }}
                     className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs ${
                       isDark
                         ? 'text-white/70 hover:bg-white/5 hover:text-white'
@@ -461,7 +465,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           activeOrg={activeOrg}
           type={type}
           tools={tools}
-          onTool={setToolId}
+          onTool={openTool}
           ministries={ministries}
           onSelect={(id) => onSelectMinistry?.(id)}
           onOther={() => (onOtherMinistry ?? onLeaveMinistry)()}
