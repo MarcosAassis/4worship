@@ -836,6 +836,7 @@ function Cloud() {
         onOpenSettings={() => setIsSettingsOpen(true)}
         onLeaveMinistry={() => setChoosing(true)}
         onLogout={logout}
+        onQuitMinistry={() => void remote.leaveMinistry(org.id)}
         pendingCount={pendingCount}
         ministries={ministryOptions}
         onSelectMinistry={(id) => void openMinistry(id)}

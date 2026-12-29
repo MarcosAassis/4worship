@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   LayoutDashboard,
   CalendarDays,
@@ -10,12 +10,15 @@ import {
   Sun,
   Moon,
   ChevronsUpDown,
+  ChevronRight,
 } from 'lucide-react';
 import { AppTab, Organization, User } from '../types';
 import { hasRepertoire, ministryType, roleLabels, say } from '../services/ministry';
 import { AppTheme } from '../theme';
 import { MinistryLogo } from './MinistryLogo';
 import { MinistrySwitcher, type MinistryOption } from './MinistrySwitcher';
+import { SideMenu } from './SideMenu';
+import { ownsSwipe, swipeDirection, type Point } from '../services/swipe';
 import logoOnLight from '../assets/4worship-horizontal-clara.svg';
 import logoOnDark from '../assets/4worship-horizontal-escura.svg';
 
@@ -29,6 +32,8 @@ interface AppShellProps {
   onOpenSettings: () => void;
   onLeaveMinistry: () => void;
   onLogout: () => void;
+  /** Sair deste ministério de vez (só na nuvem). */
+  onQuitMinistry?: () => void;
   pendingCount?: number;
   /** Ministérios da conta; o seletor só aparece quando há mais de um. */
   ministries?: MinistryOption[];
@@ -75,6 +80,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   onOpenSettings,
   onLeaveMinistry,
   onLogout,
+  onQuitMinistry,
   pendingCount = 0,
   ministries = [],
   onSelectMinistry,
@@ -84,6 +90,8 @@ export const AppShell: React.FC<AppShellProps> = ({
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [switching, setSwitching] = useState(false);
   const canSwitch = ministries.length > 1;
+  const [menuOpen, setMenuOpen] = useState(false);
+  const swipeStart = useRef<Point | null>(null);
   const type = ministryType(activeOrg.type);
   const repertoire = hasRepertoire(type);
   const page =
@@ -195,7 +203,25 @@ export const AppShell: React.FC<AppShellProps> = ({
   );
 
   return (
-    <div className="flex min-h-screen bg-[#f6f5f2] text-slate-900">
+    <div
+      className="flex min-h-screen bg-[#f6f5f2] text-slate-900"
+      // No celular, arrastar para a direita abre o menu. Janelas abertas ficam fora deste bloco no DOM.
+      onTouchStart={(e) => {
+        const target = e.target as Element;
+        const usable =
+          e.touches.length === 1 &&
+          window.matchMedia('(max-width: 767px)').matches &&
+          e.currentTarget.contains(target) &&
+          !target.closest('dialog, [role="dialog"], .fixed.inset-0') &&
+          !ownsSwipe(target, e.currentTarget);
+        swipeStart.current = usable ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
+      }}
+      onTouchEnd={(e) => {
+        const end = { x: e.changedTouches[0].clientX, y: e.changedTouches[0].clientY };
+        if (swipeStart.current && swipeDirection(swipeStart.current, end) === 'right') setMenuOpen(true);
+        swipeStart.current = null;
+      }}
+    >
       {/* Desktop sidebar */}
       <aside
         className={`hidden md:flex md:w-[248px] md:flex-col md:fixed md:inset-y-0 ${
@@ -313,9 +339,9 @@ export const AppShell: React.FC<AppShellProps> = ({
         {/* Mobile top bar */}
         <header className="sticky top-0 z-30 flex items-center justify-between border-b border-slate-200/80 bg-[#f6f5f2]/90 px-4 py-3 backdrop-blur-md md:hidden">
           <button
-            onClick={() => (canSwitch ? setSwitching(true) : setCurrentTab('home'))}
-            aria-label={canSwitch ? `${say(type, 'Trocar de ministério')} (atual: ${activeOrg.name})` : undefined}
-            aria-haspopup={canSwitch ? 'dialog' : undefined}
+            onClick={() => setMenuOpen(true)}
+            aria-label={`Abrir menu (atual: ${activeOrg.name})`}
+            aria-haspopup="dialog"
             className="flex min-w-0 items-center gap-2.5"
           >
             <MinistryLogo org={activeOrg} size="sm" className="rounded-xl" />
@@ -325,7 +351,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                 <p className="mt-0.5 max-w-[180px] truncate text-[10px] text-slate-500">{activeOrg.churchName}</p>
               ) : null}
             </div>
-            {canSwitch && <ChevronsUpDown className="h-4 w-4 shrink-0 text-indigo-600" />}
+            <ChevronRight className="h-4 w-4 shrink-0 text-indigo-600" />
           </button>
           <div className="flex shrink-0 items-center gap-1.5">
             <button
@@ -384,6 +410,21 @@ export const AppShell: React.FC<AppShellProps> = ({
           {children}
         </main>
       </div>
+
+      {menuOpen && (
+        <SideMenu
+          user={currentUser}
+          activeOrg={activeOrg}
+          type={type}
+          ministries={ministries}
+          onSelect={(id) => onSelectMinistry?.(id)}
+          onOther={() => (onOtherMinistry ?? onLeaveMinistry)()}
+          onSettings={onOpenSettings}
+          onQuit={onQuitMinistry}
+          onLogout={onLogout}
+          onClose={() => setMenuOpen(false)}
+        />
+      )}
 
       {switching && (
         <MinistrySwitcher
