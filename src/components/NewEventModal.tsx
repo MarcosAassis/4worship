@@ -1,8 +1,11 @@
 import React, { useState } from 'react';
 import { newId } from '../services/ids';
 import { todayIso } from '../services/songUpdates';
-import { X, Calendar, Clock, MapPin, UserCheck, Plus } from 'lucide-react';
+import { X, Calendar, Plus, Users } from 'lucide-react';
 import { WorshipEvent, User } from '../types';
+import { choiceMembers, type Choice } from '../services/roster';
+import { MemberPicker } from './MemberPicker';
+import { memberIds } from './AddMembers';
 
 interface NewEventModalProps {
   onClose: () => void;
@@ -10,6 +13,9 @@ interface NewEventModalProps {
   currentUser: User;
   allUsers: User[];
   organizationId: string;
+  allEvents: WorshipEvent[];
+  /** Na nuvem: hoje no fuso da igreja. */
+  today?: string;
 }
 
 /** Próximo domingo depois de hoje, no fuso do aparelho. */
@@ -25,6 +31,8 @@ export const NewEventModal: React.FC<NewEventModalProps> = ({
   currentUser,
   allUsers,
   organizationId,
+  allEvents,
+  today,
 }) => {
   const [title, setTitle] = useState('Culto de Domingo - Noite');
   const [date, setDate] = useState(nextSunday);
@@ -35,11 +43,34 @@ export const NewEventModal: React.FC<NewEventModalProps> = ({
   const [generalNotes, setGeneralNotes] = useState('Passagem de som às 17h30. Vestimenta preto e azul.');
 
   const [saving, setSaving] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const [chosen, setChosen] = useState<Choice[]>([]);
+
+  const draft: WorshipEvent = {
+    id: '',
+    organizationId,
+    title,
+    date,
+    time,
+    endTime: endTime || undefined,
+    location,
+    leaderId,
+    leaderName: '',
+    status: 'DRAFT',
+    members: [],
+    setlist: [],
+    createdAt: '',
+  };
+  const incomplete = chosen.some((c) => c.instruments.some((i) => !i));
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim() || !date || !time) {
       alert('Preencha os campos obrigatórios.');
+      return;
+    }
+    if (incomplete) {
+      setPicking(true);
       return;
     }
 
@@ -57,7 +88,7 @@ export const NewEventModal: React.FC<NewEventModalProps> = ({
       leaderName: leader.name,
       status: 'DRAFT',
       generalNotes,
-      members: [],
+      members: choiceMembers(chosen, allUsers, draft, memberIds),
       setlist: [],
       createdAt: new Date().toISOString(),
     };
@@ -70,7 +101,7 @@ export const NewEventModal: React.FC<NewEventModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-xs overflow-y-auto">
-      <div className="bg-white border border-slate-200 rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden my-auto flex flex-col">
+      <div className="bg-white border border-slate-200 rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden my-auto flex max-h-[92vh] flex-col">
         
         {/* Header */}
         <div className="bg-slate-50/90 px-5 py-4 border-b border-slate-200 flex items-center justify-between flex-shrink-0">
@@ -176,6 +207,36 @@ export const NewEventModal: React.FC<NewEventModalProps> = ({
             />
           </div>
 
+          <section aria-label="Equipe" className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
+            <button
+              type="button"
+              aria-expanded={picking}
+              onClick={() => setPicking(!picking)}
+              className="flex w-full items-center justify-between gap-2 font-bold text-slate-800"
+            >
+              <span className="flex items-center gap-1.5">
+                <Users className="h-4 w-4 text-indigo-600" />
+                Equipe {chosen.length ? `(${chosen.length} ${chosen.length === 1 ? 'marcada' : 'marcadas'})` : '(opcional)'}
+              </span>
+              <span className="text-indigo-700">{picking ? 'Ocultar' : 'Escolher pessoas'}</span>
+            </button>
+            {picking && (
+              <MemberPicker
+                users={allUsers}
+                event={draft}
+                events={allEvents}
+                today={today ?? todayIso()}
+                chosen={chosen}
+                onChange={setChosen}
+              />
+            )}
+            {incomplete && (
+              <p role="alert" className="font-semibold text-amber-800">
+                Escolha a função de cada pessoa marcada.
+              </p>
+            )}
+          </section>
+
           {/* Footer */}
           <div className="pt-3 border-t border-slate-200 flex items-center justify-end space-x-2.5">
             <button
@@ -187,11 +248,11 @@ export const NewEventModal: React.FC<NewEventModalProps> = ({
             </button>
             <button
               type="submit"
-              disabled={saving}
+              disabled={saving || incomplete}
               className="flex items-center space-x-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-4 py-2 rounded-xl shadow-xs transition touch-manipulation active:scale-95"
             >
               <Plus className="w-4 h-4" />
-              <span>Criar Escala</span>
+              <span>{chosen.length ? `Criar com ${chosen.length} ${chosen.length === 1 ? 'pessoa' : 'pessoas'}` : 'Criar Escala'}</span>
             </button>
           </div>
 

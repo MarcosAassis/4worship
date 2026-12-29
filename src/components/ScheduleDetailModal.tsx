@@ -1,28 +1,21 @@
 import React, { useState } from 'react';
-import { newId } from '../services/ids';
 import { 
   X, 
-  Plus, 
-  Trash2, 
   Send, 
   Music, 
   Users, 
   Calendar, 
   Clock, 
   MapPin, 
-  AlertTriangle, 
-  CheckCircle2, 
-  Clock3, 
-  XCircle, 
   Info,
-  ExternalLink,
-  Sparkles,
-  Phone,
-  MessageSquare
+  Sparkles
 } from 'lucide-react';
-import { WorshipEvent, User, Song, InstrumentType, AttendanceStatus, ScheduleMember, AvailabilityPeriod } from '../types';
+import { WorshipEvent, User, Song, ScheduleMember, AvailabilityPeriod } from '../types';
 import { formatDate } from '../services/dates';
+import { todayIso } from '../services/songUpdates';
 import { SetlistEditor } from './SetlistEditor';
+import { AddMembers } from './AddMembers';
+import { RosterList } from './RosterList';
 import { AutoScheduleModal } from './AutoScheduleModal';
 import { canSuggestFor } from '../services/autoSchedule';
 
@@ -53,22 +46,9 @@ interface ScheduleDetailModalProps {
   periods?: AvailabilityPeriod[];
   /** Fuso em que o culto começa. */
   timeZone?: string;
+  /** Na nuvem: linhas da escala com pedido de substituição em aberto. */
+  openRequests?: Set<string>;
 }
-
-const AVAILABLE_INSTRUMENTS: InstrumentType[] = [
-  'Vocal Líder',
-  'Backing Vocal',
-  'Violão',
-  'Guitarra',
-  'Teclado / Piano',
-  'Baixo',
-  'Bateria',
-  'Percussão',
-  'Saxofone',
-  'Mesa de Som (Áudio)',
-  'Transmissão / Live',
-  'Projeção / Mídia'
-];
 
 export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
   event,
@@ -90,6 +70,7 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
   started = false,
   periods,
   timeZone,
+  openRequests,
 }) => {
   const [activeTab, setActiveTab] = useState<'members' | 'setlist' | 'info'>('members');
   
@@ -101,125 +82,9 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
   const [declining, setDeclining] = useState<string | null>(null);
   const [reason, setReason] = useState('');
 
-  // New member form state
-  const [selectedUserId, setSelectedUserId] = useState<string>(allUsers[0]?.id || '');
-  const [selectedInstrument, setSelectedInstrument] = useState<InstrumentType>('Vocal Líder');
-
   const [suggesting, setSuggesting] = useState(false);
   // Sugestão só para rascunho que ainda não começou.
   const canSuggest = !readOnly && canSuggestFor(currentEvent, timeZone);
-
-  // Conflict Validator Helper
-  const checkUserConflict = (userId: string, currentEventId: string, eventDate: string, eventTime: string) => {
-    const user = allUsers.find(u => u.id === userId);
-    if (!user) return null;
-
-    // 1. Check blocked dates
-    if (user.blockedDates && user.blockedDates.includes(eventDate)) {
-      return {
-        type: 'BLOCKED_DATE',
-        message: `${user.name} bloqueou esta data (${eventDate}) por motivo pessoal.`,
-      };
-    }
-
-    // 2. Check overlapping events
-    const overlapping = allEvents.find(e => 
-      e.id !== currentEventId &&
-      e.date === eventDate &&
-      e.time === eventTime &&
-      e.members.some(m => m.userId === userId)
-    );
-
-    if (overlapping) {
-      return {
-        type: 'DOUBLE_BOOKING',
-        message: `${user.name} já está escalado(a) no evento "${overlapping.title}" no mesmo horário!`,
-      };
-    }
-
-    // 3. Check weekly availability
-    const dateObj = new Date(`${eventDate}T00:00:00`);
-    const dayOfWeekIdx = dateObj.getDay();
-    let weeklyKey = '';
-    if (dayOfWeekIdx === 0) {
-      weeklyKey = eventTime.startsWith('0') || parseInt(eventTime.split(':')[0]) < 13 
-        ? 'DOMINGO_MANHA' 
-        : 'DOMINGO_NOITE';
-    } else weeklyKey = ['', '', 'TERCA', 'QUARTA', 'QUINTA', 'SEXTA', 'SABADO'][dayOfWeekIdx];
-
-    const avail = user.weeklyAvailability?.find(a => a.day === weeklyKey);
-    if (avail && avail.available === false) {
-      return {
-        type: 'UNAVAILABLE',
-        message: `${user.name} declarou indisponibilidade semanal para este período (${avail.notes || 'Indisponível'}).`,
-      };
-    }
-
-    return null;
-  };
-
-  const currentSelectionConflict = checkUserConflict(
-    selectedUserId,
-    currentEvent.id,
-    currentEvent.date,
-    currentEvent.time
-  );
-
-  // Add Member
-  const handleAddMember = () => {
-    const user = allUsers.find(u => u.id === selectedUserId);
-    if (!user) return;
-
-    const alreadyInScale = currentEvent.members.some(m => m.userId === user.id && m.instrument === selectedInstrument);
-    if (alreadyInScale) {
-      alert('Este músico já foi adicionado para esta mesma função.');
-      return;
-    }
-
-    const newMember: ScheduleMember = {
-      id: newId('mem'),
-      userId: user.id,
-      user: user,
-      instrument: selectedInstrument,
-      status: 'PENDING',
-      token: `tok_${user.id.substring(0, 5)}_${Math.random().toString(36).substring(2, 9)}`,
-    };
-
-    const updated = {
-      ...currentEvent,
-      members: [...currentEvent.members, newMember],
-    };
-    onSaveEvent(updated);
-  };
-
-  // Remove Member
-  const handleRemoveMember = (memberId: string) => {
-    const updated = {
-      ...currentEvent,
-      members: currentEvent.members.filter(m => m.id !== memberId),
-    };
-    onSaveEvent(updated);
-  };
-
-  // Change Member Status manually
-  const handleChangeMemberStatus = (memberId: string, newStatus: AttendanceStatus) => {
-    const updated = {
-      ...currentEvent,
-      members: currentEvent.members.map(m => {
-        if (m.id === memberId) {
-          return {
-            ...m,
-            status: newStatus,
-            respondedAt: new Date().toISOString(),
-            // Quem avisou que não vai não tem falta.
-            noShowAt: newStatus === 'DECLINED' ? undefined : m.noShowAt,
-          };
-        }
-        return m;
-      }),
-    };
-    onSaveEvent(updated);
-  };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-900/60 backdrop-blur-xs overflow-y-auto">
@@ -408,203 +273,27 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
                 </button>
               )}
 
-              {/* Add Member Card */}
-              <div hidden={readOnly} className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3 shadow-xs">
-                <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center space-x-1.5">
-                  <Plus className="w-4 h-4 text-indigo-600" />
-                  <span>Escalar Voluntário / Músico</span>
-                </h4>
+              {!readOnly && (
+                <AddMembers
+                  event={currentEvent}
+                  events={allEvents}
+                  users={allUsers}
+                  today={today ?? todayIso()}
+                  onAdd={(members) => onSaveEvent({ ...currentEvent, members: [...currentEvent.members, ...members] })}
+                />
+              )}
 
-                <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
-                  
-                  {/* Select Musician */}
-                  <div className="sm:col-span-5">
-                    <label className="block text-xs font-semibold text-slate-600 mb-1">
-                      Músico / Voluntário
-                    </label>
-                    <select
-                      value={selectedUserId}
-                      onChange={(e) => setSelectedUserId(e.target.value)}
-                      className="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
-                    >
-                      {allUsers.map(user => {
-                        const conflict = checkUserConflict(user.id, currentEvent.id, currentEvent.date, currentEvent.time);
-                        return (
-                          <option key={user.id} value={user.id}>
-                            {user.name}{user.instruments.length > 0 ? ` (${user.instruments.join(', ')})` : ''} {conflict ? '⚠️ [Indisponível/Conflito]' : ''}
-                          </option>
-                        );
-                      })}
-                    </select>
-                  </div>
-
-                  {/* Select Instrument/Role */}
-                  <div className="sm:col-span-4">
-                    <label className="block text-xs font-semibold text-slate-600 mb-1">
-                      Função no Culto
-                    </label>
-                    <select
-                      value={selectedInstrument}
-                      onChange={(e) => setSelectedInstrument(e.target.value as InstrumentType)}
-                      className="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
-                    >
-                      {AVAILABLE_INSTRUMENTS.map(inst => (
-                        <option key={inst} value={inst}>
-                          {inst}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  {/* Add Button */}
-                  <div className="sm:col-span-3">
-                    <button
-                      onClick={handleAddMember}
-                      className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-4 py-2 rounded-lg text-xs transition flex items-center justify-center space-x-1.5 shadow-xs touch-manipulation active:scale-95"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      <span>Adicionar à Escala</span>
-                    </button>
-                  </div>
-
-                </div>
-
-                {/* Real-time Conflict Alert Box if user has conflict */}
-                {currentSelectionConflict && (
-                  <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-900 flex items-start space-x-2.5">
-                    <AlertTriangle className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
-                    <div>
-                      <strong className="font-bold">Aviso de Indisponibilidade:</strong>
-                      <p className="mt-0.5 text-slate-700">{currentSelectionConflict.message}</p>
-                    </div>
-                  </div>
-                )}
-
-              </div>
-
-              {/* Scaled Members Table */}
-              <div className="space-y-2">
-                <h4 className="text-xs font-bold text-slate-600 uppercase tracking-wider">
-                  Equipe Escalada ({currentEvent.members.length})
-                </h4>
-
-                <div className="border border-slate-200 rounded-xl overflow-x-auto shadow-xs">
-                  <table className="w-full text-left text-xs">
-                    <thead className="bg-slate-50 text-slate-700 border-b border-slate-200 font-semibold">
-                      <tr>
-                        <th className="p-3">Voluntário</th>
-                        <th className="p-3">Função</th>
-                        <th className="p-3">Status de Presença</th>
-                        <th className="p-3">Contato</th>
-                        {!readOnly && <th className="p-3 text-right">Ações</th>}
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100 bg-white">
-                      {currentEvent.members.map((member) => {
-                        const conflict = checkUserConflict(member.userId, currentEvent.id, currentEvent.date, currentEvent.time);
-                        const cleanPhone = member.user.phone ? member.user.phone.replace(/\D/g, '') : '';
-
-                        return (
-                          <tr key={member.id} className="hover:bg-slate-50/80 transition">
-                            
-                            {/* Member Name */}
-                            <td className="p-3 font-semibold text-slate-900">
-                              <div className="flex items-center space-x-2">
-                                <div className="w-7 h-7 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold text-[11px]">
-                                  {member.user.name.split(' ').map(n => n[0]).slice(0, 2).join('')}
-                                </div>
-                                <div>
-                                  <div className="text-xs font-bold text-slate-900">{member.user.name}</div>
-                                  <div className="text-[11px] text-slate-500">{member.user.email}</div>
-                                </div>
-                              </div>
-                              {member.status === 'DECLINED' && member.declineReason &&
-                                (!readOnly || member.userId === currentUserId) && (
-                                  <p className="mt-1 max-w-[220px] break-words text-[11px] font-medium text-rose-700">
-                                    Motivo: {member.declineReason}
-                                  </p>
-                                )}
-                              {memberExtras?.(member)}
-                              {conflict && (
-                                <span className="inline-block mt-1 text-[10px] text-amber-800 bg-amber-50 border border-amber-200 px-1.5 py-0.2 rounded">
-                                  ⚠️ Conflito de agenda
-                                </span>
-                              )}
-                            </td>
-
-                            {/* Instrument */}
-                            <td className="p-3">
-                              <span className="bg-slate-100 text-slate-800 font-semibold px-2 py-1 rounded-md text-xs border border-slate-200">
-                                {member.instrument}
-                              </span>
-                            </td>
-
-                            {/* Status Dropdown */}
-                            <td className="p-3">
-                              <select
-                                disabled={readOnly}
-                                value={member.status}
-                                onChange={(e) => handleChangeMemberStatus(member.id, e.target.value as AttendanceStatus)}
-                                className={`text-xs font-bold px-2 py-1 rounded-lg border focus:outline-none ${
-                                  member.status === 'CONFIRMED'
-                                    ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                                    : member.status === 'DECLINED'
-                                    ? 'bg-rose-50 text-rose-800 border-rose-200'
-                                    : 'bg-amber-50 text-amber-800 border-amber-200'
-                                }`}
-                              >
-                                <option value="CONFIRMED">✅ Confirmado</option>
-                                <option value="PENDING">⏳ Pendente</option>
-                                <option value="DECLINED">❌ Não Pode Ir</option>
-                              </select>
-                            </td>
-
-                            {/* WhatsApp link */}
-                            <td className="p-3">
-                              {cleanPhone ? (
-                                <a
-                                  href={`https://wa.me/${cleanPhone}`}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  className="inline-flex items-center space-x-1 text-emerald-700 hover:text-emerald-800 font-semibold bg-emerald-50 px-2 py-1 rounded-md text-xs border border-emerald-200"
-                                >
-                                  <span>WhatsApp</span>
-                                  <ExternalLink className="w-3 h-3" />
-                                </a>
-                              ) : (
-                                <span className="text-slate-400">-</span>
-                              )}
-                            </td>
-
-                            {/* Actions */}
-                            <td hidden={readOnly} className="p-3 text-right">
-                              <div className="flex items-center justify-end space-x-2">
-                                <button
-                                  hidden={Boolean(member.user.removedAt)}
-                                  onClick={() => onSimulateRsvp(currentEvent, member.token)}
-                                  className="bg-white hover:bg-slate-50 text-indigo-700 px-2.5 py-1 rounded-lg text-xs font-semibold border border-slate-200 shadow-xs transition"
-                                  title="Abrir o convite como este voluntário veria"
-                                >
-                                  Ver convite
-                                </button>
-                                <button
-                                  onClick={() => handleRemoveMember(member.id)}
-                                  className="text-slate-400 hover:text-rose-600 p-1 rounded hover:bg-rose-50 transition"
-                                  title="Remover da escala"
-                                >
-                                  <Trash2 className="w-4 h-4" />
-                                </button>
-                              </div>
-                            </td>
-
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-
-              </div>
+              <RosterList
+                event={currentEvent}
+                events={allEvents}
+                users={allUsers}
+                readOnly={readOnly}
+                currentUserId={currentUserId}
+                onChange={(members) => onSaveEvent({ ...currentEvent, members })}
+                onPreviewInvite={(member) => onSimulateRsvp(currentEvent, member.token)}
+                memberExtras={memberExtras}
+                openRequests={openRequests}
+              />
 
             </div>
           )}

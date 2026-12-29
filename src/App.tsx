@@ -589,6 +589,7 @@ export default function App() {
           onSave={handleCreateEvent}
           currentUser={currentUser}
           allUsers={orgUsers}
+          allEvents={orgEvents}
           organizationId={activeOrg.id}
         />
       )}

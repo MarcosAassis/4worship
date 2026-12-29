@@ -1,0 +1,61 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import type { InstrumentType, ScheduleMember, User, WorshipEvent } from '../types';
+import { choiceMembers, defaultInstrument, servingSummary, unavailability } from './roster';
+
+const user = (id: string, extra: Partial<User> = {}): User => ({
+  id, name: id, email: '', phone: '', role: 'MUSICIAN', organizationId: 'o', instruments: ['Violão'],
+  weeklyAvailability: [], blockedDates: [], createdAt: '', ...extra,
+});
+const line = (userId: string, instrument: InstrumentType = 'Violão', extra: Partial<ScheduleMember> = {}): ScheduleMember => ({
+  id: `${userId}-${instrument}`, userId, user: user(userId), instrument, status: 'PENDING', token: 't', ...extra,
+});
+const event = (id: string, date: string, members: ScheduleMember[] = [], extra: Partial<WorshipEvent> = {}): WorshipEvent => ({
+  id, organizationId: 'o', title: id, date, time: '19:00', location: '', leaderId: '', leaderName: '',
+  status: 'PUBLISHED', members, setlist: [], createdAt: '', ...extra,
+});
+let n = 0;
+const ids = () => ({ id: `n${(n += 1)}`, token: 't' });
+
+test('histórico: ignora recusa, falta, rascunho passado e o próprio culto', () => {
+  const events = [
+    event('a', '2026-12-20', [line('ana')]),
+    event('b', '2026-12-13', [line('ana', 'Violão', { status: 'DECLINED' })]),
+    event('c', '2026-12-06', [line('ana', 'Violão', { noShowAt: 'x' })]),
+    event('d', '2026-12-27', [line('ana')], { status: 'DRAFT' }),
+    event('velha', '2026-01-01', [line('ana')]),
+    event('f', '2027-01-10', [line('ana')], { status: 'DRAFT' }),
+    event('atual', '2027-01-03', [line('ana')]),
+  ];
+  assert.deepEqual(servingSummary('ana', events, '2026-12-29', 'atual'), { count: 1, last: '2026-12-20', next: '2027-01-10' });
+});
+
+test('indisponibilidade: data bloqueada com motivo, semana e mesmo horário', () => {
+  const target = event('t', '2027-01-03');
+  const blocked = user('ana', { blockedDates: ['2027-01-03'], blockedReasons: { '2027-01-03': 'Viagem' } });
+  assert.deepEqual(unavailability(blocked, target, []), { text: 'marcou que não pode nesta data', detail: 'Viagem' });
+  const weekly = user('bia', { weeklyAvailability: [{ day: 'DOMINGO_NOITE', available: false, notes: 'Plantão' }] });
+  assert.equal(unavailability(weekly, target, [])?.detail, 'Plantão');
+  const other = event('Ensaio', '2027-01-03', [line('caio')], { time: '18:00' });
+  assert.match(unavailability(user('caio'), target, [other])!.text, /mesmo horário/);
+  // Já estar neste culto não é indisponibilidade.
+  assert.equal(unavailability(user('ana'), event('t', '2027-01-03', [line('ana')]), []), null);
+});
+
+test('função sugerida e linhas novas sem repetir', () => {
+  const ana = user('ana', { instruments: ['Violão', 'Backing Vocal'] });
+  assert.equal(defaultInstrument(ana, [], []), 'Violão');
+  assert.equal(defaultInstrument(ana, [], ['Backing Vocal']), 'Backing Vocal');
+  assert.equal(defaultInstrument(ana, ['Violão'], []), 'Backing Vocal');
+  assert.equal(defaultInstrument(user('x', { instruments: [] }), [], []), '');
+  assert.equal(defaultInstrument(user('x', { instruments: [] }), [], ['Bateria']), 'Bateria');
+
+  const target = event('t', '2027-01-03', [line('ana', 'Violão', { status: 'CONFIRMED' })]);
+  const added = choiceMembers(
+    [{ userId: 'ana', instruments: ['Violão', 'Backing Vocal', 'Backing Vocal', ''] }, { userId: 'saiu', instruments: ['Baixo'] }],
+    [ana],
+    target,
+    ids,
+  );
+  assert.deepEqual(added.map((m) => [m.userId, m.instrument, m.status]), [['ana', 'Backing Vocal', 'PENDING']]);
+});

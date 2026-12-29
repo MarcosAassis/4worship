@@ -909,6 +909,7 @@ function Cloud() {
           started={hasStarted(detail, org.timeZone)}
           periods={data.periods}
           timeZone={org.timeZone}
+          openRequests={new Set(data.substitutions.filter(isOpen).map((s) => s.eventMemberId))}
         />
       )}
 
@@ -968,6 +969,8 @@ function Cloud() {
           }}
           currentUser={me}
           allUsers={team}
+          allEvents={events}
+          today={today}
           organizationId={org.id}
         />
       )}
