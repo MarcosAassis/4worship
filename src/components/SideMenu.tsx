@@ -82,7 +82,7 @@ export const SideMenu: React.FC<SideMenuProps> = ({
     >
       <div className="shrink-0 border-b border-slate-200 bg-slate-50 px-4 pb-4 pt-[calc(1rem+env(safe-area-inset-top))]">
         <div className="flex items-start gap-3">
-          <span aria-hidden className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-indigo-100 text-sm font-bold text-indigo-700">
+          <span aria-hidden className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-sm font-bold text-white">
             {name.split(' ').filter(Boolean).map((part) => part[0]).slice(0, 2).join('').toUpperCase()}
           </span>
           <div className="min-w-0 flex-1">
