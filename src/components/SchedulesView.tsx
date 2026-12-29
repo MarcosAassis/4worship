@@ -260,8 +260,14 @@ export const SchedulesView: React.FC<SchedulesViewProps> = ({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                  {/* Só iniciais (foto de endereço externo rastrearia quem abre a lista). Acima do
+                      botão que cobre o cartão, para a dica de cada bolinha aparecer. */}
                   {team.length > 0 && (
-                    <ul aria-label="Equipe" className="flex -space-x-1.5">
+                    <ul
+                      aria-label="Equipe"
+                      onClick={() => onSelectEvent(evt)}
+                      className="relative z-10 flex cursor-pointer -space-x-1.5"
+                    >
                       {team.slice(0, 6).map(({ user, roles, status }) => {
                         const label = `${user.name}, ${roles}: ${
                           status === 'CONFIRMED' ? 'confirmado' : status === 'DECLINED' ? 'recusou' : 'pendente'
@@ -271,7 +277,7 @@ export const SchedulesView: React.FC<SchedulesViewProps> = ({
                             key={user.id}
                             title={label}
                             aria-label={label}
-                            className={`flex h-8 w-8 items-center justify-center overflow-hidden rounded-full border-2 bg-indigo-600 text-[10px] font-bold text-white ${
+                            className={`flex h-8 w-8 items-center justify-center rounded-full border-2 bg-indigo-600 text-[10px] font-bold text-white ${
                               status === 'CONFIRMED'
                                 ? 'border-emerald-500'
                                 : status === 'DECLINED'
@@ -279,11 +285,7 @@ export const SchedulesView: React.FC<SchedulesViewProps> = ({
                                   : 'border-amber-400'
                             }`}
                           >
-                            {user.avatarUrl ? (
-                              <img src={user.avatarUrl} alt="" referrerPolicy="no-referrer" className="h-full w-full object-cover" />
-                            ) : (
-                              initials(user.name)
-                            )}
+                            {initials(user.name)}
                           </li>
                         );
                       })}

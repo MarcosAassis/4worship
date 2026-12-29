@@ -10,7 +10,15 @@ import type {
   WorshipEvent,
 } from '../types';
 import { safeCoverUrl } from '../services/songMedia';
-import { diffEvent, diffMember, eventColumns, rosterColumns, setlistColumns } from './diff';
+import {
+  diffEvent,
+  diffMember,
+  eventColumns,
+  rosterColumns,
+  setlistColumns,
+  setlistOrderChange,
+  type ListDiff,
+} from './diff';
 import { supabase } from './supabase';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -343,14 +351,41 @@ async function insertRows(event: WorshipEvent, members: WorshipEvent['members'],
   }
 }
 
+/**
+ * Grava entrada, saída e ordem das músicas de uma vez. Devolve o que ainda falta gravar:
+ * antes da migração 000900, tudo.
+ */
+async function saveSetlist(prev: WorshipEvent, next: WorshipEvent, changes: ListDiff<WorshipEvent['setlist'][number]>) {
+  const order = setlistOrderChange(prev, next);
+  if (!order) return changes;
+  const { error } = await db().rpc('save_setlist', {
+    p_event_id: next.id,
+    p_expected: order.expected,
+    p_order: order.order,
+    p_new: order.added,
+  });
+  // PGRST202: a API não conhece a função.
+  if (error?.code === 'PGRST202') return changes;
+  if (error) throw error;
+  return {
+    added: [],
+    removed: [],
+    changed: changes.changed
+      .map(({ id, patch: { position: _position, ...patch } }) => ({ id, patch }))
+      .filter((item) => Object.keys(item.patch).length),
+  };
+}
+
 export async function saveEventChanges(prev: WorshipEvent, next: WorshipEvent) {
   const changes = diffEvent(prev, next);
+  // Primeiro a ordem: se a lista mudou em outro aparelho, nada desta edição é gravado.
+  const setlist = await saveSetlist(prev, next, changes.setlist);
   if (changes.event) {
     await mustAffect(db().from('events').update(changes.event).eq('id', next.id).select('id'));
   }
   for (const [table, list] of [
     ['event_members', changes.members],
-    ['setlist_songs', changes.setlist],
+    ['setlist_songs', setlist],
   ] as const) {
     for (const item of list.removed) {
       await mustAffect(db().from(table).delete().eq('id', item.id).select('id'));
@@ -359,7 +394,7 @@ export async function saveEventChanges(prev: WorshipEvent, next: WorshipEvent) {
       await mustAffect(db().from(table).update(item.patch).eq('id', item.id).select('id'));
     }
   }
-  await insertRows(next, changes.members.added, changes.setlist.added);
+  await insertRows(next, changes.members.added, setlist.added);
 }
 
 export const deleteEvent = (id: string) => mustAffect(db().from('events').delete().eq('id', id).select('id'));

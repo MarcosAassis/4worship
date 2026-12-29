@@ -27,7 +27,7 @@ No menu **SQL Editor**, abra uma consulta nova. Faça isto com cada arquivo, **n
 9. `supabase/migrations/20261228000800_periodos_de_cobranca.sql`
 10. `supabase/migrations/20261228000900_capa_e_duracao.sql`
 
-**Já rodou até o 9 (000800)?** Rode só o 10 (000900). Ele só acrescenta a capa e a duração das músicas e pode ser rodado de novo. Enquanto não rodar, o app funciona, sem guardar essas duas informações.
+**Já rodou até o 9 (000800)?** Rode só o 10 (000900). Ele acrescenta a capa e a duração das músicas e a gravação segura da ordem do culto, e pode ser rodado de novo. Enquanto não rodar, o app funciona, sem guardar capa e duração e sem a proteção contra duas pessoas mudando a ordem ao mesmo tempo.
 
 **Já rodou até o 8 (000700)?** Rode só o 9 (000800). Ele não apaga registros, pode ser rodado de novo e não liga cobrança nenhuma. Se algum dia rodar o 8 de novo, rode o 9 em seguida.
 

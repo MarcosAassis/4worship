@@ -69,6 +69,7 @@ export const Privacy: React.FC = () => (
           'Stripe, só para quem assina: processa o pagamento (recebe o nome do ministério, o e-mail de quem contrata, códigos internos da igreja e da conta e os dados de pagamento informados na página dele).',
           'Serviços de notificação do navegador (Google, Apple, Mozilla ou Microsoft), se você ativar os avisos.',
           'Google Fonts: ao abrir o app, o navegador baixa as letras e informa o seu endereço IP ao Google.',
+          'Spotify, capas dos álbuns: as imagens do repertório e das escalas são carregadas direto dos servidores do Spotify, que recebe o seu endereço IP. Guardamos só o endereço da imagem.',
           'Spotify e YouTube: recebem o texto da busca de músicas; ao tocar um vídeo ou abrir um link (inclusive Cifra Club e WhatsApp), vale a política de cada um.',
         ]}
       />

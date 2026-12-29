@@ -82,6 +82,27 @@ export function diffEvent(prev: WorshipEvent, next: WorshipEvent) {
   };
 }
 
+/**
+ * Quando entra, sai ou muda de lugar uma música: o que mandar para a função save_setlist.
+ * null quando a lista é a mesma e só os campos mudaram.
+ */
+export function setlistOrderChange(prev: WorshipEvent, next: WorshipEvent) {
+  const expected = prev.setlist.map((item) => item.id);
+  const order = next.setlist.map((item) => item.id);
+  if (expected.join() === order.join()) return null;
+  const before = new Set(expected);
+  return {
+    expected,
+    order,
+    added: next.setlist
+      .filter((item) => !before.has(item.id))
+      .map((item) => {
+        const { position: _position, ...columns } = setlistColumns(item);
+        return { id: item.id, song_id: item.songId, ...columns };
+      }),
+  };
+}
+
 export function diffMember(prev: User, next: User) {
   const profile = changedColumns(
     { name: prev.name, phone: prev.phone || null, instruments: prev.instruments },

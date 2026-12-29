@@ -711,14 +711,18 @@ function Cloud() {
       // Um item recusado é anotado e não impede os outros.
       await store.commit(async () => {
         const refused = new Set<string>();
+        let partial = 0;
         for (const song of plan.songs) {
           try {
-            await api.insertSong(song);
+            if (await api.insertSong(song)) partial += 1;
             result.songs += 1;
           } catch (error) {
             refused.add(song.id);
             result.skipped.push(`Música "${song.title}": ${errorMessage(error)}`);
           }
+        }
+        if (partial) {
+          result.skipped.push(`Capa e duração de ${partial} música(s) ficaram de fora: falta atualizar o banco.`);
         }
         for (const event of plan.events) {
           const label = `Escala "${event.title}" (${event.date})`;

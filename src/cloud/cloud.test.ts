@@ -2,7 +2,7 @@ import { PERIODS, PLANS, priceText, savingPercent } from '../config/legal';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
-import { diffEvent } from './diff';
+import { diffEvent, setlistOrderChange } from './diff';
 import { planImport } from './importData';
 import type { User, WorshipEvent } from '../types';
 
@@ -64,4 +64,15 @@ test('economia por período, arredondada para baixo', () => {
   );
   assert.equal(savingPercent(free, 'yearly'), 0);
   assert.equal(priceText(paid[0], 'yearly'), 'R$ 199,00 por ano');
+});
+
+test('ordem do culto: só manda a lista quando entra, sai ou muda de lugar', () => {
+  const event = planImport(seed, existing, id).events[0] as WorshipEvent;
+  const [a, b] = event.setlist;
+  assert.equal(setlistOrderChange(event, { ...event, setlist: [{ ...a, assignedKey: 'A' }, ...event.setlist.slice(1)] }), null);
+  const change = setlistOrderChange({ ...event, setlist: [a] }, { ...event, setlist: [b, a] })!;
+  assert.deepEqual(change.expected, [a.id]);
+  assert.deepEqual(change.order, [b.id, a.id]);
+  assert.deepEqual(change.added.map((row) => [row.id, row.song_id]), [[b.id, b.songId]]);
+  assert.ok(!('position' in change.added[0]));
 });

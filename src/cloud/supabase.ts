@@ -90,6 +90,8 @@ export function errorMessage(error: unknown): string {
     invalid_status: 'O pedido mudou. Atualize a tela.',
     roster_changed: 'A escala mudou. Cancele este pedido.',
     invalid_time_zone: 'Fuso horário inválido.',
+    setlist_changed:
+      'A lista de músicas mudou em outro aparelho. A tela foi atualizada: confira e faça a alteração de novo.',
   };
   const reason = Object.keys(refused).find((name) => message === name);
   if (reason) return refused[reason];

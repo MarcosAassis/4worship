@@ -103,8 +103,12 @@ union all select '19. fase 4B: períodos de cobrança (arquivo 000800)',
     and prosrc like '%v_account.period%')
   and exists (select 1 from pg_proc where oid = to_regprocedure('public.billing_apply(text,uuid,jsonb)')
     and prosrc like '%period = coalesce%')
-union all select '20. segunda onda: capa e duração das músicas (arquivo 000900)',
-  (select count(*) = 2 from pg_attribute a where a.attrelid = to_regclass('public.songs')
+union all select '20. segunda onda: capa, duração e ordem do culto (arquivo 000900)',
+  exists (select 1 from pg_proc p where p.oid = to_regprocedure('public.save_setlist(uuid,uuid[],uuid[],jsonb)')
+    and not p.prosecdef
+    and has_function_privilege('authenticated', p.oid, 'execute')
+    and not has_function_privilege('anon', p.oid, 'execute'))
+  and (select count(*) = 2 from pg_attribute a where a.attrelid = to_regclass('public.songs')
     and a.attname in ('cover_url', 'duration_seconds') and not a.attisdropped
     and has_column_privilege('authenticated', a.attrelid, a.attname, 'insert')
     and has_column_privilege('authenticated', a.attrelid, a.attname, 'update'))
