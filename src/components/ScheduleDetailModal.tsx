@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useContext, useState } from 'react';
 import { 
   X, 
   Send, 
@@ -18,6 +18,9 @@ import { AddMembers } from './AddMembers';
 import { RosterList } from './RosterList';
 import { AutoScheduleModal } from './AutoScheduleModal';
 import { canSuggestFor } from '../services/autoSchedule';
+import { usesSongs } from '../services/ministry';
+import { MinistryKind } from './functionOptions';
+import { PurposeField } from './PurposeField';
 
 interface ScheduleDetailModalProps {
   event: WorshipEvent;
@@ -80,6 +83,10 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
   // Sem cópia local: a janela sempre mostra a escala atual de quem a abriu.
   const currentEvent = event;
   const past = Boolean(today && currentEvent.date < today);
+  const type = useContext(MinistryKind);
+  const songsHere = usesSongs(type, currentEvent);
+  // A aba some se a finalidade mudar com ela aberta.
+  const tab = activeTab === 'setlist' && !songsHere ? 'members' : activeTab;
   // Data passada em escala publicada não é gravada (o banco recusa).
   const [refusedDate, setRefusedDate] = useState<string | null>(null);
   const [declining, setDeclining] = useState<string | null>(null);
@@ -107,6 +114,11 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
               }`}>
                 {currentEvent.status === 'PUBLISHED' ? 'Publicada' : currentEvent.status === 'COMPLETED' ? 'Concluída' : 'Rascunho'}
               </span>
+              {type === 'dance' && (
+                <span className="rounded-md border border-purple-200 bg-purple-50 px-2 py-0.5 text-[11px] font-bold text-purple-700">
+                  {songsHere ? 'Apresentação' : 'Culto'}
+                </span>
+              )}
             </div>
             <h2 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">
               {currentEvent.title}
@@ -141,7 +153,7 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
             <button
               onClick={() => setActiveTab('members')}
               className={`flex items-center space-x-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition whitespace-nowrap touch-manipulation ${
-                activeTab === 'members'
+                tab === 'members'
                   ? 'bg-indigo-600 text-white shadow-xs'
                   : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
               }`}
@@ -150,10 +162,11 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
               <span>Equipe ({currentEvent.members.length})</span>
             </button>
 
+            {songsHere && (
             <button
               onClick={() => setActiveTab('setlist')}
               className={`flex items-center space-x-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition whitespace-nowrap touch-manipulation ${
-                activeTab === 'setlist'
+                tab === 'setlist'
                   ? 'bg-indigo-600 text-white shadow-xs'
                   : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
               }`}
@@ -161,11 +174,12 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
               <Music className="w-4 h-4" />
               <span>Repertório ({currentEvent.setlist.length})</span>
             </button>
+            )}
 
             <button
               onClick={() => setActiveTab('info')}
               className={`flex items-center space-x-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition whitespace-nowrap touch-manipulation ${
-                activeTab === 'info'
+                tab === 'info'
                   ? 'bg-indigo-600 text-white shadow-xs'
                   : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
               }`}
@@ -203,7 +217,7 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
         <div className="p-4 sm:p-6 overflow-y-auto space-y-4 flex-1">
           
           {/* TAB 1: MEMBERS / SCALE ROSTER */}
-          {activeTab === 'members' && (
+          {tab === 'members' && (
             <div className="space-y-4">
 
               {topSlot}
@@ -312,7 +326,7 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
           )}
 
           {/* TAB 2: SETLIST / REPERTOIRE BUILDER */}
-          {activeTab === 'setlist' && (
+          {tab === 'setlist' && (
             <SetlistEditor
               event={currentEvent}
               allSongs={allSongs}
@@ -322,8 +336,34 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
           )}
 
           {/* TAB 3: GENERAL INFO & NOTES */}
-          {activeTab === 'info' && (
+          {tab === 'info' && (
             <fieldset disabled={readOnly} className="space-y-4">
+              {type === 'dance' && (
+                <div className="space-y-2">
+                  <PurposeField
+                    value={currentEvent.purpose}
+                    onChange={(purpose) => {
+                      const count = currentEvent.setlist.length;
+                      if (
+                        purpose === 'service' &&
+                        count &&
+                        !confirm(
+                          `Esta apresentação tem ${count} ${count === 1 ? 'música' : 'músicas'}. Como Culto, ${count === 1 ? 'ela fica guardada' : 'elas ficam guardadas'}, mas não ${count === 1 ? 'aparece' : 'aparecem'} na escala nem no convite. Nada é apagado: volte para Apresentação para ver de novo. Continuar?`,
+                        )
+                      ) {
+                        return;
+                      }
+                      onSaveEvent({ ...currentEvent, purpose });
+                    }}
+                  />
+                  {!songsHere && currentEvent.setlist.length > 0 && (
+                    <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-2 text-xs font-semibold text-amber-800">
+                      {currentEvent.setlist.length === 1 ? '1 música guardada' : `${currentEvent.setlist.length} músicas guardadas`}: aparece
+                      {currentEvent.setlist.length === 1 ? '' : 'm'} quando a escala voltar a ser Apresentação.
+                    </p>
+                  )}
+                </div>
+              )}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">Título do Evento</label>
@@ -408,7 +448,7 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Observações Gerais da Equipe (Passagem de som, vestimenta, avisos)
+                  Observações Gerais da Equipe ({type === 'music' ? 'Passagem de som' : 'Chegada'}, vestimenta, avisos)
                 </label>
                 <textarea
                   rows={4}
@@ -418,7 +458,7 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
                     onSaveEvent(upd);
                   }}
                   className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-indigo-500"
-                  placeholder="Ex: Passagem de som às 17h30. Vestimenta: Preto ou azul escuro..."
+                  placeholder={`Ex: ${type === 'music' ? 'Passagem de som' : 'Chegada'} às 17h30. Vestimenta: Preto ou azul escuro...`}
                 />
               </div>
             </fieldset>
@@ -429,7 +469,8 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
         {/* Modal Footer */}
         <div className="bg-slate-50/90 px-6 py-3 border-t border-slate-200 flex items-center justify-between flex-shrink-0">
           <span className="text-xs text-slate-500 font-medium">
-            {currentEvent.members.length} voluntários escalados &bull; {currentEvent.setlist.length} músicas no repertório
+            {currentEvent.members.length} voluntários escalados
+            {songsHere && <> &bull; {currentEvent.setlist.length} músicas no repertório</>}
           </span>
 
           <button

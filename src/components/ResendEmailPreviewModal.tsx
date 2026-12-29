@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useContext, useState } from 'react';
 import { X, Send, Mail, Check, Copy } from 'lucide-react';
 import { WorshipEvent, Organization } from '../types';
 import { ResendEmailService, describeTestSend } from '../services/resendService';
+import { MinistryKind } from './functionOptions';
 
 interface ResendEmailPreviewModalProps {
   event: WorshipEvent;
@@ -25,6 +26,7 @@ export const ResendEmailPreviewModal: React.FC<ResendEmailPreviewModalProps> = (
   const [isSending, setIsSending] = useState(false);
   const [sendResult, setSendResult] = useState<{ sent: boolean; message: string } | null>(null);
 
+  const ministryType = useContext(MinistryKind);
   const currentMember = event.members[selectedMemberIndex] || event.members[0];
 
   const appBaseUrl = window.location.origin;
@@ -37,6 +39,7 @@ export const ResendEmailPreviewModal: React.FC<ResendEmailPreviewModalProps> = (
     organizationName: activeOrg.name,
     churchName: activeOrg.churchName,
     appBaseUrl: appBaseUrl,
+    ministryType,
   }) : '';
 
   const alertHtml = currentMember ? ResendEmailService.generateSubstitutionAlertHtml({
@@ -46,11 +49,12 @@ export const ResendEmailPreviewModal: React.FC<ResendEmailPreviewModalProps> = (
     event: event,
     declineReason: currentMember.declineReason || 'Plantão emergencial / indisponibilidade de agenda.',
     appBaseUrl: appBaseUrl,
+    ministryType,
   }) : '';
 
   const currentHtml = templateType === 'INVITE' ? inviteHtml : alertHtml;
   const currentSubject = templateType === 'INVITE'
-    ? `🎸 Nova Escala de Louvor: ${event.title} (${event.date})`
+    ? `${ministryType === 'music' ? '🎸 Nova Escala de Louvor' : 'Nova escala'}: ${event.title} (${event.date})`
     : `⚠️ Alerta de Recusa de Escala: ${currentMember?.user.name} (${currentMember?.instrument})`;
 
   const handleCopyCode = () => {

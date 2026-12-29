@@ -1,6 +1,8 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useContext, useEffect, useRef } from 'react';
 import { ArrowLeft, LogOut, Mail, MessageCircle, Pencil, Trash2 } from 'lucide-react';
-import { User, UserRole, ROLE_LABELS, WorshipEvent } from '../types';
+import { User, UserRole, WorshipEvent } from '../types';
+import { roleLabels } from '../services/ministry';
+import { MinistryKind } from './functionOptions';
 import { groupDates, confirmationCount } from '../services/roster';
 import { initials } from '../services/songMedia';
 import { rangeLabel, UnavailabilityEditor } from './UnavailabilityEditor';
@@ -44,6 +46,7 @@ export const MemberProfile: React.FC<MemberProfileProps> = ({
   onRemove,
   onLeave,
 }) => {
+  const labels = roleLabels(useContext(MinistryKind));
   const back = useRef<HTMLButtonElement>(null);
   useEffect(() => back.current?.focus({ preventScroll: true }), []);
 
@@ -75,7 +78,7 @@ export const MemberProfile: React.FC<MemberProfileProps> = ({
         </span>
         <h2 className="max-w-full break-words text-lg font-extrabold text-slate-900">{member.name}</h2>
         <p className="flex flex-wrap items-center justify-center gap-1.5 text-[11px] text-slate-500">
-          <span className={`rounded-md border px-1.5 py-0.5 font-bold ${ROLE_STYLES[member.role]}`}>{ROLE_LABELS[member.role]}</span>
+          <span className={`rounded-md border px-1.5 py-0.5 font-bold ${ROLE_STYLES[member.role]}`}>{labels[member.role]}</span>
           <span>desde {new Date(member.createdAt).toLocaleDateString('pt-BR')}</span>
         </p>
         <p className="max-w-full break-all text-xs text-slate-500">
@@ -151,7 +154,7 @@ export const MemberProfile: React.FC<MemberProfileProps> = ({
               onChange={(e) => onChangeRole(e.target.value as UserRole)}
               className="mt-1 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-800"
             >
-              {Object.entries(ROLE_LABELS).map(([value, label]) => (
+              {Object.entries(labels).map(([value, label]) => (
                 <option key={value} value={value}>{label}</option>
               ))}
             </select>

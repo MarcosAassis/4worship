@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useContext, useState } from 'react';
 import {
   Calendar,
   Clock,
@@ -16,6 +16,9 @@ import {
 import { ScheduleMember, WorshipEvent } from '../types';
 import { todayIso } from '../services/songUpdates';
 import { initials, relativeDay, searchText } from '../services/songMedia';
+import { scaleShareText } from '../services/shareText';
+import { usesSongs } from '../services/ministry';
+import { MinistryKind } from './functionOptions';
 
 interface SchedulesViewProps {
   events: WorshipEvent[];
@@ -43,6 +46,7 @@ export const SchedulesView: React.FC<SchedulesViewProps> = ({
   today,
   onSuggest,
 }) => {
+  const type = useContext(MinistryKind);
   const [tab, setTab] = useState<'next' | 'past'>('next');
   const [filter, setFilter] = useState<'ALL' | 'PUBLISHED' | 'DRAFT'>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
@@ -68,7 +72,7 @@ export const SchedulesView: React.FC<SchedulesViewProps> = ({
     .sort((a, b) => (tab === 'next' ? when(a).localeCompare(when(b)) : when(b).localeCompare(when(a))));
 
   const handleShareWhatsApp = (evt: WorshipEvent) => {
-    const text = `*🎸 ESCALA DE LOUVOR: ${evt.title}*\n📅 Data: ${evt.date} às ${evt.time}\n📍 Local: ${evt.location}${evt.leaderName ? `\n👤 Líder: ${evt.leaderName}` : ''}\n\n*👥 Equipe Escalada:*\n${evt.members.map(m => `• ${m.user.name} - ${m.instrument} [${m.status === 'CONFIRMED' ? '✅ Confirmado' : m.status === 'DECLINED' ? '❌ Recusou' : '⏳ Pendente'}]`).join('\n')}\n\n*🎵 Repertório:* ${evt.setlist.length} músicas selecionadas.`;
+    const text = scaleShareText(type, evt);
     
     if (navigator.clipboard) {
       navigator.clipboard.writeText(text);
@@ -148,7 +152,7 @@ export const SchedulesView: React.FC<SchedulesViewProps> = ({
           <input
             type="search"
             aria-label="Buscar escala"
-            placeholder="Buscar por culto, músico, data..."
+            placeholder={type === 'music' ? 'Buscar por culto, músico, data...' : 'Buscar por culto, pessoa, data...'}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full bg-white border border-slate-200 rounded-lg pl-9 pr-3 py-2 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
@@ -255,6 +259,9 @@ export const SchedulesView: React.FC<SchedulesViewProps> = ({
                       >
                         {evt.status === 'PUBLISHED' ? 'Publicada' : evt.status === 'COMPLETED' ? 'Concluída' : 'Rascunho'}
                       </span>
+                      {type === 'dance' && evt.purpose === 'presentation' && (
+                        <span className="rounded-full border border-purple-200 bg-purple-50 px-2 py-0.5 text-purple-700">Apresentação</span>
+                      )}
                     </p>
                   </div>
                 </div>
@@ -309,10 +316,12 @@ export const SchedulesView: React.FC<SchedulesViewProps> = ({
                       {declined} {declined === 1 ? 'recusa' : 'recusas'}
                     </span>
                   )}
-                  <span className="flex items-center gap-1 text-xs text-slate-500">
-                    <Music className="h-3.5 w-3.5" />
-                    {songs} {songs === 1 ? 'música' : 'músicas'}
-                  </span>
+                  {usesSongs(type, evt) && (
+                    <span className="flex items-center gap-1 text-xs text-slate-500">
+                      <Music className="h-3.5 w-3.5" />
+                      {songs} {songs === 1 ? 'música' : 'músicas'}
+                    </span>
+                  )}
                 </div>
 
                 <div className="relative z-10 mt-auto flex items-center justify-end gap-1.5 border-t border-slate-100 pt-3">

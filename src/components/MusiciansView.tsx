@@ -13,9 +13,10 @@ import {
   Trash2,
   User as UserIcon,
 } from 'lucide-react';
-import { AppTab, User, UserRole, ROLE_LABELS, InstrumentType, WorshipEvent, Organization } from '../types';
+import { AppTab, User, UserRole, InstrumentType, WorshipEvent, Organization } from '../types';
 import { initials, searchText } from '../services/songMedia';
-import { FunctionOptions } from './functionOptions';
+import { FunctionOptions, MinistryKind } from './functionOptions';
+import { roleLabels } from '../services/ministry';
 import { FunctionsDialog } from './FunctionsDialog';
 import { InviteCodeCard } from './InviteCodeCard';
 import { MemberProfile, ROLE_STYLES } from './MemberProfile';
@@ -71,7 +72,9 @@ export const MusiciansView: React.FC<MusiciansViewProps> = ({
   onOtherMinistry,
   onLeaveMinistry,
 }) => {
-  const functions = useContext(FunctionOptions);
+  // Também as que alguém já tem gravadas, mesmo que não sejam do tipo do ministério.
+  const functions = [...new Set([...useContext(FunctionOptions), ...musicians.flatMap((m) => m.instruments)])];
+  const labels = roleLabels(useContext(MinistryKind));
   const [tab, setTab] = useState<'info' | 'members'>('members');
   const [searchQuery, setSearchQuery] = useState('');
   const [instrumentFilter, setInstrumentFilter] = useState<string>('ALL');
@@ -265,7 +268,7 @@ export const MusiciansView: React.FC<MusiciansViewProps> = ({
                         <span className="truncate text-sm font-bold text-slate-900">{m.name}</span>
                         {m.role !== 'MUSICIAN' && (
                           <span className={`shrink-0 rounded-md border px-1.5 text-[10px] font-bold ${ROLE_STYLES[m.role]}`}>
-                            {m.role === 'ADMIN' ? ROLE_LABELS.ADMIN : ROLE_LABELS.TEAM_LEADER}
+                            {labels[m.role]}
                           </span>
                         )}
                       </span>

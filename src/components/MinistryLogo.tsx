@@ -1,5 +1,6 @@
 import React from 'react';
-import { Music2 } from 'lucide-react';
+import { Music2, Users } from 'lucide-react';
+import { ministryType } from '../services/ministry';
 import { Organization } from '../types';
 
 interface MinistryLogoProps {
@@ -23,6 +24,8 @@ const ICON = {
 export const MinistryLogo: React.FC<MinistryLogoProps> = ({ org, size = 'md', className = '' }) => {
   const box = `${SIZE[size]} shrink-0 overflow-hidden rounded-2xl ${className}`;
 
+  const Icon = ministryType(org.type) === 'music' ? Music2 : Users;
+
   if (org.logoUrl) {
     return (
       <img
@@ -35,7 +38,7 @@ export const MinistryLogo: React.FC<MinistryLogoProps> = ({ org, size = 'md', cl
 
   return (
     <div className={`${box} flex items-center justify-center bg-gradient-to-br from-indigo-500 to-violet-600 shadow-lg shadow-indigo-900/20`}>
-      <Music2 className={`${ICON[size]} text-white`} />
+      <Icon className={`${ICON[size]} text-white`} />
     </div>
   );
 };

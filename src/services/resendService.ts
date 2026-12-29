@@ -1,4 +1,5 @@
-import { WorshipEvent } from '../types';
+import { MinistryType, WorshipEvent } from '../types';
+import { typeInfo, usesSongs } from './ministry';
 import { apiUrl } from './apiBase';
 import { cifraClubLink, safeHttpUrl } from './cifraClub';
 import { formatKey } from './musicKeys';
@@ -76,8 +77,12 @@ export class ResendEmailService {
     organizationName: string;
     churchName?: string;
     appBaseUrl: string;
+    ministryType?: MinistryType;
   }): string {
-    const { event, token, appBaseUrl } = params;
+    const { event, token, appBaseUrl, ministryType = 'music' } = params;
+    const music = ministryType === 'music';
+    const songs = usesSongs(ministryType, event);
+    const emoji = typeInfo(ministryType).emoji;
     const musicianName = escapeHtml(params.musicianName);
     const instrument = escapeHtml(params.instrument);
     const organizationName = escapeHtml(params.organizationName);
@@ -112,7 +117,7 @@ export class ResendEmailService {
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Escala de Louvor: ${escapeHtml(event.title)}</title>
+  <title>${music ? 'Escala de Louvor' : 'Escala'}: ${escapeHtml(event.title)}</title>
 </head>
 <body style="margin: 0; padding: 0; background-color: #f8fafc; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #334155; -webkit-font-smoothing: antialiased;">
   <table width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color: #f8fafc; padding: 24px 12px;">
@@ -129,7 +134,7 @@ export class ResendEmailService {
               ${churchName ? `<div style="margin: 0 0 8px; font-size: 13px; color: #c7d2fe;">${churchName}</div>` : ''}
               <h1 style="margin: 0; font-size: 24px; font-weight: 800; color: #ffffff; letter-spacing: -0.5px;">Convite de escala</h1>
               <div style="margin-top: 10px; display: inline-block; background: rgba(255,255,255,0.15); border: 1px solid rgba(255,255,255,0.25); border-radius: 20px; padding: 4px 16px; font-size: 13px; font-weight: 500;">
-                🎸 Notificação Oficial de Escala
+                ${emoji} Notificação Oficial de Escala
               </div>
             </td>
           </tr>
@@ -141,7 +146,7 @@ export class ResendEmailService {
                 Olá, <strong>${musicianName}</strong>! Graça e paz.
               </p>
               <p style="margin: 0; font-size: 15px; line-height: 1.6; color: #475569;">
-                Você foi escalado para servir ao Senhor no louvor no seguinte evento:
+                Você foi escalado para servir ao Senhor${music ? ' no louvor' : ''} no seguinte evento:
               </p>
             </td>
           </tr>
@@ -164,7 +169,7 @@ export class ResendEmailService {
                       📍 <strong>Local:</strong> ${escapeHtml(event.location)}
                     </div>
                     <div style="font-size: 14px; margin-bottom: 6px; color: #334155;">
-                      👑 <strong>Sua Função/Instrumento:</strong> <span style="background-color: #dbeafe; color: #1e40af; font-weight: 700; padding: 2px 8px; border-radius: 4px;">${instrument}</span>
+                      👑 <strong>${music ? 'Sua Função/Instrumento' : 'Sua Função'}:</strong> <span style="background-color: #dbeafe; color: #1e40af; font-weight: 700; padding: 2px 8px; border-radius: 4px;">${instrument}</span>
                     </div>
                     <div style="font-size: 14px; color: #334155;">
                       👤 <strong>Líder Responsável:</strong> ${escapeHtml(event.leaderName)}
@@ -182,10 +187,10 @@ export class ResendEmailService {
           </tr>
 
           <!-- Repertoire / Setlist Section -->
-          <tr>
+          ${!songs ? '' : `<tr>
             <td style="padding: 10px 24px 20px 24px;">
               <h3 style="margin: 0 0 12px 0; font-size: 16px; font-weight: 700; color: #1e293b; display: flex; align-items: center;">
-                🎵 Repertório & Músicas Selecionadas (${event.setlist.length})
+                🎵 ${music ? 'Repertório & Músicas Selecionadas' : 'Músicas'} (${event.setlist.length})
               </h3>
               
               <table width="100%" border="0" cellspacing="0" cellpadding="0" style="border-collapse: collapse; width: 100%; border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden;">
@@ -201,7 +206,7 @@ export class ResendEmailService {
                 </tbody>
               </table>
             </td>
-          </tr>
+          </tr>`}
 
           <!-- Action Buttons (1-Click RSVP via Token) -->
           <tr>
@@ -226,7 +231,7 @@ export class ResendEmailService {
               </table>
 
               <p style="margin: 18px 0 0 0; font-size: 12px; color: #7c3aed;">
-                Não é necessário fazer login! Ou acesse sua <a href="${portalUrl}" style="color: #4f46e5; text-decoration: underline; font-weight: 600;">página detalhada da escala</a> com o repertório.
+                Não é necessário fazer login! Ou acesse sua <a href="${portalUrl}" style="color: #4f46e5; text-decoration: underline; font-weight: 600;">página detalhada da escala</a>${songs ? ' com o repertório' : ''}.
               </p>
             </td>
           </tr>
@@ -258,8 +263,10 @@ export class ResendEmailService {
     event: WorshipEvent;
     declineReason?: string;
     appBaseUrl: string;
+    ministryType?: MinistryType;
   }): string {
-    const { event, appBaseUrl } = params;
+    const { event, appBaseUrl, ministryType = 'music' } = params;
+    const music = ministryType === 'music';
     const leaderName = escapeHtml(params.leaderName);
     const musicianName = escapeHtml(params.musicianName);
     const instrument = escapeHtml(params.instrument);
@@ -282,7 +289,7 @@ export class ResendEmailService {
             <td style="background-color: #dc2626; padding: 24px; text-align: center; color: #ffffff;">
               ${ResendEmailService.brandImageHtml(appBaseUrl)}
               <div style="font-size: 12px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase;">⚠️ Alerta de Substituição Imediata</div>
-              <h2 style="margin: 6px 0 0 0; font-size: 20px; font-weight: 800; color: #ffffff;">Músico Recusou a Escala</h2>
+              <h2 style="margin: 6px 0 0 0; font-size: 20px; font-weight: 800; color: #ffffff;">${music ? 'Músico' : 'Voluntário'} Recusou a Escala</h2>
             </td>
           </tr>
 
@@ -298,7 +305,7 @@ export class ResendEmailService {
                   📌 <strong>Evento:</strong> ${escapeHtml(event.title)} (${escapeHtml(event.date)} às ${escapeHtml(event.time)})
                 </div>
                 <div style="font-size: 14px; color: #7f1d1d; margin-bottom: 4px;">
-                  🎸 <strong>Instrumento Vago:</strong> ${instrument}
+                  ${typeInfo(ministryType).emoji} <strong>${music ? 'Instrumento Vago' : 'Função Vaga'}:</strong> ${instrument}
                 </div>
                 <div style="font-size: 14px; color: #7f1d1d;">
                   📝 <strong>Motivo informado:</strong> "${declineReason || 'Não informado pelo voluntário'}"
@@ -306,7 +313,7 @@ export class ResendEmailService {
               </div>
 
               <p style="font-size: 14px; line-height: 1.5; color: #475569;">
-                Acesse o painel do 4worship agora para escalar outro músico substituto para a função de <strong>${instrument}</strong>.
+                Acesse o painel do 4worship agora para escalar outro ${music ? 'músico ' : ''}substituto para a função de <strong>${instrument}</strong>.
               </p>
 
               <div style="text-align: center; margin: 24px 0 12px 0;">

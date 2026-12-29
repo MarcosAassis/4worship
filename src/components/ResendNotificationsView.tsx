@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useContext, useEffect, useState } from 'react';
 import {
   Send,
   Mail,
@@ -10,6 +10,8 @@ import { EmailNotificationLog, WorshipEvent, Organization } from '../types';
 import { ResendEmailService, describeTestSend } from '../services/resendService';
 import { fetchApiHealth } from '../services/musicSearchApi';
 import { MusicSearchHealth } from '../types/musicSearch';
+import { MinistryKind } from './functionOptions';
+import { functionsOf } from '../services/ministry';
 
 interface ResendNotificationsViewProps {
   logs: EmailNotificationLog[];
@@ -37,6 +39,7 @@ export const ResendNotificationsView: React.FC<ResendNotificationsViewProps> = (
   onPreviewEmail,
   onSendTest,
 }) => {
+  const ministryType = useContext(MinistryKind);
   const [testEmail, setTestEmail] = useState('');
   const [selectedEventId, setSelectedEventId] = useState(events[0]?.id || '');
   const [isSending, setIsSending] = useState(false);
@@ -79,7 +82,8 @@ export const ResendNotificationsView: React.FC<ResendNotificationsViewProps> = (
 
     const html = ResendEmailService.generateScheduleInviteHtml({
       musicianName: 'Voluntário',
-      instrument: 'Vocal líder',
+      instrument: ministryType === 'music' ? 'Vocal líder' : functionsOf(ministryType)[0],
+      ministryType,
       event: targetEvent,
       token: 'tok_preview',
       organizationName: activeOrg.name,
@@ -142,7 +146,7 @@ export const ResendNotificationsView: React.FC<ResendNotificationsViewProps> = (
           </div>
           <p className="text-xs leading-relaxed text-slate-500">
             {mailConfigured
-              ? 'Ao publicar uma escala, o app envia a cada voluntário um convite com o repertório e um link para confirmar presença.'
+              ? `Ao publicar uma escala, o app envia a cada voluntário um convite${ministryType === 'music' ? ' com o repertório e' : ' com'} um link para confirmar presença.`
               : 'Neste momento nenhum e-mail é enviado. A escala é publicada normalmente: avise a equipe por outro meio.'}
           </p>
           <div className="rounded-xl bg-slate-50 border border-slate-100 px-3 py-2.5 text-xs">

@@ -1,6 +1,7 @@
 import React from 'react';
 import { Check, Plus } from 'lucide-react';
-import { ROLE_LABELS, UserRole } from '../types';
+import { MinistryType, UserRole } from '../types';
+import { roleLabels, typeInfo } from '../services/ministry';
 import { Sheet } from './Sheet';
 
 export interface MinistryOption {
@@ -8,6 +9,7 @@ export interface MinistryOption {
   name: string;
   churchName?: string;
   role: UserRole;
+  type: MinistryType;
 }
 
 interface MinistrySwitcherProps {
@@ -40,7 +42,7 @@ export const MinistrySwitcher: React.FC<MinistrySwitcherProps> = ({ ministries, 
             <span className="min-w-0 flex-1">
               <span className="block break-words text-sm font-bold text-slate-900">{ministry.name}</span>
               <span className="block break-words text-[11px] text-slate-500">
-                {[ROLE_LABELS[ministry.role], ministry.churchName].filter(Boolean).join(' · ')}
+                {[typeInfo(ministry.type).label, roleLabels(ministry.type)[ministry.role], ministry.churchName].filter(Boolean).join(' · ')}
               </span>
             </span>
             {active && <Check aria-label="Atual" className="h-4 w-4 shrink-0 text-indigo-600" />}

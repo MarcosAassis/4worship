@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   LayoutDashboard,
   CalendarDays,
@@ -11,7 +11,8 @@ import {
   Moon,
   ChevronsUpDown,
 } from 'lucide-react';
-import { AppTab, Organization, User, ROLE_LABELS } from '../types';
+import { AppTab, Organization, User } from '../types';
+import { hasRepertoire, ministryType, roleLabels } from '../services/ministry';
 import { AppTheme } from '../theme';
 import { MinistryLogo } from './MinistryLogo';
 import { MinistrySwitcher, type MinistryOption } from './MinistrySwitcher';
@@ -83,7 +84,26 @@ export const AppShell: React.FC<AppShellProps> = ({
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [switching, setSwitching] = useState(false);
   const canSwitch = ministries.length > 1;
-  const page = PAGE_TITLES[currentTab];
+  const type = ministryType(activeOrg.type);
+  const repertoire = hasRepertoire(type);
+  const page =
+    type === 'music'
+      ? PAGE_TITLES[currentTab]
+      : currentTab === 'schedules'
+        ? { title: 'Escalas', subtitle: repertoire ? 'Cultos, apresentações e equipe' : 'Cultos e equipe' }
+        : currentTab === 'musicians'
+          ? { title: 'Equipe', subtitle: 'Membros, funções e indisponibilidade' }
+          : PAGE_TITLES[currentTab];
+
+  // O título da aba do navegador só fala em louvor no ministério de música.
+  useEffect(() => {
+    if (type === 'music') return;
+    const before = document.title;
+    document.title = '4worship - Gestão de Ministérios';
+    return () => {
+      document.title = before;
+    };
+  }, [type]);
   const initials = currentUser.name
     .split(' ')
     .filter((n) => n && n !== '(Você)')
@@ -96,6 +116,7 @@ export const AppShell: React.FC<AppShellProps> = ({
     ...section,
     items: section.items.filter((item) => {
       if (item.id === 'notifications' && currentUser.role === 'MUSICIAN') return false;
+      if (item.id === 'songs' && !repertoire) return false;
       return true;
     }),
   })).filter((section) => section.items.length > 0);
@@ -236,7 +257,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                   {currentUser.name.replace(' (Você)', '')}
                 </p>
                 <p className={`truncate text-[10px] ${isDark ? 'text-white/40' : 'text-slate-400'}`}>
-                  {ROLE_LABELS[currentUser.role]}
+                  {roleLabels(type)[currentUser.role]}
                 </p>
               </div>
             </button>

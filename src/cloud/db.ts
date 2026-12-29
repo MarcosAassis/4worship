@@ -2,6 +2,7 @@ import type {
   AvailabilityPeriod,
   AvailabilitySchedule,
   DayOfWeek,
+  MinistryType,
   Organization,
   Song,
   Substitution,
@@ -30,6 +31,8 @@ export interface Membership {
   organizationId: string;
   organizationName: string;
   churchName?: string;
+  /** Sem a migração 001200 a coluna não existe. */
+  type?: MinistryType;
 }
 
 export interface OrgData {
@@ -74,7 +77,7 @@ export async function loadMemberships(userId: string): Promise<Membership[]> {
   const rows = await run(
     db()
       .from('members')
-      .select('id, role, organization_id, organizations(name, church_name)')
+      .select('id, role, organization_id, organizations(*)')
       .eq('user_id', userId)
       .order('created_at'),
   );
@@ -84,6 +87,7 @@ export async function loadMemberships(userId: string): Promise<Membership[]> {
     organizationId: row.organization_id,
     organizationName: row.organizations.name,
     churchName: row.organizations.church_name ?? undefined,
+    type: row.organizations.type ?? undefined,
   }));
 }
 
@@ -212,6 +216,8 @@ export async function loadOrg(orgId: string): Promise<OrgData | null> {
     leaderName: row.leader_name,
     status: row.status,
     generalNotes: row.general_notes ?? undefined,
+    // Antes da migração 001200 a coluna não existe.
+    purpose: row.purpose ?? undefined,
     createdAt: row.created_at,
     members: rosterRows
       .filter((m) => m.event_id === row.id && userById.has(m.member_id))
@@ -255,6 +261,7 @@ export async function loadOrg(orgId: string): Promise<OrgData | null> {
       inviteCode: invites[0]?.code ?? '',
       inviteCodeUpdatedAt: invites[0]?.updated_at ?? '',
       timeZone: orgRow.time_zone,
+      type: orgRow.type ?? undefined,
     },
     extraFunctions: extra,
     users,
@@ -510,16 +517,25 @@ export async function createOrganization(input: {
   city: string;
   memberName?: string;
   phone?: string;
+  type?: MinistryType;
 }): Promise<string> {
-  return run<string>(
-    db().rpc('create_organization', {
-      p_name: input.name,
-      p_church_name: input.churchName ?? null,
-      p_city: input.city,
-      p_member_name: input.memberName ?? null,
-      p_phone: input.phone ?? null,
-    }),
-  );
+  const args = {
+    p_name: input.name,
+    p_church_name: input.churchName ?? null,
+    p_city: input.city,
+    p_member_name: input.memberName ?? null,
+    p_phone: input.phone ?? null,
+  };
+  // Música é o padrão do banco: continua pela função de sempre, com ou sem a migração 001200.
+  if (!input.type || input.type === 'music') return run<string>(db().rpc('create_organization', args));
+  return run<string>(db().rpc('create_ministry', { ...args, p_type: input.type }));
+}
+
+/** Sem a migração 001200 a função não existe e a resposta é "não". */
+export const hasMinistryTypes = async () => (await db().rpc('has_ministry_types')).data === true;
+
+export async function setMinistryType(orgId: string, type: MinistryType) {
+  await run(db().rpc('set_ministry_type', { p_organization_id: orgId, p_type: type }));
 }
 
 export async function joinOrganization(code: string, phone?: string) {

@@ -6,6 +6,7 @@ import {
   buildInviteShareText,
   getInviteLink,
 } from '../services/inviteCode';
+import { ministryType, roleLabels } from '../services/ministry';
 
 interface InviteCodeCardProps {
   org: Organization;
@@ -56,7 +57,7 @@ export const InviteCodeCard: React.FC<InviteCodeCardProps> = ({
           <div>
             <p className="text-sm font-bold text-slate-900">Código do ministério</p>
             <p className="mt-0.5 max-w-md text-xs leading-relaxed text-slate-500">
-              Envie este código para a equipe. Quem tiver o código entra como músico, sem precisar ser cadastrado por você.
+              Envie este código para a equipe. Quem tiver o código entra como {roleLabels(ministryType(org.type)).MUSICIAN.toLowerCase()}, sem precisar ser cadastrado por você.
             </p>
           </div>
         </div>

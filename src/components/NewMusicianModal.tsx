@@ -2,8 +2,8 @@ import React, { useContext, useState } from 'react';
 import { newId } from '../services/ids';
 import { X, UserPlus, Users, Plus, Check } from 'lucide-react';
 import { User, InstrumentType, UserRole } from '../types';
-import { FUNCTION_GROUPS } from '../services/autoSchedule';
-import { FunctionOptions } from './functionOptions';
+import { functionGroups, functionsOf, roleLabels } from '../services/ministry';
+import { FunctionOptions, MinistryKind } from './functionOptions';
 
 interface NewMusicianModalProps {
   onClose: () => void;
@@ -20,11 +20,13 @@ export const NewMusicianModal: React.FC<NewMusicianModalProps> = ({
   musicianOnly = false,
 }) => {
   const options = useContext(FunctionOptions);
+  const type = useContext(MinistryKind);
+  const labels = roleLabels(type);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('+55 11 9');
   const [role, setRole] = useState<UserRole>('MUSICIAN');
-  const [selectedInstruments, setSelectedInstruments] = useState<InstrumentType[]>(['Vocal Líder']);
+  const [selectedInstruments, setSelectedInstruments] = useState<InstrumentType[]>(() => [functionsOf(type)[0]]);
   
   const toggleInstrument = (inst: InstrumentType) => {
     if (selectedInstruments.includes(inst)) {
@@ -74,7 +76,7 @@ export const NewMusicianModal: React.FC<NewMusicianModalProps> = ({
             <div className="w-7 h-7 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center">
               <UserPlus className="w-4 h-4" />
             </div>
-            <span>Cadastrar Músico / Voluntário</span>
+            <span>{type === 'music' ? 'Cadastrar Músico / Voluntário' : 'Cadastrar Voluntário'}</span>
           </h3>
           <button 
             onClick={onClose} 
@@ -107,7 +109,7 @@ export const NewMusicianModal: React.FC<NewMusicianModalProps> = ({
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="musico@igreja.com"
+                placeholder={type === 'music' ? 'musico@igreja.com' : 'pessoa@igreja.com'}
                 className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
               />
             </div>
@@ -126,7 +128,7 @@ export const NewMusicianModal: React.FC<NewMusicianModalProps> = ({
 
           {musicianOnly ? (
             <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-600">
-              Entra como músico. Quando a pessoa criar a conta com este e-mail e usar o código do
+              Entra como {labels.MUSICIAN.toLowerCase()}. Quando a pessoa criar a conta com este e-mail e usar o código do
               ministério, este cadastro passa a ser dela.
             </p>
           ) : (
@@ -137,8 +139,8 @@ export const NewMusicianModal: React.FC<NewMusicianModalProps> = ({
               onChange={(e) => setRole(e.target.value as UserRole)}
               className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 font-semibold"
             >
-              <option value="MUSICIAN">Voluntário / Músico</option>
-              <option value="TEAM_LEADER">Líder de Louvor</option>
+              <option value="MUSICIAN">{type === 'music' ? 'Voluntário / Músico' : labels.MUSICIAN}</option>
+              <option value="TEAM_LEADER">{type === 'music' ? 'Líder de Louvor' : labels.TEAM_LEADER}</option>
               <option value="ADMIN">Administrador Geral</option>
             </select>
           </div>
@@ -147,9 +149,9 @@ export const NewMusicianModal: React.FC<NewMusicianModalProps> = ({
           {/* Instruments Selection */}
           <div>
             <label className="block font-bold text-slate-700 mb-1.5">
-              Instrumentos & Habilidades (selecione um ou mais)
+              {type === 'music' ? 'Instrumentos & Habilidades' : 'Funções'} (selecione um ou mais)
             </label>
-            {FUNCTION_GROUPS.map((group) => {
+            {functionGroups(type).map((group) => {
               const list = group.functions.filter((i) => options.includes(i));
               return list.length > 0 && (
             <fieldset key={group.title} className="mt-2">

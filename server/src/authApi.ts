@@ -11,6 +11,7 @@ import {
   type SendEmailResult,
 } from './services/email';
 import { inviteHtml, inviteSubject } from './services/inviteEmail';
+import { ministryType, usesSongs } from '../../src/services/ministry';
 import { isPushEndpoint, pushConfig, sendWebPush, type PushSender, type PushTarget } from './services/push';
 import { supabaseConfig, supabaseFetch, verifyUser, type SupabaseConfig } from './services/supabaseUser';
 
@@ -192,8 +193,8 @@ export function createAuthRouter(senders: Senders = defaultSenders): Router {
       const found = await supabaseFetch<any[]>(
         who.config,
         who.token,
-        `/rest/v1/events?id=eq.${eventId}&select=organization_id,title,date,time,location,leader_name,status,` +
-          'organizations(name,church_name),event_members(id,instrument),' +
+        // "*": o tipo e a finalidade só existem depois da migração 001200.
+        `/rest/v1/events?id=eq.${eventId}&select=*,organizations(*),event_members(id,instrument),` +
           'setlist_songs(position,assigned_key,songs(title,artist,cifra_club_url,youtube_url))',
       );
       if (!found.ok) return fail(res, 502, 'database_error', 'Não foi possível ler a escala.');
@@ -210,7 +211,9 @@ export function createAuthRouter(senders: Senders = defaultSenders): Router {
       );
       if (lines.length > 60) return fail(res, 400, 'too_many', 'Envie no máximo 60 convites por vez.');
 
-      const setlist = [...event.setlist_songs]
+      // Sem repertório (ou dança em culto), nenhuma música vai no convite.
+      const withSongs = usesSongs(ministryType(event.organizations.type), event);
+      const setlist = (withSongs ? [...event.setlist_songs] : [])
         .sort((a, b) => a.position - b.position)
         .map((item) => ({
           title: item.songs.title,

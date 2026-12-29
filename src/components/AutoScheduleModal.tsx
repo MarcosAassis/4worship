@@ -13,7 +13,7 @@ import {
   type Plan,
   type Position,
 } from '../services/autoSchedule';
-import { FunctionOptions } from './functionOptions';
+import { FunctionOptions, MinistryKind } from './functionOptions';
 import { formatDate, nowIn } from '../services/dates';
 import { newId } from '../services/ids';
 
@@ -42,9 +42,10 @@ export function AutoScheduleModal({ targets, events, users, periods, timeZone, o
   const [plans, setPlans] = useState<Plan[] | null>(null);
   const [skipped, setSkipped] = useState<string[] | null>(null);
   const offered = useContext(FunctionOptions);
+  const type = useContext(MinistryKind);
 
   const chosen = sorted.filter((e) => selected.includes(e.id));
-  const positionsOf = (event: WorshipEvent) => edited[event.id] ?? suggestPositions(event, events).positions;
+  const positionsOf = (event: WorshipEvent) => edited[event.id] ?? suggestPositions(event, events, type).positions;
   const setQuantity = (event: WorshipEvent, instrument: InstrumentType, quantity: number) => {
     const list = positionsOf(event);
     const next = list.some((p) => p.instrument === instrument)
@@ -150,7 +151,7 @@ export function AutoScheduleModal({ targets, events, users, periods, timeZone, o
                   </label>
                   {active && (
                     <>
-                      <p className="text-slate-500">{suggestPositions(event, events).source}</p>
+                      <p className="text-slate-500">{suggestPositions(event, events, type).source}</p>
                       <ul className="space-y-1.5">
                         {positions.map(({ instrument, quantity }) => (
                           <li key={instrument} className="flex items-center justify-between gap-2">

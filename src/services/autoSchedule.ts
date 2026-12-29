@@ -1,6 +1,7 @@
 // Escala automática por regras: sem IA e sem serviços externos.
 // Funções puras e determinísticas. As explicações nunca citam motivo de ausência.
-import type { AvailabilityPeriod, DayOfWeek, InstrumentType, ScheduleMember, User, WorshipEvent } from '../types';
+import type { AvailabilityPeriod, DayOfWeek, InstrumentType, MinistryType, ScheduleMember, User, WorshipEvent } from '../types';
+import { ALL_FUNCTIONS, DEFAULT_POSITIONS } from './ministry';
 import { hasStarted } from './dates';
 
 /** Dias, antes e depois do culto, em que as escalas contam para o rodízio. */
@@ -10,29 +11,11 @@ const DEFAULT_MINUTES = 120;
 /** Menos pessoas que isto não é uma escala completa para servir de modelo. */
 const MIN_TEAM = 3;
 
-/** Funções de escala. Não são permissões: quem manda no app é o papel (administrador, líder, músico). */
-export const FUNCTION_GROUPS: { title: string; functions: InstrumentType[] }[] = [
-  { title: 'Vozes', functions: ['Vocal Líder', 'Backing Vocal'] },
-  {
-    title: 'Instrumentos',
-    functions: ['Violão', 'Guitarra', 'Teclado / Piano', 'Baixo', 'Bateria', 'Percussão', 'Saxofone', 'Violino', 'Flauta', 'Trompete'],
-  },
-  {
-    title: 'Técnica e mídia',
-    functions: ['Mesa de Som (Áudio)', 'Transmissão / Live', 'Projeção / Mídia', 'Iluminação', 'Fotografia', 'Vídeo'],
-  },
-  { title: 'Liderança', functions: ['Ministro', 'Líder', 'Pastor', 'Coordenador Musical'] },
-];
-
-export const INSTRUMENTS: InstrumentType[] = FUNCTION_GROUPS.flatMap((g) => g.functions);
-
 /** O que o banco sem a migração 001100 aceita no cadastro das pessoas. */
 export const ORIGINAL_INSTRUMENTS: InstrumentType[] = [
   'Vocal Líder', 'Backing Vocal', 'Violão', 'Guitarra', 'Teclado / Piano', 'Baixo', 'Bateria',
   'Percussão', 'Saxofone', 'Mesa de Som (Áudio)', 'Transmissão / Live', 'Projeção / Mídia',
 ];
-
-const DEFAULT_POSITIONS: InstrumentType[] = ['Vocal Líder', 'Violão', 'Teclado / Piano', 'Baixo', 'Bateria'];
 
 export interface Position {
   instrument: InstrumentType;
@@ -198,15 +181,18 @@ export function rankCandidates(
 export function suggestPositions(
   event: WorshipEvent,
   events: WorshipEvent[],
+  type: MinistryType = 'music',
 ): { positions: Position[]; source: string } {
   const likeness = (e: WorshipEvent) =>
+    // Na dança, escala de apresentação copia de apresentação.
+    ((e.purpose ?? 'service') === (event.purpose ?? 'service') ? 4 : 0) +
     (weekDayKey(e.date, e.time) === weekDayKey(event.date, event.time) && weekday(e.date) === weekday(event.date) ? 2 : 0) +
     (e.title.trim().toLowerCase() === event.title.trim().toLowerCase() ? 1 : 0);
   // Modelo: escala completa já publicada; rascunho só quando não há nenhuma publicada.
   const active = (e: WorshipEvent) => e.members.filter((m) => m.status !== 'DECLINED');
   // Funções em que só houve recusa: a escala ficou com um buraco.
   const uncovered = (e: WorshipEvent) =>
-    INSTRUMENTS.filter(
+    ALL_FUNCTIONS.filter(
       (i) => e.members.some((m) => m.instrument === i) && !active(e).some((m) => m.instrument === i),
     );
   const prior = events.filter((e) => e.id !== event.id && when(e) < when(event));
@@ -217,10 +203,10 @@ export function suggestPositions(
 
   const count = (members: ScheduleMember[], instrument: InstrumentType) =>
     members.filter((m) => m.instrument === instrument && m.status !== 'DECLINED').length;
-  const positions = INSTRUMENTS.map((instrument) => ({
+  const positions = ALL_FUNCTIONS.map((instrument) => ({
     instrument,
     quantity: Math.max(
-      previous ? count(previous.members, instrument) : Number(DEFAULT_POSITIONS.includes(instrument)),
+      previous ? count(previous.members, instrument) : Number(DEFAULT_POSITIONS[type].includes(instrument)),
       count(event.members, instrument),
     ),
   })).filter((p) => p.quantity > 0);
@@ -261,7 +247,7 @@ export function suggestRoster(
   // Primeiro as funções com menos folga, para não gastar quem só ela tem.
   const slack = (p: Position) => ranked.get(p.instrument)!.eligible.length - p.quantity;
   const slots = [...open]
-    .sort((a, b) => slack(a) - slack(b) || INSTRUMENTS.indexOf(a.instrument) - INSTRUMENTS.indexOf(b.instrument))
+    .sort((a, b) => slack(a) - slack(b) || ALL_FUNCTIONS.indexOf(a.instrument) - ALL_FUNCTIONS.indexOf(b.instrument))
     .flatMap((p) => Array.from({ length: p.quantity }, () => p.instrument));
 
   const owner = new Map<string, number>();
@@ -288,7 +274,7 @@ export function suggestRoster(
   const picks: Pick[] = [];
   const unfilled: Unfilled[] = [];
   for (const { instrument } of [...open].sort(
-    (a, b) => INSTRUMENTS.indexOf(a.instrument) - INSTRUMENTS.indexOf(b.instrument),
+    (a, b) => ALL_FUNCTIONS.indexOf(a.instrument) - ALL_FUNCTIONS.indexOf(b.instrument),
   )) {
     let missing = 0;
     slots.forEach((name, slot) => {
@@ -313,7 +299,7 @@ export function suggestRoster(
             ? `Ninguém da equipe está cadastrado em ${instrument}.`
             : causes.length
               ? `Não há mais ninguém disponível. ${causes.join('; ')}.`
-              : 'Todos os que tocam esta função já foram escolhidos.',
+              : 'Todos com esta função já foram escolhidos.',
       });
     }
   }

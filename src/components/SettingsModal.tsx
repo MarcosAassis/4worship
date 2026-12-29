@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { X, Mail, LogOut, Sun, Moon, ImagePlus, Trash2, Check } from 'lucide-react';
-import { Organization } from '../types';
+import { MinistryType, Organization } from '../types';
+import { MINISTRY_TYPES, ministryType, typeInfo } from '../services/ministry';
 import { InviteCodeCard } from './InviteCodeCard';
 import { MinistryLogo } from './MinistryLogo';
 import { AppTheme, compressImageFile } from '../theme';
@@ -18,6 +19,8 @@ interface SettingsModalProps {
   onLeaveMinistry: () => void;
   onLogout: () => void;
   children?: React.ReactNode;
+  /** Só para o administrador (na nuvem, com a migração 001200). Sem ele, o tipo não muda. */
+  onChangeType?: (type: MinistryType) => void;
   /** Na nuvem: o estado mostrado é o dos convites enviados com login. */
   cloud?: boolean;
 }
@@ -33,6 +36,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onLeaveMinistry,
   onLogout,
   children,
+  onChangeType,
   cloud = false,
 }) => {
   const [logoError, setLogoError] = useState<string | null>(null);
@@ -200,7 +204,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <input
                     value={orgName}
                     onChange={(e) => setOrgName(e.target.value)}
-                    placeholder="Ex: Ministério de Louvor Shammah"
+                    placeholder={typeInfo(ministryType(activeOrg.type)).example}
                     className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 placeholder-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
                   />
                 </div>
@@ -238,6 +242,28 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </form>
             )}
           </section>
+
+          {onChangeType && (
+            <section className="space-y-2 border-t border-slate-200 pt-5">
+              <label className="block text-sm font-bold text-slate-900">
+                Tipo do ministério
+                <select
+                  value={ministryType(activeOrg.type)}
+                  onChange={(e) => onChangeType(e.target.value as MinistryType)}
+                  className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-900"
+                >
+                  {MINISTRY_TYPES.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <p className="text-xs text-slate-500">
+                {typeInfo(ministryType(activeOrg.type)).hint} Mudar o tipo não apaga nada.
+              </p>
+            </section>
+          )}
 
           {canManageInvite && (
             <InviteCodeCard

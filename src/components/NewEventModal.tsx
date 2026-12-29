@@ -1,8 +1,10 @@
-import React, { useState } from 'react';
+import React, { useContext, useState } from 'react';
 import { newId } from '../services/ids';
 import { todayIso } from '../services/songUpdates';
 import { X, Calendar, Plus, Users } from 'lucide-react';
-import { WorshipEvent, User } from '../types';
+import { WorshipEvent, User, EventPurpose } from '../types';
+import { PurposeField } from './PurposeField';
+import { MinistryKind } from './functionOptions';
 import { applyChoices, type Choice } from '../services/roster';
 import { MemberPicker } from './MemberPicker';
 import { memberIds } from './AddMembers';
@@ -34,6 +36,8 @@ export const NewEventModal: React.FC<NewEventModalProps> = ({
   allEvents,
   today,
 }) => {
+  const type = useContext(MinistryKind);
+  const [purpose, setPurpose] = useState<EventPurpose>('service');
   const [title, setTitle] = useState('Culto de Domingo - Noite');
   const [date, setDate] = useState(nextSunday);
   const [time, setTime] = useState('19:00');
@@ -41,7 +45,9 @@ export const NewEventModal: React.FC<NewEventModalProps> = ({
   const [location, setLocation] = useState('Nave Principal - Altar Central');
   // Quem cria a escala não vira líder dela: líder é uma escolha.
   const [leaderId, setLeaderId] = useState('');
-  const [generalNotes, setGeneralNotes] = useState('Passagem de som às 17h30. Vestimenta preto e azul.');
+  const [generalNotes, setGeneralNotes] = useState(
+    `${type === 'music' ? 'Passagem de som' : 'Chegada'} às 17h30. Vestimenta preto e azul.`,
+  );
 
   const [saving, setSaving] = useState(false);
   const [picking, setPicking] = useState(false);
@@ -62,6 +68,8 @@ export const NewEventModal: React.FC<NewEventModalProps> = ({
     status: 'DRAFT',
     members: [],
     setlist: [],
+    // Só a dança grava a finalidade: os outros ficam com o padrão do banco.
+    ...(type === 'dance' && { purpose }),
     createdAt: '',
   };
 
@@ -88,6 +96,7 @@ export const NewEventModal: React.FC<NewEventModalProps> = ({
       generalNotes,
       members: applyChoices(chosen, allUsers, draft, memberIds),
       setlist: [],
+      ...(type === 'dance' && { purpose }),
       createdAt: new Date().toISOString(),
     };
 
@@ -131,6 +140,8 @@ export const NewEventModal: React.FC<NewEventModalProps> = ({
               className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
             />
           </div>
+
+          {type === 'dance' && <PurposeField value={purpose} onChange={setPurpose} />}
 
           <div className="grid grid-cols-2 gap-3">
             <div>
@@ -201,7 +212,7 @@ export const NewEventModal: React.FC<NewEventModalProps> = ({
               rows={2}
               value={generalNotes}
               onChange={(e) => setGeneralNotes(e.target.value)}
-              placeholder="Ex: Passagem de som às 17h30, vestimenta padrão..."
+              placeholder={`Ex: ${type === 'music' ? 'Passagem de som' : 'Chegada'} às 17h30, vestimenta padrão...`}
               className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
             />
           </div>

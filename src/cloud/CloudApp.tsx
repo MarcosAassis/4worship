@@ -14,8 +14,9 @@ import { AppShell } from '../components/AppShell';
 import { AuthOnboarding, type RemoteAuth } from '../components/AuthOnboarding';
 import { AutoScheduleModal } from '../components/AutoScheduleModal';
 import { FunctionChanges } from '../components/FunctionChanges';
-import { canSuggestFor, INSTRUMENTS, ORIGINAL_INSTRUMENTS } from '../services/autoSchedule';
-import { FunctionOptions } from '../components/functionOptions';
+import { canSuggestFor, ORIGINAL_INSTRUMENTS } from '../services/autoSchedule';
+import { FunctionOptions, MinistryKind } from '../components/functionOptions';
+import { functionsOf, hasRepertoire, ministryType, typeChangeWarnings, typeInfo } from '../services/ministry';
 import { DashboardOverview } from '../components/DashboardOverview';
 import { SchedulesView } from '../components/SchedulesView';
 import { ScheduleDetailModal } from '../components/ScheduleDetailModal';
@@ -124,6 +125,8 @@ function Cloud() {
   const [orgId, setOrgId] = useState<string | null>(null);
   const [choosing, setChoosing] = useState(false);
   const [chooserNotice, setChooserNotice] = useState<string | null>(null);
+  /** O banco recebeu a migração 001200. Sem ela, todo ministério é de música. */
+  const [typesReady, setTypesReady] = useState(false);
 
   const loadMemberships = useCallback(
     async (preferred?: string) => {
@@ -156,6 +159,11 @@ function Cloud() {
   useEffect(() => {
     if (orgId) localStorage.setItem(ORG_KEY, orgId);
   }, [orgId]);
+
+  useEffect(() => {
+    if (!userId) return setTypesReady(false);
+    void api.hasMinistryTypes().then(setTypesReady);
+  }, [userId, orgId, choosing]);
 
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef(0);
@@ -307,6 +315,7 @@ function Cloud() {
     recovering: recovering && Boolean(session),
     notice: farewell ?? chooserNotice ?? linkError,
     deleteAccount: () => setDeletingAccount(true),
+    ministryTypes: typesReady,
     ministries: (memberships ?? []).map((m) => ({
       id: m.organizationId,
       name: m.organizationName,
@@ -354,8 +363,9 @@ function Cloud() {
       try {
         const id = await api.createOrganization({ ...input, phone: metadata?.phone });
         if (logoUrl) {
+          const { type: _type, ...identity } = input;
           await api
-            .updateOrg({ id, ...input, logoUrl } as Organization)
+            .updateOrg({ id, ...identity, logoUrl } as Organization)
             .catch(() => showToast('Ministério criado, mas a imagem não foi salva.'));
         }
         await enterMinistry(id);
@@ -504,11 +514,15 @@ function Cloud() {
   const pendingCount = events.reduce((n, e) => n + e.members.filter((m) => m.status === 'PENDING' && !m.user.removedAt).length, 0);
 
   const today = todayIn(org.timeZone);
+  const type = ministryType(org.type);
+  // Função nova só é aceita pelo banco atualizado; ministério de outro tipo já é dele.
+  const functionOptions = type === 'music' && !data.extraFunctions ? ORIGINAL_INSTRUMENTS : functionsOf(type);
   const ministryOptions = (memberships ?? []).map((m) => ({
     id: m.organizationId,
     name: m.organizationId === org.id ? org.name : m.organizationName,
     churchName: m.organizationId === org.id ? org.churchName : m.churchName,
     role: m.organizationId === org.id ? me.role : m.role,
+    type: m.organizationId === org.id ? type : ministryType(m.type),
   }));
   const upcomingDrafts = events.filter((e) => canSuggestFor(e, org.timeZone));
 
@@ -780,7 +794,8 @@ function Cloud() {
             result.skipped.push(`${label}: entrou sem as músicas recusadas.`);
           }
           try {
-            await api.insertEvent({ ...event, setlist });
+            // A finalidade só vale na dança (e só o banco atualizado tem a coluna).
+            await api.insertEvent({ ...event, setlist, purpose: type === 'dance' ? event.purpose : undefined });
             result.events += 1;
           } catch (error) {
             result.skipped.push(`${label}: ${errorMessage(error)}`);
@@ -799,7 +814,8 @@ function Cloud() {
   };
 
   return (
-    <FunctionOptions.Provider value={data.extraFunctions ? INSTRUMENTS : ORIGINAL_INSTRUMENTS}>
+    <MinistryKind.Provider value={type}>
+    <FunctionOptions.Provider value={functionOptions}>
     <div key={org.id} className="min-h-screen selection:bg-indigo-500 selection:text-white">
       {toastView}
       {store.saving && (
@@ -863,7 +879,7 @@ function Cloud() {
           />
         )}
 
-        {currentTab === 'songs' && (
+        {currentTab === 'songs' && hasRepertoire(type) && (
           <SongsRepertoireView
             songs={songs}
             organizationId={org.id}
@@ -1083,6 +1099,20 @@ function Cloud() {
           onRegenerateInvite={regenerate}
           onLeaveMinistry={() => setChoosing(true)}
           onLogout={logout}
+          onChangeType={
+            typesReady && me.role === 'ADMIN'
+              ? async (next) => {
+                  if (next === type) return;
+                  const warnings = typeChangeWarnings(next, team, events, songs.length);
+                  if (!confirm([`Mudar o tipo para ${typeInfo(next).label}? Nada é apagado.`, ...warnings].join('\n'))) return;
+                  await store.flushAll();
+                  if (await store.commit(() => api.setMinistryType(org.id, next))) {
+                    showToast('Tipo do ministério alterado.');
+                    await loadMemberships(shownOrg.current ?? org.id);
+                  }
+                }
+              : undefined
+          }
           cloud
         >
           <PlanSection
@@ -1114,6 +1144,7 @@ function Cloud() {
       )}
     </div>
     </FunctionOptions.Provider>
+    </MinistryKind.Provider>
   );
 
   async function regenerate() {

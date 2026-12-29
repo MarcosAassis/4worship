@@ -80,13 +80,13 @@ export const SongPicker: React.FC<SongPickerProps> = ({ songs, inSetlist, onAdd 
                   <span className="block truncate text-xs font-bold text-slate-900">{song.title}</span>
                   <span className="block truncate text-[11px] text-slate-500">
                     {song.artist}
-                    {inSetlist.has(song.id) && ' · já está neste culto'}
+                    {inSetlist.has(song.id) && ' · já está nesta escala'}
                   </span>
                 </span>
               </label>
               {choice ? (
                 <select
-                  aria-label={`Tom de ${song.title} neste culto`}
+                  aria-label={`Tom de ${song.title} nesta escala`}
                   value={choice.key}
                   onChange={(e) =>
                     setChosen((list) => list.map((c) => (c.id === song.id ? { ...c, key: e.target.value } : c)))

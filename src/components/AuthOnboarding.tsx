@@ -10,7 +10,8 @@ import {
   Users,
   ImagePlus,
 } from 'lucide-react';
-import { Organization, User } from '../types';
+import { MinistryType, Organization, User } from '../types';
+import { MINISTRY_TYPES, typeInfo } from '../services/ministry';
 import {
   findOrganizationByCode,
   generateInviteCode,
@@ -30,7 +31,9 @@ export interface RemoteAuth {
   resendConfirmation: (email: string) => Promise<string | null>;
   requestReset: (email: string) => Promise<string | null>;
   setPassword: (password: string) => Promise<string | null>;
-  createMinistry: (input: { name: string; churchName?: string; city: string; logoUrl?: string }) => Promise<string | null>;
+  createMinistry: (input: { name: string; churchName?: string; city: string; logoUrl?: string; type: MinistryType }) => Promise<string | null>;
+  /** O banco recebeu a migração 001200: dá para escolher o tipo. */
+  ministryTypes: boolean;
   joinMinistry: (code: string) => Promise<string | null>;
   ministries: { id: string; name: string; churchName?: string }[];
   selectMinistry: (id: string) => void;
@@ -91,6 +94,8 @@ export const AuthOnboarding: React.FC<AuthOnboardingProps> = ({
   const [code, setCode] = useState(initialCode);
   const [codeError, setCodeError] = useState<string | null>(null);
 
+  const [type, setType] = useState<MinistryType>('music');
+  const canChooseType = remote?.ministryTypes ?? true;
   const [ministryName, setMinistryName] = useState('');
   const [churchName, setChurchName] = useState('');
   const [city, setCity] = useState('');
@@ -196,6 +201,7 @@ export const AuthOnboarding: React.FC<AuthOnboardingProps> = ({
             churchName: churchName.trim() || undefined,
             city: city.trim(),
             logoUrl,
+            type: canChooseType ? type : 'music',
           }),
         );
       });
@@ -209,6 +215,7 @@ export const AuthOnboarding: React.FC<AuthOnboardingProps> = ({
       churchName: churchName.trim() || undefined,
       city: city.trim() || '',
       logoUrl,
+      type,
       leadersCount: 1,
       musiciansCount: 1,
       inviteCode: generateInviteCode(),
@@ -258,7 +265,7 @@ export const AuthOnboarding: React.FC<AuthOnboardingProps> = ({
       <div className="relative mx-auto flex min-h-screen max-w-lg flex-col justify-center px-4 py-10">
         <div className="mb-8">
           <img src={logoOnDark} alt="4worship" width={145} height={44} className="h-11 w-auto" />
-          <p className="mt-2 text-xs text-white/45">Gestão de ministérios de louvor</p>
+          <p className="mt-2 text-xs text-white/45">Gestão de ministérios da igreja</p>
         </div>
 
         <div className="rounded-3xl border border-white/10 bg-white/[0.04] p-6 shadow-2xl backdrop-blur-sm sm:p-8">
@@ -533,12 +540,37 @@ export const AuthOnboarding: React.FC<AuthOnboardingProps> = ({
                   Esses dados aparecem para a equipe e no convite de entrada.
                 </p>
               </div>
+              {canChooseType && (
+                <fieldset>
+                  <legend className="mb-1 text-xs font-bold text-white/70">Tipo do ministério</legend>
+                  <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+                    {MINISTRY_TYPES.map((t) => (
+                      <label
+                        key={t.id}
+                        className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3 text-xs font-bold ${
+                          type === t.id ? 'border-indigo-400 bg-indigo-500/20 text-white' : 'border-white/10 bg-white/5 text-white/70'
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name="ministry-type"
+                          checked={type === t.id}
+                          onChange={() => setType(t.id)}
+                          className="h-4 w-4 accent-indigo-500"
+                        />
+                        {t.label}
+                      </label>
+                    ))}
+                  </div>
+                  <p className="mt-1 text-[11px] text-white/50">{typeInfo(type).hint}</p>
+                </fieldset>
+              )}
               <div>
                 <label className="mb-1 block text-xs font-bold text-white/70">Nome do ministério</label>
                 <input
                   value={ministryName}
                   onChange={(e) => setMinistryName(e.target.value)}
-                  placeholder="Ex: Ministério de Louvor Shammah"
+                  placeholder={typeInfo(type).example}
                   className="w-full rounded-xl border border-white/10 bg-white/5 px-3 py-2.5 text-sm text-white placeholder:text-white/25 focus:border-indigo-400 focus:outline-none"
                 />
               </div>
@@ -567,7 +599,7 @@ export const AuthOnboarding: React.FC<AuthOnboardingProps> = ({
                     {logoUrl ? (
                       <img src={logoUrl} alt="" className="h-full w-full object-cover" />
                     ) : (
-                      <Music2 className="h-6 w-6 text-white/50" />
+                      type === 'music' ? <Music2 className="h-6 w-6 text-white/50" /> : <Users className="h-6 w-6 text-white/50" />
                     )}
                   </div>
                   <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs font-semibold text-white/80 hover:bg-white/10">

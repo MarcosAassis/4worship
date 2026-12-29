@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useContext, useState } from 'react';
 import { ArrowDown, ArrowUp, GripVertical, Trash2, Youtube } from 'lucide-react';
 import { ScheduleMember, SetlistSong, Song, WorshipEvent } from '../types';
 import { newId } from '../services/ids';
@@ -9,6 +9,7 @@ import { CifraClubButton } from './CifraClubButton';
 import { KeyOptions } from './KeyOptions';
 import { SongCover } from './SongCover';
 import { SongPicker } from './SongPicker';
+import { MinistryKind } from './functionOptions';
 
 interface SetlistEditorProps {
   event: WorshipEvent;
@@ -24,6 +25,8 @@ const field =
 export const SetlistEditor: React.FC<SetlistEditorProps> = ({ event, allSongs, readOnly, onChange }) => {
   // O projeto não tem os tipos do React, então as props chegam sem tipo.
   const list: SetlistSong[] = event.setlist;
+  // Na dança a música é da apresentação: não há vocal nem banda.
+  const dance = useContext(MinistryKind) === 'dance';
   const [dragging, setDragging] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
 
@@ -71,7 +74,7 @@ export const SetlistEditor: React.FC<SetlistEditorProps> = ({ event, allSongs, r
 
         {!list.length && (
           <p className="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-6 text-center text-xs italic text-slate-500">
-            Nenhuma música adicionada ao repertório deste culto ainda.
+            Nenhuma música adicionada ao repertório {dance ? 'desta apresentação' : 'deste culto'} ainda.
           </p>
         )}
 
@@ -156,7 +159,7 @@ export const SetlistEditor: React.FC<SetlistEditorProps> = ({ event, allSongs, r
                 {readOnly ? (
                   <div className="space-y-1 text-xs">
                     <p className="font-bold text-indigo-700">Tom: {formatKey(item.assignedKey)}</p>
-                    {singerName(item.leadSingerId) && (
+                    {!dance && singerName(item.leadSingerId) && (
                       <p className="text-slate-600">Vocal: {singerName(item.leadSingerId)}</p>
                     )}
                     {item.customNotes && <p className="break-words italic text-slate-500">{item.customNotes}</p>}
@@ -172,6 +175,7 @@ export const SetlistEditor: React.FC<SetlistEditorProps> = ({ event, allSongs, r
                     >
                       <KeyOptions current={item.assignedKey} prefix="Tom: " />
                     </select>
+                    {!dance && (
                     <select
                       aria-label={`Vocal de ${item.song.title}`}
                       value={item.leadSingerId ?? ''}
@@ -188,14 +192,15 @@ export const SetlistEditor: React.FC<SetlistEditorProps> = ({ event, allSongs, r
                         </option>
                       ))}
                     </select>
+                    )}
                     <input
                       type="text"
                       aria-label={`Instruções para ${item.song.title}`}
                       maxLength={500}
                       value={item.customNotes ?? ''}
                       onChange={(e) => patch(item.id, { customNotes: e.target.value || undefined })}
-                      placeholder="Instruções para a banda..."
-                      className={`${field} col-span-2 placeholder-slate-400 sm:col-span-1`}
+                      placeholder={dance ? 'Instruções para a dança...' : 'Instruções para a banda...'}
+                      className={`${field} col-span-2 placeholder-slate-400 ${dance ? 'sm:col-span-2' : 'sm:col-span-1'}`}
                     />
                     <p className="col-span-full text-[11px] text-slate-500">Tom: {formatKey(item.assignedKey)}</p>
                   </div>

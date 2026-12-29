@@ -19,6 +19,8 @@ interface Invite {
   member_name: string;
   instrument: string;
   status: 'PENDING' | 'CONFIRMED' | 'DECLINED';
+  /** Só com a migração 001200. */
+  ministry_type?: string;
   /** Só com a migração 001000. */
   previous_instrument?: string | null;
   event: {
@@ -29,6 +31,7 @@ interface Invite {
     location: string;
     leader_name: string;
     time_zone: string;
+    purpose?: string;
   };
   setlist: { title: string; artist: string; key: string; cifra_club_url: string | null; youtube_url: string | null }[];
 }
@@ -141,6 +144,7 @@ export default function PublicRsvp({ token }: { token: string }) {
   const { invite } = page;
   const { event } = invite;
   const started = hasStarted(event, event.time_zone);
+  const presentation = invite.ministry_type === 'dance' && event.purpose === 'presentation';
   const otherZone = event.time_zone !== Intl.DateTimeFormat().resolvedOptions().timeZone;
   return shell(
     <>
@@ -179,7 +183,7 @@ export default function PublicRsvp({ token }: { token: string }) {
               ? 'Você avisou que não pode ir.'
               : started
                 ? 'Sem resposta registrada.'
-                : 'Você vai poder servir neste culto?'}
+                : `Você vai poder servir ${presentation ? 'nesta apresentação' : 'neste culto'}?`}
         </p>
         {started ? (
           <p className="text-sm text-slate-600">
@@ -234,7 +238,9 @@ export default function PublicRsvp({ token }: { token: string }) {
 
       {invite.setlist.length > 0 && (
         <div className={`${card} space-y-3`}>
-          <h2 className="text-xs font-bold uppercase tracking-wider text-slate-600">Repertório</h2>
+          <h2 className="text-xs font-bold uppercase tracking-wider text-slate-600">
+            {presentation ? 'Músicas' : 'Repertório'}
+          </h2>
           {invite.setlist.map((song, index) => (
             <div key={index} className="space-y-1.5 border-t border-slate-100 pt-3 first:border-0 first:pt-0">
               <p className="text-sm font-bold text-slate-900">

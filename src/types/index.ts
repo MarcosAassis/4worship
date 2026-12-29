@@ -2,12 +2,6 @@ export type UserRole = 'ADMIN' | 'TEAM_LEADER' | 'MUSICIAN';
 
 export type AppTab = 'home' | 'schedules' | 'songs' | 'musicians' | 'notifications';
 
-export const ROLE_LABELS: Record<UserRole, string> = {
-  ADMIN: 'Administrador',
-  TEAM_LEADER: 'Líder de louvor',
-  MUSICIAN: 'Músico',
-};
-
 export type InstrumentType = 
   | 'Vocal Líder'
   | 'Backing Vocal'
@@ -30,7 +24,25 @@ export type InstrumentType =
   | 'Ministro'
   | 'Líder'
   | 'Pastor'
-  | 'Coordenador Musical';
+  | 'Coordenador Musical'
+  | 'Diretor'
+  | 'Ator/Atriz'
+  | 'Roteiro'
+  | 'Figurino'
+  | 'Cenário'
+  | 'Sonoplastia'
+  | 'Redes Sociais'
+  | 'Coreógrafo'
+  | 'Dançarino(a)'
+  | 'Coordenador'
+  | 'Apoio'
+  | 'Recepção';
+
+/** Tipo do ministério, escolhido na criação. */
+export type MinistryType = 'music' | 'theater' | 'media' | 'dance' | 'other';
+
+/** Só na dança: apresentação leva músicas; culto não precisa. */
+export type EventPurpose = 'service' | 'presentation';
 
 export type AttendanceStatus = 'PENDING' | 'CONFIRMED' | 'DECLINED';
 
@@ -76,6 +88,8 @@ export interface Organization {
   inviteCodeUpdatedAt: string;
   /** Fuso da igreja (na nuvem). */
   timeZone?: string;
+  /** Sem valor, é de música. */
+  type?: MinistryType;
 }
 
 export interface Song {
@@ -166,6 +180,8 @@ export interface WorshipEvent {
   members: ScheduleMember[];
   setlist: SetlistSong[];
   generalNotes?: string;
+  /** Sem valor, é de culto. */
+  purpose?: EventPurpose;
   createdAt: string;
 }
 

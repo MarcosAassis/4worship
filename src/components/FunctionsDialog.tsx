@@ -1,8 +1,8 @@
 import React, { useContext, useState } from 'react';
 import { Pencil } from 'lucide-react';
 import type { InstrumentType } from '../types';
-import { FUNCTION_GROUPS } from '../services/autoSchedule';
-import { FunctionOptions } from './functionOptions';
+import { functionGroups, functionsOf } from '../services/ministry';
+import { FunctionOptions, MinistryKind } from './functionOptions';
 import { Sheet } from './Sheet';
 
 /** As funções da pessoa como etiquetas; tocar abre a janela de escolha. */
@@ -53,6 +53,7 @@ export const FunctionsDialog: React.FC<FunctionsDialogProps> = ({ name, own, ini
     setStale(true);
   }
   const options = useContext(FunctionOptions);
+  const type = useContext(MinistryKind);
   const offered = (i: InstrumentType) => !own.includes(i) && (options.includes(i) || initial.includes(i));
   const group = (title: string, list: InstrumentType[]) =>
     list.length > 0 && (
@@ -91,9 +92,10 @@ export const FunctionsDialog: React.FC<FunctionsDialogProps> = ({ name, own, ini
           </p>
         )}
         {group('Funções da pessoa', own)}
-        {FUNCTION_GROUPS.map((g) => (
+        {functionGroups(type).map((g) => (
           <React.Fragment key={g.title}>{group(g.title, g.functions.filter(offered))}</React.Fragment>
         ))}
+        {group('Outras funções', initial.filter((i) => !own.includes(i) && !functionsOf(type).includes(i)))}
       </div>
       <div className="safe-area-pb shrink-0 space-y-2 border-t border-slate-200 bg-slate-50 px-4 pt-3">
         <p aria-live="polite" className="text-[11px] text-slate-600">

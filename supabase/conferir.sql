@@ -129,5 +129,18 @@ union all select '22. mais funções no cadastro (arquivo 001100)',
   and exists (select 1 from pg_proc p where p.oid = to_regprocedure('public.has_extra_functions()')
     and has_function_privilege('authenticated', p.oid, 'execute')
     and not has_function_privilege('anon', p.oid, 'execute'))
+union all select '23. tipos de ministério (arquivo 001200)',
+  (select count(*) = 2 from pg_attribute a
+    where (a.attrelid, a.attname) in ((to_regclass('public.organizations'), 'type'), (to_regclass('public.events'), 'purpose'))
+    and not a.attisdropped)
+  and not has_column_privilege('authenticated', to_regclass('public.organizations'), 'type', 'update')
+  and exists (select 1 from pg_constraint where conrelid = to_regclass('public.members')
+    and conname = 'members_instruments_check' and pg_get_constraintdef(oid) like '%Sonoplastia%')
+  and (select count(*) = 3 and bool_and(has_function_privilege('authenticated', p.oid, 'execute')
+      and not has_function_privilege('anon', p.oid, 'execute'))
+    from pg_proc p where p.pronamespace = 'public'::regnamespace
+    and p.proname in ('create_ministry', 'set_ministry_type', 'has_ministry_types'))
+  and exists (select 1 from pg_proc where oid = to_regprocedure('public.view_rsvp(text)')
+    and prosrc like '%ministry_type%')
 ) as itens
 order by split_part(item, '.', 1)::int;

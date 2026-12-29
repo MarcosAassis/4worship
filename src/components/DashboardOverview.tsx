@@ -16,6 +16,7 @@ import {
 import { WorshipEvent, Song, User, Organization, AppTab } from '../types';
 import { UnavailabilityEditor } from './UnavailabilityEditor';
 import { todayIso } from '../services/songUpdates';
+import { hasRepertoire, ministryType } from '../services/ministry';
 
 interface DashboardOverviewProps {
   events: WorshipEvent[];
@@ -56,6 +57,8 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
   unavailability,
   today = todayIso(),
 }) => {
+  const repertoire = hasRepertoire(ministryType(activeOrg.type));
+  const summary = repertoire ? 'escalas, repertório e confirmações' : 'escalas e confirmações';
   let totalPositions = 0;
   let confirmedPositions = 0;
   let pendingPositions = 0;
@@ -125,8 +128,8 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
               </div>
               <p className="text-sm leading-relaxed text-white/60">
                 {activeOrg.churchName?.trim()
-                  ? `${activeOrg.churchName} · acompanhe escalas, repertório e confirmações da equipe em um só lugar.`
-                  : 'Acompanhe escalas, repertório e confirmações da equipe em um só lugar.'}
+                  ? `${activeOrg.churchName} · acompanhe ${summary} da equipe em um só lugar.`
+                  : `Acompanhe ${summary} da equipe em um só lugar.`}
               </p>
             </div>
           </div>
@@ -140,6 +143,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
               <Plus className="h-4 w-4" />
               Nova escala
             </button>
+            {repertoire && (
             <button
               onClick={onOpenNewSong}
               className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-white/10"
@@ -147,12 +151,13 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
               <Music2 className="h-4 w-4 text-amber-300" />
               Nova música
             </button>
+            )}
           </div>
           )}
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className={`grid grid-cols-2 gap-3 ${repertoire ? 'lg:grid-cols-4' : 'lg:grid-cols-3'}`}>
         <button
           onClick={() => onNavigateToTab('schedules')}
           className="rounded-2xl border border-slate-200/80 bg-white p-4 text-left shadow-xs transition hover:border-indigo-200 hover:shadow-sm"
@@ -191,6 +196,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
           </div>
         </button>
 
+        {repertoire && (
         <button
           onClick={() => onNavigateToTab('songs')}
           className="rounded-2xl border border-slate-200/80 bg-white p-4 text-left shadow-xs transition hover:border-violet-200 hover:shadow-sm"
@@ -201,10 +207,11 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
           <p className="mt-2 text-2xl font-black tracking-tight">{songs.length}</p>
           <p className="mt-0.5 text-xs text-slate-500">músicas cadastradas</p>
         </button>
+        )}
 
         <button
           onClick={() => onNavigateToTab('musicians')}
-          className="rounded-2xl border border-slate-200/80 bg-white p-4 text-left shadow-xs transition hover:border-sky-200 hover:shadow-sm"
+          className={`rounded-2xl border border-slate-200/80 bg-white p-4 text-left shadow-xs transition hover:border-sky-200 hover:shadow-sm ${repertoire ? '' : 'col-span-2 lg:col-span-1'}`}
         >
           <p className="flex items-center gap-1.5 text-[11px] font-semibold text-sky-600">
             <Users className="h-3.5 w-3.5" /> Equipe

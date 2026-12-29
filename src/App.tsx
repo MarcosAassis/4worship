@@ -43,6 +43,8 @@ import { generateInviteCode } from './services/inviteCode';
 import { applySongToEvents, todayIso } from './services/songUpdates';
 import { canSuggestFor } from './services/autoSchedule';
 import { hasStarted } from './services/dates';
+import { FunctionOptions, MinistryKind } from './components/functionOptions';
+import { functionsOf, hasRepertoire, ministryType, typeChangeWarnings, typeInfo } from './services/ministry';
 import { describePublishResult } from './services/publishResult';
 import { AppTheme, applyTheme } from './theme';
 
@@ -235,6 +237,7 @@ export default function App() {
         organizationName: activeOrg.name,
         churchName: activeOrg.churchName,
         appBaseUrl: window.location.origin,
+        ministryType: type,
       });
 
       const res = await ResendEmailService.sendEmail({
@@ -314,6 +317,7 @@ export default function App() {
         event: targetEvent,
         declineReason: reason,
         appBaseUrl: window.location.origin,
+        ministryType: type,
       });
 
       const res = await ResendEmailService.sendEmail({
@@ -396,6 +400,7 @@ export default function App() {
   const orgUsers = activeOrg ? users.filter((u) => u.organizationId === activeOrg.id) : users;
   const orgEvents = activeOrg ? events.filter((e) => e.organizationId === activeOrg.id) : events;
   const orgSongs = activeOrg ? songs.filter((s) => s.organizationId === activeOrg.id) : songs;
+  const type = ministryType(activeOrg?.type);
 
   // Não mostra o histórico de escalas de outro ministério (inclusive o de demonstração).
   const otherOrgEventIds = new Set(events.filter((e) => e.organizationId !== activeOrg?.id).map((e) => e.id));
@@ -409,6 +414,13 @@ export default function App() {
   // No modo local, o horário do culto é o do aparelho.
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const upcomingDrafts = orgEvents.filter((e) => canSuggestFor(e, timeZone));
+
+  const handleChangeType = (next: typeof type) => {
+    if (!activeOrg || currentUser?.role !== 'ADMIN' || next === type) return;
+    const warnings = typeChangeWarnings(next, orgUsers, orgEvents, orgSongs.length);
+    if (!confirm([`Mudar o tipo para ${typeInfo(next).label}? Nada é apagado.`, ...warnings].join('\n'))) return;
+    handleUpdateOrg({ ...activeOrg, type: next });
+  };
 
   if (dataSource === 'loading') return null;
 
@@ -436,6 +448,8 @@ export default function App() {
   }
 
   return (
+    <MinistryKind.Provider value={type}>
+    <FunctionOptions.Provider value={functionsOf(type)}>
     <div className="min-h-screen selection:bg-indigo-500 selection:text-white">
       {toastMessage && (
         <div className="animate-fade-in pointer-events-none fixed top-3 left-3 right-3 z-[60] sm:top-auto flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-900/95 px-3.5 py-2.5 text-xs font-semibold text-white shadow-xl backdrop-blur-xs sm:bottom-6 sm:left-auto sm:right-6 sm:max-w-sm">
@@ -490,7 +504,7 @@ export default function App() {
           />
         )}
 
-        {currentTab === 'songs' && (
+        {currentTab === 'songs' && hasRepertoire(type) && (
           <SongsRepertoireView
             songs={orgSongs}
             organizationId={activeOrg.id}
@@ -637,8 +651,11 @@ export default function App() {
           onRegenerateInvite={handleRegenerateInvite}
           onLeaveMinistry={handleLeaveMinistry}
           onLogout={handleLogout}
+          onChangeType={currentUser.role === 'ADMIN' ? handleChangeType : undefined}
         />
       )}
     </div>
+    </FunctionOptions.Provider>
+    </MinistryKind.Provider>
   );
 }

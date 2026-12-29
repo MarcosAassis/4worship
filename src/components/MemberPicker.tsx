@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useContext, useState } from 'react';
 import { AlertTriangle, Search } from 'lucide-react';
 import type { InstrumentType, User, WorshipEvent } from '../types';
-import { INSTRUMENTS } from '../services/autoSchedule';
+import { ALL_FUNCTIONS, functionsOf } from '../services/ministry';
+import { MinistryKind } from './functionOptions';
 import { formatDate } from '../services/dates';
 import { initials, relativeDay, searchText } from '../services/songMedia';
 import {
@@ -44,6 +45,7 @@ function servingText({ count, last, next }: Serving, today: string): string {
  * Só para a liderança: mostra o motivo da indisponibilidade.
  */
 export const MemberPicker: React.FC<MemberPickerProps> = ({ users, event, events, today, chosen, onChange }) => {
+  const type = useContext(MinistryKind);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('');
   /** Pessoa com a janela de funções aberta. */
@@ -57,7 +59,7 @@ export const MemberPicker: React.FC<MemberPickerProps> = ({ users, event, events
   const filters = [
     { key: '', label: 'Todos' },
     { key: 'voices', label: 'Vozes' },
-    ...INSTRUMENTS.map((i) => ({ key: i as string, label: i as string })),
+    ...[...new Set([...functionsOf(type), ...ALL_FUNCTIONS])].map((i) => ({ key: i as string, label: i as string })),
   ].filter((f) => !f.key || team.some((u) => matches(u, f.key)));
 
   const text = searchText(query);

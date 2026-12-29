@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useContext, useState } from 'react';
 import confetti from 'canvas-confetti';
 import { 
   CheckCircle2, 
@@ -18,6 +18,8 @@ import { WorshipEvent, ScheduleMember, AttendanceStatus, Organization } from '..
 import { safeHttpUrl } from '../services/cifraClub';
 import { formatKey } from '../services/musicKeys';
 import { CifraClubButton } from './CifraClubButton';
+import { MinistryKind } from './functionOptions';
+import { usesSongs } from '../services/ministry';
 
 interface RsvpTokenPortalProps {
   event: WorshipEvent;
@@ -38,6 +40,7 @@ export const RsvpTokenPortal: React.FC<RsvpTokenPortalProps> = ({
   allMembers,
   onSwitchMember,
 }) => {
+  const type = useContext(MinistryKind);
   const [showDeclineForm, setShowDeclineForm] = useState(false);
   const [declineReason, setDeclineReason] = useState('');
   const [statusUpdated, setStatusUpdated] = useState<AttendanceStatus | null>(null);
@@ -93,7 +96,7 @@ export const RsvpTokenPortal: React.FC<RsvpTokenPortalProps> = ({
         {/* Portal Header */}
         <div className="bg-slate-50/80 p-6 text-center border-b border-slate-200 relative overflow-hidden">
           <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-600 text-white mx-auto mb-2.5 shadow-sm">
-            <Music className="h-5 w-5" />
+            {type === 'music' ? <Music className="h-5 w-5" /> : <UserCheck className="h-5 w-5" />}
           </div>
           <span className="text-xs uppercase tracking-wider text-indigo-600 font-extrabold">
             {activeOrg.churchName?.trim() || activeOrg.name}
@@ -102,7 +105,7 @@ export const RsvpTokenPortal: React.FC<RsvpTokenPortalProps> = ({
             Convite de Escala: {event.title}
           </h1>
           <p className="text-xs text-slate-600 mt-1 font-medium">
-            Olá, <strong className="text-slate-900">{member.user.name}</strong>! Confirme sua participação no louvor.
+            Olá, <strong className="text-slate-900">{member.user.name}</strong>! Confirme sua participação{type === 'music' ? ' no louvor' : ''}.
           </p>
         </div>
 
@@ -190,6 +193,7 @@ export const RsvpTokenPortal: React.FC<RsvpTokenPortalProps> = ({
           </div>
 
           {/* Repertoire / Setlist */}
+          {usesSongs(type, event) && (
           <div className="space-y-2.5">
             <h4 className="text-xs font-bold text-slate-600 uppercase tracking-wider flex items-center space-x-2">
               <Music className="w-4 h-4 text-indigo-600" />
@@ -240,6 +244,7 @@ export const RsvpTokenPortal: React.FC<RsvpTokenPortalProps> = ({
               ))}
             </div>
           </div>
+          )}
 
           {/* Action RSVP Buttons */}
           <div className="bg-slate-50 p-5 rounded-2xl border border-slate-200 text-center space-y-3.5">
@@ -268,7 +273,7 @@ export const RsvpTokenPortal: React.FC<RsvpTokenPortalProps> = ({
             ) : (
               <div className="space-y-3 max-w-md mx-auto text-left bg-white p-4 rounded-xl border border-rose-200 shadow-xs">
                 <label className="block text-xs font-bold text-rose-800">
-                  Justificativa para o líder de louvor:
+                  Justificativa para o líder{type === 'music' ? ' de louvor' : ''}:
                 </label>
                 <textarea
                   rows={2}
@@ -304,7 +309,7 @@ export const RsvpTokenPortal: React.FC<RsvpTokenPortalProps> = ({
         {/* Footer */}
         <div className="bg-slate-50/90 px-6 py-3 border-t border-slate-200 flex items-center justify-between">
           <span className="text-xs text-slate-500 font-medium">
-            4worship &bull; Gestão de Escalas de Louvor
+            4worship &bull; Gestão de Escalas{type === 'music' ? ' de Louvor' : ''}
           </span>
           <button
             onClick={onClose}

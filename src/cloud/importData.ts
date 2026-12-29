@@ -193,6 +193,8 @@ export function planImport(
       leaderName: text(raw.leaderName, 120) ?? '',
       status: ['PUBLISHED', 'COMPLETED'].includes(raw.status) ? raw.status : 'DRAFT',
       generalNotes: text(raw.generalNotes, 2000),
+      // Só o arquivo de um ministério de dança traz isto.
+      ...(raw.purpose === 'presentation' && { purpose: 'presentation' as const }),
       createdAt: new Date().toISOString(),
       members,
       setlist,

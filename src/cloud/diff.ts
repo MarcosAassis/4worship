@@ -52,6 +52,8 @@ export function eventColumns(event: WorshipEvent): Record<string, unknown> {
     leader_name: event.leaderName,
     status: event.status,
     general_notes: event.generalNotes || null,
+    // Sem valor (banco sem a coluna ou ministério que não é de dança) não vai na gravação.
+    ...(event.purpose && { purpose: event.purpose }),
   };
 }
 
