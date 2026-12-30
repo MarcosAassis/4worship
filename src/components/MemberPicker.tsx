@@ -4,7 +4,8 @@ import type { InstrumentType, User, WorshipEvent } from '../types';
 import { ALL_FUNCTIONS, functionsOf } from '../services/ministry';
 import { MinistryKind } from './functionOptions';
 import { formatDate } from '../services/dates';
-import { initials, relativeDay, searchText } from '../services/songMedia';
+import { relativeDay, searchText } from '../services/songMedia';
+import { Avatar } from './Avatar';
 import {
   defaultInstrument,
   heldInstruments,
@@ -156,12 +157,7 @@ export const MemberPicker: React.FC<MemberPickerProps> = ({ users, event, events
                   onChange={() => toggle(user, held)}
                   className="mt-2 h-4 w-4 shrink-0 accent-indigo-600"
                 />
-                <span
-                  aria-hidden
-                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-[11px] font-bold text-indigo-700 ${blocked ? 'opacity-50' : ''}`}
-                >
-                  {initials(user.name)}
-                </span>
+                <Avatar user={user} className={`h-8 w-8 rounded-full bg-indigo-100 text-[11px] text-indigo-700 ${blocked ? 'opacity-50' : ''}`} />
                 <span className="min-w-0 flex-1 text-[11px]">
                   <span className="block truncate text-xs font-bold text-slate-900">{user.name}</span>
                   <span className="block text-slate-500">{servingText(serving, today)}</span>

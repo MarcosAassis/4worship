@@ -1,3 +1,4 @@
+import { Avatar } from './Avatar';
 import React, { useContext, useState } from 'react';
 import {
   Calendar,
@@ -14,7 +15,7 @@ import {
 } from 'lucide-react';
 import { WorshipEvent } from '../types';
 import { todayIso } from '../services/songUpdates';
-import { initials, relativeDay, searchText } from '../services/songMedia';
+import { relativeDay, searchText } from '../services/songMedia';
 import { scaleShareText } from '../services/shareText';
 import { usesSongs } from '../services/ministry';
 import { MinistryKind } from './functionOptions';
@@ -265,8 +266,8 @@ export const SchedulesView: React.FC<SchedulesViewProps> = ({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                  {/* Só iniciais (foto de endereço externo rastrearia quem abre a lista). Acima do
-                      botão que cobre o cartão, para a dica de cada bolinha aparecer. */}
+                  {/* Só a foto enviada ao próprio app (photoUrl): endereço externo rastrearia quem abre a lista.
+                      Acima do botão que cobre o cartão, para a dica de cada bolinha aparecer. */}
                   {team.length > 0 && (
                     <ul
                       aria-label="Equipe"
@@ -282,7 +283,7 @@ export const SchedulesView: React.FC<SchedulesViewProps> = ({
                             key={user.id}
                             title={label}
                             aria-label={label}
-                            className={`flex h-8 w-8 items-center justify-center rounded-full border-2 bg-indigo-600 text-[10px] font-bold text-white ${
+                            className={`rounded-full border-2 ${
                               status === 'CONFIRMED'
                                 ? 'border-emerald-500'
                                 : status === 'DECLINED'
@@ -290,7 +291,7 @@ export const SchedulesView: React.FC<SchedulesViewProps> = ({
                                   : 'border-amber-400'
                             }`}
                           >
-                            {initials(user.name)}
+                            <Avatar user={user} className="h-7 w-7 rounded-full bg-indigo-600 text-[10px] text-white" />
                           </li>
                         );
                       })}
