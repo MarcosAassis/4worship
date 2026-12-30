@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { diffEvent, rehearsalChanged, setlistOrderChange } from './diff';
 import { planImport } from './importData';
 import type { User, WorshipEvent } from '../types';
+import { churchInviteLink, takeChurchInvite } from '../services/inviteCode';
 import { POOL, planMove, runChanges, undoChanges, type SeatChange } from './churchSeats';
 
 const seed = JSON.parse(readFileSync(new URL('../../data/dados-iniciais.json', import.meta.url), 'utf8'));
@@ -140,4 +141,12 @@ test('reduz antes de aumentar e restaura se a segunda falhar', async () => {
     }),
     /seats_half_moved/,
   );
+});
+
+test('link de convite da igreja: sai da barra de endereço e não mexe no resto', () => {
+  const link = churchInviteLink('abcd-2345-ef67', 'https://app.example.com/');
+  assert.equal(link, 'https://app.example.com/#igreja=ABCD2345EF67');
+  assert.deepEqual(takeChurchInvite(link), { code: 'ABCD2345EF67', clean: '/' });
+  assert.deepEqual(takeChurchInvite('https://app.example.com/?eventId=1#igreja=ab-12'), { code: 'AB12', clean: '/?eventId=1' });
+  assert.deepEqual(takeChurchInvite('https://app.example.com/?codigo=ABC#x'), { code: '', clean: '/?codigo=ABC#x' });
 });

@@ -40,6 +40,11 @@ No menu **SQL Editor**, abra uma consulta nova. Faça isto com cada arquivo, **n
 22. `supabase/migrations/20261228002100_substituicao_sem_indicar.sql`
 23. `supabase/migrations/20261228002200_igreja.sql`
 24. `supabase/migrations/20261228002300_igreja_vagas.sql`
+25. `supabase/migrations/20261228002400_vagas_sob_medida.sql`
+26. `supabase/migrations/20261228002500_planos_da_igreja.sql`
+27. `supabase/migrations/20261228002600_igreja_ve_ministerios.sql`
+
+**Já rodou até o 26 (002500)?** Rode só o 27 (002600) e depois o `conferir.sql` (linha 36). Ele não apaga registros e pode ser rodado de novo. Com ele, administradores e membros da igreja veem os ministérios dela, só para leitura. Enquanto não rodar, o app funciona, sem essa visão.
 
 **Já rodou até o 23 (002200)?** Rode só o 24 (002300) e depois o `conferir.sql` (linha 35). Ele não apaga registros e pode ser rodado de novo. Com ele a igreja passa a ter vagas, e o ministério que pede para entrar espera a aprovação. Os limites continuam valendo só com a cobrança ligada. Se algum dia rodar de novo o 8 (000700), o 9 (000800) ou o 23 (002200), rode o 24 em seguida.
 
@@ -83,7 +88,7 @@ Abra o arquivo, copie **todo** o conteúdo, cole no editor e clique em **Run**. 
 
 ### Conferir
 
-Cole o conteúdo de `supabase/conferir.sql` em uma consulta nova e clique em **Run**. Ele só lê. O esperado são **35 linhas, todas com `ok = true`**. Se alguma vier `false`, não convide ninguém e peça ajuda.
+Cole o conteúdo de `supabase/conferir.sql` em uma consulta nova e clique em **Run**. Ele só lê. O esperado são **36 linhas, todas com `ok = true`**. Se alguma vier `false`, não convide ninguém e peça ajuda.
 
 ## 3. Ajustar o login
 
@@ -186,7 +191,8 @@ Não há passo extra além de rodar o arquivo: ele usa o mesmo `PUSH_SERVER_SECR
 - A igreja é opcional. Cada ministério está em no máximo uma. O administrador do ministério pede para entrar, e um administrador da igreja aprova ou recusa (se for a mesma pessoa, entra direto). Sair é com o administrador do ministério, e o da igreja também pode desligá-lo. Nada é apagado.
 - **Vagas:** 10 no plano grátis, 25 ou sem limite. Dentro da igreja, a mesma conta em vários ministérios usa uma vaga só (a do ministério em que entrou primeiro); cadastro sem conta conta um cada. Administradores e membros da igreja podem fixar quantas vagas cada ministério tem; os sem número dividem as livres. Fixar ou aumentar só vale se couber junto com o que os outros já fixaram ou usam, e o total da igreja não cresce além da capacidade, com ou sem número fixo. Só barra gente nova, e só com a cobrança ligada. Ministério com plano pago ou isenção própria nunca fica com menos do que já tinha.
 - **Fim da igreja:** se ela era paga ou isenta e é apagada (ou fica sem administrador), cada ministério fica 30 dias sem limite. Sair ou ser desligado não dá prazo.
-- O responsável pela igreja vê só o nome dela, o código, os nomes dos ministérios, quantas pessoas há e os nomes dos outros responsáveis. Não vê membros, escalas nem músicas, e não precisa ser de nenhum ministério.
+- O responsável pela igreja não precisa ser de nenhum ministério. Todos veem o nome da igreja, os ministérios, quantas pessoas há e os nomes dos outros responsáveis.
+- **Ver o ministério (só leitura):** administradores e membros da igreja (visualizadores não) veem escalas publicadas, ensaios, músicas e repertório, a equipe (nome, foto, funções e papel), as datas de indisponibilidade e as faltas. Não veem telefone, e-mail, motivos, substituições, rascunhos, códigos, links, notificações nem cobrança, e não alteram nada. Vale só enquanto o ministério está ligado à igreja.
 - Há três papéis. **Administrador** da igreja: tudo. **Membro**: acompanha, vê o código e pode sair; não convida nem remove ninguém, não muda papéis, não gera código novo e não desliga ministério. **Visualizador**: só vê, sem o código, e pode sair. Quem já viu o código continua sabendo dele: ao rebaixar para visualizador ou remover alguém, gere um código novo.
 - Outra pessoa entra por um convite de uso único, válido por 7 dias, já com o papel escolhido. Sempre fica ao menos um administrador; se o último excluir a conta, a igreja é desfeita: cada ministério volta a ser independente, sem perder nada, e os membros e visualizadores da igreja perdem o vínculo. Ninguém é promovido sozinho.
 - Códigos errados de igreja e de convite contam juntos: 10 por hora por conta.

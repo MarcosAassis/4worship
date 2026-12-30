@@ -5,6 +5,7 @@ import {
   ChevronDown,
   Church as ChurchIcon,
   Drama,
+  Eye,
   GripVertical,
   Inbox,
   KeyRound,
@@ -45,6 +46,7 @@ import {
   useAction,
 } from './Churches';
 import * as api from './db';
+import { MinistryView } from './MinistryView';
 import { POOL, planMove, runChanges, undoChanges, type SeatChange } from './churchSeats';
 
 type Ministry = api.Church['organizations'][number];
@@ -308,7 +310,9 @@ const MinistryCard: React.FC<{
   onStep: (from: string, to: string) => void;
   onSet: (value: number | null) => void;
   onUnlink: () => void;
-}> = ({ church, ministry, type, busy, drag, handleProps, onStep, onSet, onUnlink }) => {
+  /** Só para quem pode ver o ministério por dentro. */
+  onView?: () => void;
+}> = ({ church, ministry, type, busy, drag, handleProps, onStep, onSet, onUnlink, onView }) => {
   const [open, setOpen] = useState(false);
   const [value, setValue] = useState('');
   const [invalid, setInvalid] = useState(false);
@@ -345,6 +349,12 @@ const MinistryCard: React.FC<{
       </div>
 
       <Seats used={seats ? used : ministry.people} held={spare} />
+
+      {onView && (
+        <button type="button" onClick={onView} className={`${secondary} w-full`}>
+          <Eye className="h-4 w-4" /> Ver ministério
+        </button>
+      )}
 
       {seats && (
         <p className="text-xs text-slate-500">
@@ -439,6 +449,8 @@ const MinistryCard: React.FC<{
 
 export interface ChurchDashboardProps {
   churches: api.Church[];
+  /** Igreja aberta ao entrar (a do convite aceito). */
+  initialId?: string;
   /** Ícone de cada ministério de que a conta participa. */
   types: Record<string, MinistryType>;
   theme: 'light' | 'dark';
@@ -453,7 +465,7 @@ export interface ChurchDashboardProps {
 }
 
 export const ChurchDashboard: React.FC<ChurchDashboardProps> = (props) => {
-  const [selected, setSelected] = useState(props.churches[0].id);
+  const [selected, setSelected] = useState(props.initialId ?? props.churches[0].id);
   const church = props.churches.find((c) => c.id === selected) ?? props.churches[0];
   // Com chaves: no Chrome novo o scrollTo devolve uma Promise, e o efeito não pode devolvê-la.
   useEffect(() => {
@@ -492,6 +504,21 @@ const ChurchView: React.FC<ChurchDashboardProps & { church: api.Church; onSelect
 
   const seats = church.capacity !== undefined;
   const admin = church.role === 'ADMIN';
+  /** Ministério aberto para leitura. */
+  const [viewing, setViewing] = useState<string | null>(null);
+  /** O banco recebeu a migração 002600. */
+  const [canView, setCanView] = useState(false);
+  const reads = church.role !== 'VIEWER';
+  const first = church.organizations[0]?.id;
+  useEffect(() => {
+    setCanView(false);
+    if (reads && first) void api.hasMinistryView(first).then(setCanView, () => {});
+  }, [reads, first]);
+  const scroll = useRef(0);
+  const viewed = canView && reads ? church.organizations.find((m) => m.id === viewing) : undefined;
+  useEffect(() => {
+    if (!viewing) window.scrollTo(0, scroll.current);
+  }, [viewing]);
   const distributes = seats && church.role !== 'VIEWER';
   // Quem virou visualizador não continua vendo o código que já estava na tela.
   const shownCode = church.role === 'VIEWER' ? null : code;
@@ -592,6 +619,15 @@ const ChurchView: React.FC<ChurchDashboardProps & { church: api.Church; onSelect
   const capacity = church.capacity;
   const usedTotal = church.used ?? church.total_people;
   const free = church.available ?? null;
+
+  if (viewed) {
+    // Ao voltar, consulta a igreja de novo: o ministério pode ter saído dela enquanto estava aberto.
+    const back = () => {
+      setViewing(null);
+      void onChanged();
+    };
+    return <MinistryView ministry={viewed} type={types[viewed.id]} onBack={back} />;
+  }
 
   return (
     <div className="min-h-screen bg-[#f6f5f2] pb-28 text-slate-900 md:pb-10">
@@ -742,6 +778,14 @@ const ChurchView: React.FC<ChurchDashboardProps & { church: api.Church; onSelect
                     )
                   }
                   onUnlink={() => unlink(ministry)}
+                  onView={
+                    canView && reads
+                      ? () => {
+                          scroll.current = window.scrollY;
+                          setViewing(ministry.id);
+                        }
+                      : undefined
+                  }
                 />
               ))}
             </ul>

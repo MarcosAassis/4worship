@@ -250,3 +250,5 @@ Cuidados:
 - Preços e pagamento do plano de igreja (hoje só o dono do projeto define o plano, pelo SQL Editor).
 - Avisar quem pediu para entrar quando o pedido for recusado.
 - Unificar o campo antigo "Igreja / congregação" com o nome da igreja.
+- Próxima fase: o ministério poder pedir mais vagas à igreja, e o Administrador (ou Membro) da igreja aprovar ou recusar.
+- Ideia: API só de leitura para montar painéis (dashboards). Somente nos planos de igreja (o dono decidiu; mostrada como "Em breve" na tabela). Exige chaves por igreja, com revogação e limite de uso, sem dados sensíveis, e revisão de segurança.

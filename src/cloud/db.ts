@@ -1,4 +1,5 @@
 import type {
+  AttendanceStatus,
   AvailabilitySchedule,
   DayOfWeek,
   MinistryType,
@@ -782,6 +783,83 @@ export const setMinistrySeats = (orgId: string, seats: number | null) =>
   run(db().rpc('set_ministry_seats', { p_organization_id: orgId, p_seats: seats }));
 
 // ---------------------------------------------------------------- avisos, aniversários e fotos
+
+/** O que administradores e membros da igreja veem de um ministério dela: só leitura (migração 002600). */
+export interface ViewMember {
+  member_id: string;
+  name: string;
+  instrument: string;
+  status: AttendanceStatus;
+  no_show?: boolean;
+  no_show_at?: string | null;
+}
+export interface ViewSong {
+  title: string;
+  artist: string;
+  key?: string;
+  default_key?: string;
+  lead_singer_name?: string | null;
+  notes?: string | null;
+  technical_notes?: string | null;
+  tags?: string[] | null;
+  bpm?: number | null;
+  time_signature?: string | null;
+  cifra_club_url?: string | null;
+  youtube_url?: string | null;
+  spotify_url?: string | null;
+  cover_url?: string | null;
+}
+export interface ViewEvent {
+  id: string;
+  title: string;
+  description?: string | null;
+  date: string;
+  time: string;
+  end_time?: string | null;
+  location?: string | null;
+  leader_name?: string | null;
+  general_notes?: string | null;
+  rehearsal_date?: string | null;
+  rehearsal_time?: string | null;
+  rehearsal_location?: string | null;
+  team: ViewMember[];
+  songs: (ViewSong & { song_id: string; position: number })[];
+}
+export interface ViewPerson {
+  id: string;
+  name: string;
+  instruments: string[];
+  role: UserRole;
+  photoUrl?: string;
+  /** Datas em que a pessoa não pode, sem os motivos. */
+  blocked_dates?: string[];
+}
+export interface MinistryViewData {
+  events: ViewEvent[];
+  songs: (ViewSong & { id: string })[];
+  team: ViewPerson[];
+}
+
+/** Falso só quando o banco ainda não tem a migração 002600. */
+export async function hasMinistryView(orgId: string): Promise<boolean> {
+  const { error } = await db().rpc('church_view_team', { p_organization_id: orgId });
+  return error?.code !== 'PGRST202';
+}
+
+export async function ministryView(orgId: string): Promise<MinistryViewData> {
+  const read = <T>(name: string) => run<T[] | null>(db().rpc(name, { p_organization_id: orgId })).then((list) => list ?? []);
+  const [events, songs, team] = await Promise.all([
+    read<ViewEvent>('church_view_events'),
+    read<ViewSong & { id: string }>('church_view_songs'),
+    read<ViewPerson & { avatar_url?: string | null; photo_path?: string | null }>('church_view_team'),
+  ]);
+  const urls = await photoLinks(team.flatMap((p) => p.photo_path ?? []));
+  return {
+    events,
+    songs,
+    team: team.map((p) => ({ ...p, photoUrl: (p.photo_path && urls.get(p.photo_path)) || p.avatar_url || undefined })),
+  };
+}
 
 export const insertNotice = (id: string, orgId: string, body: string) =>
   mustAffect(db().from('notices').insert({ id, organization_id: orgId, body }).select('id'));

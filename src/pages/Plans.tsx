@@ -21,7 +21,7 @@ const FEATURES: [string, string[]][] = [
       'Cada grupo tem um tipo (música, teatro, mídia, dança ou outros), com as suas funções.',
       'Entrada no grupo por código de convite, com papéis de administrador, líder e membro (ou músico).',
       'Cada pessoa informa os dias em que não pode.',
-      'Registro de faltas, visível só para a liderança e para a própria pessoa.',
+      'Registro de faltas, visível para a liderança, para a própria pessoa e, se o ministério estiver em uma igreja, para os administradores e membros da igreja.',
     ],
   ],
   [
@@ -48,14 +48,16 @@ const TIER_GROUPS = [
 ];
 
 /** O que cada tipo de plano tem: [recurso, plano individual, plano igreja]. */
-const COMPARISON: [string, boolean, boolean][] = [
+const COMPARISON: [string, boolean, boolean | 'soon'][] = [
   ['Escalas, equipe e repertório', true, true],
   ['Painel com a visão da igreja', false, true],
+  ['Ver escalas e equipe de cada ministério, só para leitura', false, true],
   ['Dividir e mover vagas entre ministérios', false, true],
   ['Pessoa em dois ministérios usa uma vaga só*', false, true],
   ['Responsável não ocupa vaga, se não participar de um ministério', false, true],
   ['Responsáveis em três níveis de acesso', false, true],
   ['Um plano só para todos os ministérios', false, true],
+  ['API para criar seus próprios painéis', false, 'soon'],
 ];
 
 const Mark: React.FC<{ has: boolean }> = ({ has }) => (
@@ -141,7 +143,7 @@ export const Plans: React.FC = () => {
               <tr key={feature}>
                 <th scope="row" className="p-2.5 text-left font-semibold text-slate-700">{feature}</th>
                 <td className="p-2 text-center"><Mark has={single} /></td>
-                <td className="bg-teal-50 p-2 text-center"><Mark has={church} /></td>
+                <td className="bg-teal-50 p-2 text-center">{church === 'soon' ? <span className="text-[11px] font-bold text-teal-800">Em breve</span> : <Mark has={church} />}</td>
               </tr>
             ))}
           </tbody>
@@ -153,7 +155,7 @@ export const Plans: React.FC = () => {
           <p className="text-teal-800">Igreja: 34 pessoas no plano até 40 = <strong>R$ 34,90</strong></p>
         </div>
         <p className="text-[11px] text-slate-500">
-          * Vale para quem entra com a própria conta. Os responsáveis pela igreja não veem as escalas nem os dados dos ministérios.
+          * Vale para quem entra com a própria conta. Administradores e membros da igreja veem, sem alterar, as escalas, o repertório, a equipe (sem contatos), as indisponibilidades e as faltas dos ministérios, sem os motivos.
         </p>
       </div>
       <p className="text-xs text-slate-500">

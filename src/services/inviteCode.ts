@@ -56,3 +56,29 @@ export function buildInviteShareText(org: Organization, appBaseUrl: string): str
 export function getInviteLink(org: Organization, appBaseUrl: string): string {
   return `${appBaseUrl.replace(/\/$/, '')}/?codigo=${encodeURIComponent(normalizeInviteCode(org.inviteCode))}`;
 }
+
+/** Link do convite de responsável por igreja. Separado do link de ministério (?codigo=). */
+export const churchInviteLink = (code: string, appBaseUrl: string) =>
+  `${appBaseUrl.replace(/\/$/, '')}/#igreja=${encodeURIComponent(normalizeInviteCode(code))}`;
+
+export const churchInviteText = (church: string, role: string, code: string, appBaseUrl: string) =>
+  [
+    `Você foi convidado para responder pela ${church} no 4worship, como ${role}.`,
+    '',
+    `Entre por este link: ${churchInviteLink(code, appBaseUrl)}`,
+    '',
+    `Se preferir, use o código do convite: ${code}`,
+    'Vale uma vez, por 7 dias.',
+  ].join('\n');
+
+/**
+ * Tira o convite de igreja da barra de endereço e devolve o código (vazio se não veio nenhum).
+ * Vai no fragmento (#), que o navegador não manda ao servidor. O resto do endereço fica.
+ */
+export function takeChurchInvite(url: string): { code: string; clean: string } {
+  const parsed = new URL(url);
+  const found = /^#igreja=(.*)$/.exec(parsed.hash);
+  const code = normalizeInviteCode(found?.[1] ?? '').slice(0, 32);
+  if (found) parsed.hash = '';
+  return { code, clean: parsed.pathname + parsed.search + parsed.hash };
+}

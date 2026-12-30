@@ -27,7 +27,7 @@ import { NewSongModal } from '../components/NewSongModal';
 import { NewMusicianModal } from '../components/NewMusicianModal';
 import { SettingsModal } from '../components/SettingsModal';
 import { SessionStore } from '../services/sessionStore';
-import { normalizeInviteCode } from '../services/inviteCode';
+import { normalizeInviteCode, takeChurchInvite } from '../services/inviteCode';
 import { hasStarted, todayIn } from '../services/dates';
 import { describePublishResult } from '../services/publishResult';
 import { personStatus, personStatuses, visibleEvents } from '../services/roster';
@@ -37,7 +37,7 @@ import * as api from './db';
 import { loadBilling, renews, RENEWAL_WARNING, syncBilling, takeBillingReturn } from './billing';
 import { PlanSection } from './PlanSection';
 import { ChurchDashboard } from './ChurchDashboard';
-import { ChurchInviteSheet, ChurchSection, titled } from './Churches';
+import { ChurchInviteScreen, ChurchInviteSheet, ChurchSection, titled } from './Churches';
 import { TERMS_VERSION } from '../config/legal';
 import { setErrorReportToken } from '../services/errorReport';
 import { DeleteAccountDialog } from './DeleteAccount';
@@ -81,8 +81,27 @@ const CODE_KEY = '4worship_codigo';
 const urlCode = normalizeInviteCode(new URLSearchParams(window.location.search).get('codigo') || '');
 if (urlCode) localStorage.setItem(CODE_KEY, urlCode);
 
+// Convite de responsável por igreja: guardado como o do ministério, mas sai logo da barra de endereço.
+const CHURCH_INVITE_KEY = '4worship_convite_igreja';
+/** Sem perguntar, só entra quem abriu o link há pouco. */
+const DIRECT_INVITE_MS = 60 * 60_000;
+const linkedChurch = takeChurchInvite(window.location.href);
+if (linkedChurch.code) {
+  localStorage.setItem(CHURCH_INVITE_KEY, JSON.stringify({ code: linkedChurch.code, at: Date.now() }));
+  window.history.replaceState(window.history.state, '', linkedChurch.clean);
+}
+
 // Volta do pagamento ou do portal do Stripe.
 const urlBilling = takeBillingReturn();
+
+function savedChurchInvite(): { code: string; at: number } {
+  try {
+    const { code, at } = JSON.parse(localStorage.getItem(CHURCH_INVITE_KEY) ?? 'null') ?? {};
+    return { code: typeof code === 'string' ? code : '', at: Number(at) || 0 };
+  } catch {
+    return { code: '', at: 0 };
+  }
+}
 
 function forgetCode() {
   localStorage.removeItem(CODE_KEY);
@@ -151,6 +170,13 @@ function Cloud() {
   const [churches, setChurches] = useState<api.Church[] | null | undefined>(undefined);
   const [showChurch, setShowChurch] = useState(false);
   const [showInvite, setShowInvite] = useState(false);
+  /** Código do link de convite de igreja ainda não respondido. */
+  const [churchInvite, setChurchInvite] = useState(() => savedChurchInvite().code);
+  const forgetChurchInvite = () => {
+    localStorage.removeItem(CHURCH_INVITE_KEY);
+    setChurchInvite('');
+  };
+  const [openedChurch, setOpenedChurch] = useState<string>();
   const churchRequest = useRef(0);
   /** Sobe a cada mudança feita na igreja, para a seção Plano consultar de novo. */
   const [churchVersion, setChurchVersion] = useState(0);
@@ -281,7 +307,12 @@ function Cloud() {
     setChurches(undefined);
     setShowChurch(false);
     setShowInvite(false);
+    setOpenedChurch(undefined);
   }, [userId]);
+  // Banco sem igreja: o convite não tem o que fazer.
+  useEffect(() => {
+    if (userId && churches === null) forgetChurchInvite();
+  }, [userId, churches]);
   useEffect(() => {
     void loadChurches();
   }, [loadChurches, orgId, choosing, isSettingsOpen, showChurch]);
@@ -370,7 +401,8 @@ function Cloud() {
     setDeletingAccount(false);
   };
 
-  const logout = async () => {
+  /** `keepInvite`: só quando a pessoa troca de conta para usar o convite de igreja. */
+  const leaveAccount = async (keepInvite: boolean) => {
     resumeDelete.current = undefined;
     linkShown.current = false;
     setLinkedGoogle(undefined);
@@ -385,7 +417,9 @@ function Cloud() {
     }
     // O ministério usado por último continua guardado para a próxima entrada.
     forgetCode();
+    if (!keepInvite) forgetChurchInvite();
   };
+  const logout = () => leaveAccount(false);
 
   /** A conta já não existe no banco: desliga os avisos e limpa este aparelho. */
   const accountDeleted = async () => {
@@ -393,6 +427,7 @@ function Cloud() {
     await unsubscribeBrowser().catch(() => undefined);
     localStorage.removeItem(ORG_KEY);
     forgetCode();
+    forgetChurchInvite();
     await supabase!.auth.signOut({ scope: 'local' });
     closeDeletion();
   };
@@ -440,6 +475,7 @@ function Cloud() {
   };
 
   const remote: RemoteAuth = {
+    churchInvited: Boolean(churchInvite),
     recovering: recovering && Boolean(session),
     // O resultado de "Conectar" é de quem estava com a conta aberta: não vai para a tela de entrada.
     notice: farewell ?? chooserNotice ?? (linkReturn && !session ? null : linkError),
@@ -675,6 +711,41 @@ function Cloud() {
 
   if (switching) return <Screen>Trocando de ministério…</Screen>;
 
+  if (session && !recovering && memberships && churchInvite && churches !== null) {
+    if (churches === undefined) return <Screen>Carregando…</Screen>;
+    // Conta criada há pouco, ainda sem nada, com o link recém-aberto: não precisa confirmar.
+    const direct =
+      !memberships.length &&
+      !churches.length &&
+      Date.now() - Date.parse(session.user.created_at) < 24 * 60 * 60_000 &&
+      Date.now() - savedChurchInvite().at < DIRECT_INVITE_MS;
+    return (
+      <>
+        {toastView}
+        <ChurchInviteScreen
+          key={session.user.id}
+          code={churchInvite}
+          direct={direct}
+          email={session.user.email ?? ''}
+          onDismiss={forgetChurchInvite}
+          onLogout={() => void leaveAccount(true)}
+          onAccepted={async (churchId, name) => {
+            const already = churches.some((c) => c.id === churchId);
+            await loadChurches();
+            forgetChurchInvite();
+            setOpenedChurch(churchId);
+            showToast(
+              already ? `Você já respondia pela ${titled(name)}; o papel continua o mesmo.` : `Agora você responde pela ${titled(name)}.`,
+            );
+            setIsSettingsOpen(false);
+            setChoosing(false);
+            if (memberships.length) setShowChurch(true);
+          }}
+        />
+      </>
+    );
+  }
+
   // Visão da igreja: aberta a partir do ministério, ou direto para quem não tem ministério nenhum.
   if (session && !recovering && memberships && (showChurch || (!memberships.length && !choosing))) {
     if (churches === undefined) return <Screen>Carregando…</Screen>;
@@ -686,6 +757,7 @@ function Cloud() {
           {toastView}
           <ChurchDashboard
             churches={churches}
+            initialId={openedChurch}
             types={Object.fromEntries(memberships.map((m) => [m.organizationId, ministryType(m.type)]))}
             theme={theme}
             onToggleTheme={() => handleChangeTheme(theme === 'dark' ? 'light' : 'dark')}

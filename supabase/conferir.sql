@@ -294,5 +294,19 @@ union all select '35. vagas da igreja e entrada com aprovação (arquivo 002300)
     and prosrc like '%limite-igreja%')
   and exists (select 1 from pg_proc where oid = to_regprocedure('public.billing_status(uuid)')
     and prosrc like '%limit_source%')
+union all select '36. a igreja vê os ministérios, só leitura (arquivo 002600)',
+  (select count(*) = 3 and bool_and(p.prosecdef and p.provolatile = 's'
+      and coalesce(p.proconfig, '{}') @> array['search_path=""']
+      and has_function_privilege('authenticated', p.oid, 'execute')
+      and not has_function_privilege('anon', p.oid, 'execute')
+      and p.prosrc like '%private.oversees%' and p.prosrc !~* '(phone|email|reason|availability_notes)')
+    from pg_proc p where p.pronamespace = 'public'::regnamespace
+    and p.proname in ('church_view_events', 'church_view_songs', 'church_view_team'))
+  and exists (select 1 from pg_proc p where p.oid = to_regprocedure('private.oversees(uuid)') and p.prosecdef
+    and coalesce(p.proconfig, '{}') @> array['search_path=""']
+    and p.prosrc like '%a.role in (''ADMIN'', ''MEMBER'')%'
+    and not has_function_privilege('anon', p.oid, 'execute'))
+  and exists (select 1 from pg_policies where schemaname = 'storage' and tablename = 'objects'
+    and policyname = 'member_photos_objeto_igreja' and cmd = 'SELECT')
 ) as itens
 order by split_part(item, '.', 1)::int;

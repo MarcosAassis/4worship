@@ -52,6 +52,8 @@ export interface RemoteAuth {
   createChurchFor: (name: string, organizationId: string) => Promise<string | null>;
   /** Só para quem é responsável por uma igreja. */
   openMyChurch?: () => void;
+  /** Abriu um link de convite de responsável por igreja: a conta entra direto nela. */
+  churchInvited?: boolean;
   /** Usar um convite de responsável por igreja (com a migração 002200). */
   openChurchInvite?: () => void;
   /** O banco recebeu a migração 001200: dá para escolher o tipo. */
@@ -104,7 +106,7 @@ export const AuthOnboarding: React.FC<AuthOnboardingProps> = ({
   };
 
   const [step, setStep] = useState<Step>(remote?.recovering ? 'newPassword' : currentUser ? 'choice' : 'login');
-  const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
+  const [authMode, setAuthMode] = useState<'login' | 'register'>(remote?.churchInvited ? 'register' : 'login');
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -315,8 +317,16 @@ export const AuthOnboarding: React.FC<AuthOnboardingProps> = ({
                 <p className="mt-1 text-sm text-white/55">
                   {authMode === 'login'
                     ? 'Acesse com seu e-mail e senha para continuar.'
-                    : 'Crie sua conta. Depois você escolhe criar um ministério ou entrar em um existente.'}
+                    : remote?.churchInvited
+                      ? 'Crie sua conta para entrar na igreja.'
+                      : 'Crie sua conta. Depois você escolhe criar um ministério ou entrar em um existente.'}
                 </p>
+                {remote?.churchInvited && (
+                  <p role="status" className="mt-3 rounded-xl border border-teal-400/40 bg-teal-500/15 px-3 py-2 text-sm font-semibold text-teal-100">
+                    Você recebeu um convite para responder por uma igreja. Depois de entrar, você vai direto para ela.
+                    Já tem conta? Toque em “Entrar”.
+                  </p>
+                )}
               </div>
 
               <div className="grid grid-cols-2 rounded-xl bg-white/5 p-1 text-xs font-bold">
@@ -629,7 +639,7 @@ export const AuthOnboarding: React.FC<AuthOnboardingProps> = ({
                 <h1 className="text-xl font-extrabold tracking-tight">{asChurch ? 'Nova igreja' : say(type, 'Novo ministério')}</h1>
                 <p className="mt-1 text-sm text-white/55">
                   {asChurch
-                    ? 'Você fica responsável pela igreja e administra um ministério dentro dela.'
+                    ? 'Você fica responsável pela igreja e administra um ministério dentro dela. Administradores e membros da igreja podem ver, sem alterar, escalas, repertório, equipe (sem contatos), indisponibilidades e faltas.'
                     : 'Esses dados aparecem para a equipe e no convite de entrada.'}
                 </p>
               </div>

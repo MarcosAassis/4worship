@@ -1,7 +1,8 @@
 // Igreja: uma camada opcional acima dos ministérios (migração 002200).
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Check, Copy, RefreshCw, UserPlus } from 'lucide-react';
 import { Sheet } from '../components/Sheet';
+import { churchInviteLink, churchInviteText } from '../services/inviteCode';
 import { say } from '../services/ministry';
 import type { MinistryType } from '../types';
 import { churchSubscriptionNotice, loadBilling } from './billing';
@@ -18,15 +19,21 @@ export const danger = 'min-h-11 rounded-xl border border-rose-200 px-4 text-xs f
 export const link = 'block min-h-11 text-left text-xs font-bold text-indigo-700 underline';
 
 export const ROLES: Record<api.ChurchRole, string> = { ADMIN: 'Administrador', MEMBER: 'Membro', VIEWER: 'Visualizador' };
+/** Aviso ao ministério sobre o que a igreja enxerga dele. */
+export const CHURCH_SEES =
+  'Administradores e membros da igreja podem ver, sem alterar nada: escalas, ensaios, repertório, nomes, fotos e funções da equipe, datas de indisponibilidade e faltas. Não veem telefones, e-mails nem os motivos.';
+
 /** "seats": o banco já tem as vagas e os pedidos (migração 002300). */
 const roleHints = (seats: boolean): Record<api.ChurchRole, string> => ({
   ADMIN: seats
-    ? 'aprova ministérios, distribui vagas e muda responsáveis e código.'
-    : 'muda responsáveis, ministérios e código.',
-  MEMBER: seats ? 'distribui as vagas, vê tudo e copia o código.' : 'vê tudo e copia o código, sem mudar nada disso.',
+    ? 'aprova ministérios, distribui vagas e muda responsáveis e código. Vê as escalas e a equipe de cada ministério.'
+    : 'muda responsáveis, ministérios e código. Vê as escalas e a equipe de cada ministério.',
+  MEMBER: seats
+    ? 'distribui as vagas e copia o código. Vê as escalas e a equipe de cada ministério.'
+    : 'copia o código, sem mudar nada. Vê as escalas e a equipe de cada ministério.',
   VIEWER: seats
-    ? 'só acompanha ministérios, vagas e responsáveis, sem o código.'
-    : 'só acompanha ministérios, quantidades e responsáveis, sem o código.',
+    ? 'só acompanha ministérios, vagas e responsáveis, sem o código e sem abrir os ministérios.'
+    : 'só acompanha ministérios, quantidades e responsáveis, sem o código e sem abrir os ministérios.',
 });
 export const PLAN_NAMES = {
   free: 'Grátis',
@@ -180,6 +187,7 @@ export const ChurchSection: React.FC<ChurchSectionProps> = ({
           <p className="break-words text-xs text-slate-500">
             {say(type, 'Este ministério faz parte de')} <strong className="text-slate-900">{church.name}</strong>.
           </p>
+          <p className="text-xs text-slate-500">{CHURCH_SEES}</p>
           <button
             type="button"
             disabled={busy}
@@ -202,6 +210,7 @@ export const ChurchSection: React.FC<ChurchSectionProps> = ({
           <p role="status" className="break-words rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800">
             Pedido enviado para a {titled(request.name)}. Falta a igreja aprovar.
           </p>
+          <p className="text-xs text-slate-500">{CHURCH_SEES}</p>
           {stillCharged && <p className="text-xs font-semibold text-amber-700">{stillCharged}</p>}
           <button
             type="button"
@@ -223,7 +232,7 @@ export const ChurchSection: React.FC<ChurchSectionProps> = ({
       {!church && isAdmin && !mode && !request && (
         <>
           <p className="text-xs text-slate-500">
-            Opcional. A igreja reúne ministérios; quem responde por ela não ganha acesso às escalas nem aos dados deles.
+            Opcional. A igreja reúne ministérios e cuida das vagas deles.
           </p>
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={() => setMode('create')} className={secondary}>
@@ -255,6 +264,7 @@ export const ChurchSection: React.FC<ChurchSectionProps> = ({
           <p className="text-xs text-slate-500">
             {say(type, 'Você fica responsável por ela, e este ministério passa a fazer parte.')}
           </p>
+          <p className="text-xs text-slate-500">{CHURCH_SEES}</p>
           <div className="flex flex-wrap gap-2">
             <button type="submit" disabled={busy} className={primary}>
               {busy ? 'Aguarde…' : 'Criar igreja'}
@@ -308,6 +318,7 @@ export const ChurchSection: React.FC<ChurchSectionProps> = ({
               {say(type, `A ${titled(found)} passa a ser responsável pelo plano deste ministério.`)}
               {needsApproval && ' A igreja precisa aprovar o pedido.'}
               {stillCharged && <span className="mt-1 block">{stillCharged}</span>}
+              <span className="mt-1 block font-normal">{CHURCH_SEES}</span>
             </p>
           ) : (
             <p className="text-xs text-slate-500">
@@ -372,6 +383,40 @@ const RoleSelect: React.FC<{
     ))}
   </select>
 );
+
+/** Copiar o link ou mandar pelo WhatsApp, como no convite do ministério. */
+const InviteLink: React.FC<{ church: string; role: api.ChurchRole; code: string }> = ({ church, role, code }) => {
+  const [state, setState] = useState<'copied' | 'failed' | null>(null);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(churchInviteLink(code, window.location.origin));
+      setState('copied');
+      setTimeout(() => setState(null), 2000);
+    } catch {
+      setState('failed');
+    }
+  };
+  const share = () => {
+    const text = churchInviteText(titled(church), ROLES[role], code, window.location.origin);
+    window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
+  };
+  return (
+    <div className="space-y-2">
+      <button type="button" onClick={share} className="min-h-12 w-full rounded-xl bg-emerald-700 px-4 text-sm font-bold text-white">
+        Enviar no WhatsApp
+      </button>
+      <button type="button" onClick={() => void copy()} className={`${secondary} w-full`}>
+        {state === 'copied' ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
+        {state === 'copied' ? 'Link copiado' : 'Copiar link'}
+      </button>
+      {state === 'failed' && (
+        <p role="alert" className="select-all break-all text-xs text-slate-700">
+          Não foi possível copiar. Selecione o link: {churchInviteLink(code, window.location.origin)}
+        </p>
+      )}
+    </div>
+  );
+};
 
 /** Quem responde pela igreja. Só o administrador convida, muda papel e remove. */
 export const ChurchAdminsList: React.FC<{ church: api.Church; onChanged: () => void; onNewCode: () => void }> = ({
@@ -482,10 +527,12 @@ export const ChurchAdminsList: React.FC<{ church: api.Church; onChanged: () => v
       {manage &&
         (invite ? (
           <>
+            <p className="text-sm font-bold text-slate-900">Convite para {ROLES[invite.role]} pronto</p>
+            <InviteLink church={church.name} role={invite.role} code={invite.code} />
             <CodeBox
-              label={`Convite para ${ROLES[invite.role]}`}
+              label="Ou envie o código"
               code={invite.code}
-              hint="Vale uma vez, por 7 dias. Envie só para a pessoa convidada."
+              hint="Link e código valem uma vez, por 7 dias. Envie só para a pessoa convidada."
             />
             <button type="button" onClick={() => setInvite(null)} className={link}>
               Fazer outro convite
@@ -494,7 +541,8 @@ export const ChurchAdminsList: React.FC<{ church: api.Church; onChanged: () => v
         ) : (
           <div className="space-y-2">
             <p className="text-xs text-slate-500">
-              Pode convidar qualquer pessoa, como a secretaria, mesmo sem participar de um ministério.
+              Pode convidar qualquer pessoa, como a secretaria, mesmo sem participar de um ministério. Como
+              administrador ou membro, ela passa a ver as escalas e as equipes dos ministérios.
             </p>
             <label className="block text-xs font-bold text-slate-700">
               Convidar como
@@ -654,5 +702,92 @@ export const ChurchInviteSheet: React.FC<{ onAccepted: (churchName: string) => P
         </button>
       </form>
     </Sheet>
+  );
+};
+
+const INVALID_LINK =
+  'Este link de convite não vale mais: já foi usado ou venceu. Peça um link novo a quem administra a igreja.';
+
+/** Quem abriu um link de convite de responsável, já com a conta aberta. */
+export const ChurchInviteScreen: React.FC<{
+  code: string;
+  /** Conta recém-criada pelo link: entra sem perguntar. */
+  direct: boolean;
+  email: string;
+  onAccepted: (churchId: string, churchName: string) => Promise<void>;
+  /** Desistiu ou o link não vale: o convite é esquecido. */
+  onDismiss: () => void;
+  onLogout: () => void;
+}> = ({ code, direct, email, onAccepted, onDismiss, onLogout }) => {
+  const [found, setFound] = useState<{ name: string; role: api.ChurchRole } | null>(null);
+  const [invalid, setInvalid] = useState(false);
+  const { busy, error, run } = useAction();
+  const started = useRef(false);
+
+  const accept = async (name: string) => {
+    const churchId = await api.acceptChurchAdminInvite(code);
+    if (!churchId) return setInvalid(true);
+    await onAccepted(churchId, name);
+  };
+  const load = () =>
+    void run(async () => {
+      const match = await api.previewChurchAdminInvite(code);
+      if (!match) return setInvalid(true);
+      setFound(match);
+      if (direct) await accept(match.name);
+    });
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    load();
+  }, []);
+
+  return (
+    <main className="flex min-h-screen items-center justify-center bg-gradient-to-br from-teal-700 to-emerald-900 px-4 py-8">
+      <div className="w-full max-w-sm space-y-4 rounded-2xl bg-white p-5 text-center text-slate-900">
+        <p className="text-[11px] font-extrabold uppercase tracking-[0.18em] text-teal-700 dark:text-teal-300">Convite da igreja</p>
+        {invalid ? (
+          <>
+            <p role="alert" className="text-sm font-semibold text-slate-700">{INVALID_LINK}</p>
+            <button type="button" onClick={onDismiss} className={`${primary} w-full`}>
+              Continuar
+            </button>
+          </>
+        ) : (
+          <>
+            {found ? (
+              <>
+                <h1 className="break-words text-xl font-black">{titled(found.name)}</h1>
+                <p className="text-sm text-slate-600">
+                  Você vai responder por ela como <strong className="text-slate-900">{ROLES[found.role]}</strong>.
+                </p>
+              </>
+            ) : (
+              !error && <p role="status" className="text-sm text-slate-500">Conferindo o convite…</p>
+            )}
+            <Failure message={error} />
+            {busy && found && <p role="status" className="text-sm text-slate-500">Entrando…</p>}
+            {!busy && (found || error) && (
+              <button
+                type="button"
+                onClick={() => (found ? void run(() => accept(found.name)) : load())}
+                className={`${primary} w-full`}
+              >
+                {found ? 'Entrar na igreja' : 'Tentar de novo'}
+              </button>
+            )}
+            {!busy && (
+              <button type="button" onClick={onDismiss} className={`${secondary} w-full`}>
+                Agora não
+              </button>
+            )}
+          </>
+        )}
+        <p className="break-all text-xs text-slate-500">Conta: {email}</p>
+        <button type="button" onClick={onLogout} className="min-h-11 text-xs font-bold text-slate-600 underline">
+          Entrar com outra conta
+        </button>
+      </div>
+    </main>
   );
 };

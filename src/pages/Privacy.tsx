@@ -52,15 +52,19 @@ export const Privacy: React.FC = () => (
         cadastro dos colegas (inclusive e-mail e telefone) e as datas de indisponibilidade deles, mas não os
         motivos. A equipe também vê a sua foto, o dia do seu aniversário e os avisos; a foto e o aniversário só você
         cadastra, e o administrador pode removê-los. Eles valem em todos os ministérios em que você está, inclusive os
-        que entrar depois: cada um guarda a própria cópia, que só a equipe dele vê. O que o administrador remove sai
-        só daquele ministério, e anotamos isso para não repor sozinho. Nada disso aparece no link de confirmação. Registros antigos de disponibilidade semanal continuam guardados, sem uso. Motivos de ausência e faltas de outras pessoas ficam visíveis apenas para a
-        liderança. Quem recebe um link de confirmação vê aquele culto e o repertório. Quem
+        que entrar depois: cada um guarda a própria cópia, que só a equipe dele vê, além da igreja, como explicado abaixo. O que o administrador remove sai
+        só daquele ministério, e anotamos isso para não repor sozinho. Nada disso aparece no link de confirmação. Registros antigos de disponibilidade semanal continuam guardados, sem uso. Dentro do ministério, motivos de ausência e faltas de outras pessoas ficam visíveis apenas para a
+        liderança. Se o ministério estiver em uma igreja, administradores e membros dela veem as faltas, mas não os motivos. Quem recebe um link de confirmação vê aquele culto e o repertório. Quem
         administra o serviço tem acesso técnico ao banco para manutenção e suporte.
       </p>
       <p>
-        Igreja (opcional): um ministério pode fazer parte de uma igreja. Quem é responsável pela igreja vê o nome dela,
-        os nomes dos ministérios, as quantidades de pessoas e o nome e o papel de cada responsável. Esse papel não dá
-        acesso às escalas, ao repertório nem aos dados dos membros. Quando um ministério pede para entrar, quem
+        Igreja (opcional): um ministério pode fazer parte de uma igreja. Os responsáveis pela igreja veem o nome dela,
+        os nomes dos ministérios, as quantidades de pessoas e o nome e o papel de cada responsável. Administradores e
+        membros da igreja também podem ver, sem alterar nada, o que há em cada ministério dela: escalas publicadas (data,
+        horário, local, líder, escalados, funções e confirmações), ensaios, repertório, nomes, fotos, funções e papéis da
+        equipe, datas de indisponibilidade e faltas. Não veem telefones, e-mails, motivos de ausência ou de recusa,
+        rascunhos, códigos, notificações nem cobrança. Visualizadores da igreja não veem o que há nos ministérios. O
+        acesso vale enquanto o ministério estiver na igreja. Quando um ministério pede para entrar, quem
         administra a igreja vê o nome dele, quantas pessoas tem e o nome de quem pediu. O convite para ser responsável vale uma vez, por 7
         dias, e guardamos só um resumo (hash) do código, com o papel, a validade e a conta de quem o criou.
       </p>

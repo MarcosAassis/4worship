@@ -15,7 +15,11 @@ const cloud = Boolean(import.meta.env.VITE_SUPABASE_URL);
 // Link de confirmação: página à parte, sem login. No modo de teste não há banco para ele.
 const rsvpToken = () => (cloud ? /^#rsvp=([0-9a-f]{64})$/.exec(window.location.hash)?.[1] : undefined);
 const token = rsvpToken();
-window.addEventListener('hashchange', () => rsvpToken() !== token && window.location.reload());
+// Convite de igreja tocado com o app já aberto: recarrega para ser lido.
+window.addEventListener(
+  'hashchange',
+  () => (rsvpToken() !== token || window.location.hash.startsWith('#igreja=')) && window.location.reload(),
+);
 
 // Páginas abertas (planos, termos, privacidade): não carregam o app nem a sessão.
 const route = publicRoute(window.location.pathname);
