@@ -20,9 +20,9 @@ interface SetlistEditorProps {
 
 const field =
   'w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none';
-const iconLink = 'flex h-9 w-9 items-center justify-center rounded-lg border';
+const iconLink = 'flex h-7 w-9 items-center justify-center rounded-md';
 const iconButton = 'flex h-10 w-10 items-center justify-center rounded-lg';
-const action = 'flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl px-4 text-xs font-bold transition sm:flex-none';
+const action = 'flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-xl px-4 text-xs font-bold transition sm:flex-none';
 
 /** Ordem das músicas do culto: a liderança edita; o músico consulta. */
 export const SetlistEditor: React.FC<SetlistEditorProps> = ({ event, allSongs, readOnly, onChange }) => {
@@ -122,7 +122,7 @@ export const SetlistEditor: React.FC<SetlistEditorProps> = ({ event, allSongs, r
         </p>
       )}
 
-      <ol className="space-y-2">
+      <ol className="space-y-1.5">
         {list.map((item, index) => {
           const { title, artist } = item.song;
           const youtube = safeHttpUrl(item.song.youtubeUrl);
@@ -144,11 +144,11 @@ export const SetlistEditor: React.FC<SetlistEditorProps> = ({ event, allSongs, r
                 move(list.findIndex((s) => s.id === dragging), index);
                 endDrag();
               }}
-              className={`space-y-2 rounded-xl border bg-white p-3 shadow-xs ${
+              className={`space-y-2 rounded-xl border bg-white px-2.5 py-1.5 ${
                 over === item.id && dragging !== item.id ? 'border-indigo-500' : 'border-slate-200'
               } ${dragging === item.id ? 'opacity-50' : ''}`}
             >
-              <div className="flex items-start gap-2 sm:gap-3">
+              <div className="flex items-center gap-2 sm:gap-3">
                 {edit && (
                   // Arrastar é só para mouse; no celular e no teclado, as setas.
                   <span
@@ -171,24 +171,24 @@ export const SetlistEditor: React.FC<SetlistEditorProps> = ({ event, allSongs, r
                 <span className="w-4 shrink-0 self-center text-center text-xs font-extrabold text-indigo-700">
                   {index + 1}
                 </span>
-                <SongCover song={item.song} className="h-12 w-12" />
+                <SongCover song={item.song} className="h-10 w-10" />
                 <div className="min-w-0 flex-1">
-                  <h5 className="line-clamp-2 break-words text-sm font-bold leading-snug text-slate-900">{title}</h5>
-                  <p className="truncate text-xs text-slate-500">{artist}</p>
+                  <h5 className="line-clamp-2 break-words text-[13px] font-bold leading-snug text-slate-900">{title}</h5>
+                  <p className="truncate text-[11px] text-slate-500">{artist}</p>
                   {!edit && vocal && <p className="break-words text-xs text-slate-600">Vocal: {vocal}</p>}
                   {!edit && item.customNotes && (
                     <p className="break-words text-xs italic text-slate-500">{item.customNotes}</p>
                   )}
-                  <div className="mt-1.5 flex gap-2">
+                  <div className="mt-0.5 flex gap-1.5">
                     <a
                       href={cifraClubLink(item.song)}
                       target="_blank"
                       rel="noopener noreferrer"
                       aria-label={`${cifra}: ${title}`}
                       title={cifra}
-                      className={`${iconLink} border-amber-200 bg-amber-50 text-amber-800`}
+                      className={`${iconLink} bg-amber-50 text-amber-800`}
                     >
-                      <Guitar className="h-4 w-4" />
+                      <Guitar className="h-3.5 w-3.5" />
                     </a>
                     {youtube && (
                       <a
@@ -197,9 +197,9 @@ export const SetlistEditor: React.FC<SetlistEditorProps> = ({ event, allSongs, r
                         rel="noopener noreferrer"
                         aria-label={`YouTube: ${title}`}
                         title="YouTube"
-                        className={`${iconLink} border-rose-200 bg-rose-50 text-rose-700`}
+                        className={`${iconLink} bg-rose-50 text-rose-700`}
                       >
-                        <Youtube className="h-4 w-4" />
+                        <Youtube className="h-3.5 w-3.5" />
                       </a>
                     )}
                     {spotify && (
@@ -209,20 +209,19 @@ export const SetlistEditor: React.FC<SetlistEditorProps> = ({ event, allSongs, r
                         rel="noopener noreferrer"
                         aria-label={`Spotify: ${title}`}
                         title="Spotify"
-                        className={`${iconLink} border-emerald-200 bg-emerald-50 text-emerald-700`}
+                        className={`${iconLink} bg-emerald-50 text-emerald-700`}
                       >
-                        <AudioLines className="h-4 w-4" />
+                        <AudioLines className="h-3.5 w-3.5" />
                       </a>
                     )}
                   </div>
                 </div>
                 <div
                   title={`Tom: ${formatKey(item.assignedKey)}`}
-                  className="flex min-w-12 shrink-0 flex-col items-center rounded-xl border border-indigo-200 bg-indigo-50 px-2 py-1 text-indigo-700"
+                  className="flex min-w-10 shrink-0 flex-col items-center rounded-lg bg-indigo-50 px-1.5 py-1 text-indigo-700"
                 >
-                  <span className="text-[10px] font-bold uppercase">Tom</span>
-                  <span className="text-lg font-extrabold leading-tight">{item.assignedKey}</span>
-                  {relative && <span className="text-[10px]">rel. {relative}</span>}
+                  <span className="text-sm font-extrabold leading-tight">{item.assignedKey}</span>
+                  {relative && <span className="text-[9px] leading-tight">rel. {relative}</span>}
                 </div>
               </div>
 
