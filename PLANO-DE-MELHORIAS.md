@@ -252,3 +252,8 @@ Cuidados:
 - Unificar o campo antigo "Igreja / congregação" com o nome da igreja.
 - Próxima fase: o ministério poder pedir mais vagas à igreja, e o Administrador (ou Membro) da igreja aprovar ou recusar.
 - Ideia: API só de leitura para montar painéis (dashboards). Somente nos planos de igreja (o dono decidiu; mostrada como "Em breve" na tabela). Exige chaves por igreja, com revogação e limite de uso, sem dados sensíveis, e revisão de segurança.
+
+## Ordem decidida pelo dono
+
+- Primeiro as fases 2 a 6 do plano de layout; a API de painéis fica por último.
+- A ligação com a mesa de som fica de lado.
