@@ -113,7 +113,7 @@ export const Plans: React.FC = () => {
       </div>
       <p className="text-xs text-slate-500">
         {payments
-          ? 'O administrador da igreja assina em Configurações, na seção Plano, quando a opção estiver disponível. O valor do período é cobrado à vista pelo Stripe e renova automaticamente; cancele quando quiser. '
+          ? 'O administrador do ministério assina em Configurações, na seção Plano, quando a opção estiver disponível. O valor do período é cobrado à vista pelo Stripe e renova automaticamente; cancele quando quiser. '
           : 'Antes de começar a cobrar, avisaremos. '}
         Nenhum plano pago é contratado sem a sua confirmação. Só o administrador paga: quem entra por convite não paga
         nada.

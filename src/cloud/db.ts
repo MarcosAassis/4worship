@@ -33,6 +33,8 @@ export interface Membership {
   organizationId: string;
   organizationName: string;
   churchName?: string;
+  /** Nome da igreja da qual o ministério faz parte (migração 002200). */
+  church?: string;
   /** Sem a migração 001200 a coluna não existe. */
   type?: MinistryType;
 }
@@ -87,7 +89,23 @@ export async function loadMemberships(userId: string): Promise<Membership[]> {
       .eq('user_id', userId)
       .order('created_at'),
   );
+  // Sem a migração 002200 a coluna church_id não existe e nada é consultado. Uma consulta por igreja.
+  const churches = new Map<string, Promise<string | undefined>>();
+  for (const { organization_id, organizations } of rows) {
+    const id = organizations.church_id;
+    if (id && !churches.has(id)) {
+      churches.set(
+        id,
+        organizationChurch(organization_id).then(
+          (church) => church?.name,
+          () => undefined,
+        ),
+      );
+    }
+  }
+  const names = new Map(await Promise.all([...churches].map(async ([id, name]) => [id, await name] as const)));
   return rows.map((row) => ({
+    church: names.get(row.organizations.church_id),
     memberId: row.id,
     role: row.role,
     organizationId: row.organization_id,
@@ -633,6 +651,82 @@ export const cancelSubstitution = (id: string) =>
 
 export const updateTimeZone = (orgId: string, timeZone: string) =>
   mustAffect(db().from('organizations').update({ time_zone: timeZone }).eq('id', orgId).select('id'));
+
+// ---------------------------------------------------------------- igreja (migração 002200)
+
+export type ChurchRole = 'ADMIN' | 'MEMBER' | 'VIEWER';
+
+export interface Church {
+  /** O papel desta conta na igreja. */
+  role: ChurchRole;
+  id: string;
+  name: string;
+  /** null para o visualizador. */
+  code: string | null;
+  total_people: number;
+  organizations: { id: string; name: string; people: number }[];
+}
+
+/** Igrejas pelas quais a conta responde. null: o banco ainda não recebeu a migração. */
+export async function myChurches(): Promise<Church[] | null> {
+  const { data, error } = await db().rpc('my_churches');
+  // PGRST202: a API não conhece a função.
+  if (error?.code === 'PGRST202') return null;
+  if (error) throw error;
+  return (data ?? []) as Church[];
+}
+
+export const organizationChurch = (orgId: string) =>
+  run<{ id: string; name: string; is_church_admin: boolean } | null>(
+    db().rpc('organization_church', { p_organization_id: orgId }),
+  );
+
+export const createChurch = (name: string, orgId: string | null) =>
+  run<string>(db().rpc('create_church', { p_name: name, p_organization_id: orgId }));
+
+/** Nome da igreja do código, ou null se o código não vale. */
+export const previewChurch = (code: string) => run<string | null>(db().rpc('preview_church', { p_code: code }));
+
+export const joinChurch = (orgId: string, code: string) =>
+  run<string | null>(db().rpc('join_church', { p_organization_id: orgId, p_code: code }));
+
+export const leaveChurch = (orgId: string) => run(db().rpc('leave_church', { p_organization_id: orgId }));
+
+/** Os ministérios continuam, independentes. */
+export const deleteChurch = (churchId: string) => run(db().rpc('delete_church', { p_church_id: churchId }));
+
+export const resetChurchCode = (churchId: string) =>
+  run<string>(db().rpc('reset_church_code', { p_church_id: churchId }));
+
+export interface ChurchAdmin {
+  user_id: string;
+  name: string;
+  is_me: boolean;
+  role: ChurchRole;
+}
+
+export const churchAdminList = (churchId: string) =>
+  run<{ admins: ChurchAdmin[] }>(db().rpc('church_admin_list', { p_church_id: churchId }));
+
+export const removeChurchAdmin = (churchId: string, userId: string) =>
+  run(db().rpc('remove_church_admin', { p_church_id: churchId, p_user_id: userId }));
+
+/** Código de uso único, válido por 7 dias. */
+export const createChurchAdminInvite = (churchId: string, role: ChurchRole) =>
+  run<string>(db().rpc('create_church_admin_invite', { p_church_id: churchId, p_role: role }));
+
+export const revokeChurchAdminInvites = (churchId: string) =>
+  run(db().rpc('revoke_church_admin_invites', { p_church_id: churchId }));
+
+export const setChurchAdminRole = (churchId: string, userId: string, role: ChurchRole) =>
+  run(db().rpc('set_church_admin_role', { p_church_id: churchId, p_user_id: userId, p_role: role }));
+
+/** Igreja e papel do convite, ou null se o código não vale. */
+export const previewChurchAdminInvite = (code: string) =>
+  run<{ name: string; role: ChurchRole } | null>(db().rpc('preview_church_admin_invite', { p_code: code }));
+
+export const acceptChurchAdminInvite = (code: string) =>
+  run<string | null>(db().rpc('accept_church_admin_invite', { p_code: code }));
 
 // ---------------------------------------------------------------- avisos, aniversários e fotos
 

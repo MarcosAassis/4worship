@@ -69,7 +69,7 @@ export async function openBilling(
 }
 
 /**
- * Depois de apagar a igreja ou a conta, ou de rebaixar, remover ou sair: o servidor acerta o Stripe
+ * Depois de apagar o ministério ou a conta, ou de rebaixar, remover ou sair: o servidor acerta o Stripe
  * na hora. Se falhar, ele tenta sozinho depois.
  */
 export function syncBilling(): void {

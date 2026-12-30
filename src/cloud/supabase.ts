@@ -227,6 +227,13 @@ export function errorMessage(error: unknown): string {
     invalid_status: 'O pedido mudou. Atualize a tela.',
     roster_changed: 'A escala mudou. Cancele este pedido.',
     invalid_time_zone: 'Fuso horário inválido.',
+    invalid_name: 'Informe um nome válido.',
+    invalid_code: 'Código inválido. Peça o código atualizado ao responsável pela igreja.',
+    too_many_attempts: 'Muitas tentativas erradas. Espere uma hora e tente de novo.',
+    already_in_church: 'Este ministério já faz parte de uma igreja.',
+    church_limit: 'Você atingiu o limite de 5 igrejas por conta.',
+    invalid_role: 'Papel inválido. Atualize a tela e tente de novo.',
+    last_church_admin: 'A igreja precisa de pelo menos um administrador.',
     setlist_changed:
       'A lista de músicas mudou em outro aparelho. A tela foi atualizada: confira e faça a alteração de novo.',
   };

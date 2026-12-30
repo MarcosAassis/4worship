@@ -228,5 +228,39 @@ union all select '33. substituição sem indicar quem entra (arquivo 002100)',
   and not has_function_privilege('anon', 'public.assign_substitution(uuid,uuid)', 'execute')
   and exists (select 1 from pg_proc where oid = to_regprocedure('public.push_targets(text,text,uuid,text)')
     and prosrc like '%substitute_member_id is null%')
+union all select '34. igreja acima dos ministérios (arquivo 002200)',
+  (select count(*) = 4 from pg_class c where c.oid in
+      (to_regclass('public.churches'), to_regclass('public.church_admins'), to_regclass('private.church_codes'),
+       to_regclass('private.church_admin_invites'))
+    and c.relrowsecurity
+    and not has_any_column_privilege('anon', c.oid, 'select, insert, update')
+    and not has_any_column_privilege('authenticated', c.oid, 'select, insert, update')
+    and not has_table_privilege('anon', c.oid, 'delete')
+    and not has_table_privilege('authenticated', c.oid, 'delete'))
+  and exists (select 1 from pg_attribute a where a.attrelid = to_regclass('public.organizations')
+    and a.attname = 'church_id' and not a.attisdropped and not a.attnotnull
+    and not has_column_privilege('authenticated', a.attrelid, a.attnum, 'insert')
+    and not has_column_privilege('authenticated', a.attrelid, a.attnum, 'update'))
+  and exists (select 1 from pg_constraint where conrelid = to_regclass('public.organizations')
+    and confrelid = to_regclass('public.churches') and confdeltype = 'n')
+  and exists (select 1 from pg_trigger where tgenabled = 'O' and tgname = 'church_admins_ultimo'
+    and tgrelid = to_regclass('public.church_admins'))
+  and (select count(*) = 15 and bool_and(p.prosecdef
+      and coalesce(p.proconfig, '{}') @> array['search_path=""']
+      and has_function_privilege('authenticated', p.oid, 'execute')
+      and not has_function_privilege('anon', p.oid, 'execute'))
+    from pg_proc p where p.pronamespace = 'public'::regnamespace
+    and p.proname in ('create_church', 'my_churches', 'organization_church', 'preview_church',
+      'join_church', 'leave_church', 'reset_church_code', 'church_admin_list', 'create_church_admin_invite',
+      'preview_church_admin_invite', 'accept_church_admin_invite', 'remove_church_admin',
+      'set_church_admin_role', 'delete_church', 'revoke_church_admin_invites'))
+  -- As de apoio ninguém chama pela API; as que rodam como dono também com search_path vazio.
+  and (select count(*) = 7 and bool_and(not has_function_privilege('anon', p.oid, 'execute')
+      and not has_function_privilege('authenticated', p.oid, 'execute')
+      and (not p.prosecdef or coalesce(p.proconfig, '{}') @> array['search_path=""']))
+      and count(*) filter (where p.prosecdef) = 5
+    from pg_proc p where p.pronamespace = to_regnamespace('private')
+    and p.proname in ('new_church_code', 'is_church_admin', 'in_church', 'code_attempt_user', 'clean_code',
+      'church_by_code', 'keep_church_admin'))
 ) as itens
 order by split_part(item, '.', 1)::int;

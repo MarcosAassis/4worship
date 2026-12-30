@@ -1,4 +1,4 @@
-// Seção "Plano" das Configurações. Quem assina e gerencia é o administrador da igreja.
+// Seção "Plano" das Configurações. Quem assina e gerencia é o administrador do ministério.
 import React, { useEffect, useRef, useState } from 'react';
 import { money, PERIODS, PLANS, priceText, savingPercent, TRIAL_DAYS, type PeriodId } from '../config/legal';
 import { fetchApiHealth } from '../services/musicSearchApi';
@@ -169,8 +169,8 @@ export const PlanSection: React.FC<{
         {exempt && (
           <p className="font-bold text-emerald-700">
             {status.enforced
-              ? `Igreja isenta de cobrança até ${date(status.exempt_until!)}.`
-              : 'Igreja isenta: o prazo começa quando os planos passarem a valer.'}
+              ? `Ministério isento de cobrança até ${date(status.exempt_until!)}.`
+              : 'Ministério isento: o prazo começa quando os planos passarem a valer.'}
           </p>
         )}
         {!status.enforced && !exempt && <p>Os limites dos planos ainda não estão valendo.</p>}
@@ -246,7 +246,7 @@ export const PlanSection: React.FC<{
       )}
       {!admin && status.enforced && !exempt && (
         <p className="text-[11px] text-slate-500">
-          Só o administrador da igreja assina e paga. Quem entra por convite não paga nada.
+          Só o administrador do ministério assina e paga. Quem entra por convite não paga nada.
         </p>
       )}
       {error && <p role="alert" className="text-xs font-semibold text-rose-700">{error}</p>}

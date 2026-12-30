@@ -123,7 +123,7 @@ export function DeviceSettings({
       {onChangeTimeZone && (
         <section className="space-y-2 border-t border-slate-200 pt-5">
           <label className="block text-sm font-bold text-slate-900" htmlFor="org-zone">
-            Fuso horário da igreja
+            Fuso horário do ministério
           </label>
           <p className="text-xs text-slate-500">Vale para as datas, o fim do link de confirmação e as faltas.</p>
           <select

@@ -1,4 +1,4 @@
-// Excluir a própria conta (LGPD). Fica no topo do app: apagar uma igreja no meio do caminho
+// Excluir a própria conta (LGPD). Fica no topo do app: apagar um ministério no meio do caminho
 // troca a tela de baixo e não pode fechar esta janela.
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -6,7 +6,7 @@ import { X } from 'lucide-react';
 import { CONTACT_EMAIL } from '../config/legal';
 import { GoogleButton } from '../components/GoogleButton';
 import { loadBilling, renews, RENEWAL_WARNING, syncBilling } from './billing';
-import { churchPhotoFiles, photoFiles, removePhotoFiles } from './db';
+import { churchAdminList, churchPhotoFiles, myChurches, photoFiles, removePhotoFiles } from './db';
 import { isMissing } from './TermsGate';
 import { errorMessage, recentGoogleLogin, startGoogle, supabase } from './supabase';
 
@@ -45,7 +45,7 @@ const ChurchChoice: React.FC<{ church: Church; onSolved: () => void }> = ({ chur
       return setError(errorMessage(failure));
     }
     if (name === 'delete_organization') {
-      // Só depois de a igreja sair: o banco libera os arquivos dela para quem a apagou.
+      // Só depois de o ministério sair: o banco libera os arquivos dele para quem o apagou.
       await removePhotoFiles(await churchPhotoFiles(church.id));
       syncBilling();
     }
@@ -77,13 +77,13 @@ const ChurchChoice: React.FC<{ church: Church; onSolved: () => void }> = ({ chur
           </button>
         </div>
       ) : (
-        <p className="text-xs text-slate-500">Ninguém mais nesta igreja tem conta para receber a administração.</p>
+        <p className="text-xs text-slate-500">Ninguém mais neste ministério tem conta para receber a administração.</p>
       )}
       <details>
-        <summary className="cursor-pointer text-xs font-bold text-rose-700">Apagar a igreja</summary>
+        <summary className="cursor-pointer text-xs font-bold text-rose-700">Apagar o ministério</summary>
         <div className="mt-2 space-y-2">
           <p className="text-xs text-slate-500">
-            Apaga a equipe, as músicas e as escalas para todo mundo, e cancela a assinatura, se houver. Não dá para desfazer. Digite o nome da igreja
+            Apaga a equipe, as músicas e as escalas para todo mundo, e cancela a assinatura, se houver. Não dá para desfazer. Digite o nome do ministério
             exatamente como está: <strong>{church.name}</strong>
           </p>
           <input value={typed} onChange={(e) => setTyped(e.target.value)} aria-label={`Nome de ${church.name}`} className={field} />
@@ -93,7 +93,7 @@ const ChurchChoice: React.FC<{ church: Church; onSolved: () => void }> = ({ chur
             onClick={() => void call('delete_organization', { p_organization_id: church.id, p_confirm_name: typed })}
             className={danger}
           >
-            Apagar a igreja
+            Apagar o ministério
           </button>
         </div>
       </details>
@@ -143,8 +143,22 @@ export function DeleteAccountDialog({
   const [churches, setChurches] = useState<Church[]>([]);
   const [solved, setSolved] = useState(false);
   const [pays, setPays] = useState(false);
+  /** Igrejas (não ministérios) que ficam sem administrador com esta exclusão. undefined: conferindo. */
+  const [orphaned, setOrphaned] = useState<string[] | undefined>(undefined);
+  const [unchecked, setUnchecked] = useState(false);
 
-  // Quem paga a assinatura de alguma igreja é avisado antes.
+  useEffect(() => {
+    void (async () => {
+      const mine = ((await myChurches()) ?? []).filter((c) => c.role === 'ADMIN');
+      const lists = await Promise.all(mine.map((c) => churchAdminList(c.id)));
+      setOrphaned(mine.filter((_, i) => lists[i].admins.filter((a) => a.role === 'ADMIN').length === 1).map((c) => c.name));
+    })().catch(() => {
+      setOrphaned([]);
+      setUnchecked(true);
+    });
+  }, [userId]);
+
+  // Quem paga a assinatura de algum ministério é avisado antes.
   useEffect(() => {
     void (async () => {
       const { data } = await supabase!.from('members').select('organization_id').eq('user_id', userId).eq('role', 'ADMIN');
@@ -247,8 +261,8 @@ export function DeleteAccountDialog({
         {churches.length > 0 ? (
           <>
             <p className="text-xs text-slate-600">
-              Você é a única pessoa administradora em {churches.length > 1 ? 'igrejas' : 'uma igreja'}. Antes de excluir
-              a conta, passe a administração para alguém ou apague a igreja.
+              Você é a única pessoa administradora em {churches.length > 1 ? 'ministérios' : 'um ministério'}. Antes de excluir
+              a conta, passe a administração para alguém ou apague o ministério.
             </p>
             {churches.map((church) => (
               <ChurchChoice
@@ -277,6 +291,19 @@ export function DeleteAccountDialog({
             {pays && (
               <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800">
                 {RENEWAL_WARNING}
+              </p>
+            )}
+            {Boolean(orphaned?.length) && (
+              <p role="alert" className="break-words rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800">
+                Você é a única pessoa administradora {orphaned!.length > 1 ? 'das igrejas' : 'da igreja'}: {orphaned!.join(', ')}.
+                Ao excluir a conta, {orphaned!.length > 1 ? 'elas serão desfeitas' : 'ela será desfeita'} e os ministérios voltam
+                a ser independentes, sem perder os dados. Para evitar, torne outra pessoa administradora em “Minha igreja”.
+              </p>
+            )}
+            {unchecked && (
+              <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800">
+                Não deu para conferir se você é a única pessoa administradora de uma igreja. Se for, ela será desfeita e os
+                ministérios voltam a ser independentes, sem perder os dados.
               </p>
             )}
             {method === 'checking' && <p className="text-xs text-slate-500">Carregando…</p>}
@@ -322,7 +349,7 @@ export function DeleteAccountDialog({
               <button type="button" onClick={onClose} disabled={busy} className="rounded-xl px-4 py-2 text-xs font-semibold text-slate-600">
                 Cancelar
               </button>
-              <button type="submit" disabled={busy || !(method === 'password' || (method === 'google' && confirmed))} className={danger}>
+              <button type="submit" disabled={busy || !orphaned || !(method === 'password' || (method === 'google' && confirmed))} className={danger}>
                 {busy ? 'Aguarde…' : 'Excluir definitivamente'}
               </button>
             </div>

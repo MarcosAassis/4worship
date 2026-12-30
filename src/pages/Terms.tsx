@@ -37,7 +37,7 @@ export const Terms: React.FC = () => (
           'Ao cadastrar outra pessoa, tenha a autorização dela.',
           'Não envie conteúdo ilegal, ofensivo ou que desrespeite direitos de terceiros.',
           'Não copie cifras ou letras protegidas por direitos autorais nos campos de texto; use os links.',
-          'Não use o app para enviar mensagens não solicitadas, nem tente acessar dados de outras igrejas ou sobrecarregar o serviço.',
+          'Não use o app para enviar mensagens não solicitadas, nem tente acessar dados de outros ministérios ou sobrecarregar o serviço.',
         ]}
       />
       <p>Contas que descumprirem estas regras podem ser suspensas.</p>
@@ -45,7 +45,7 @@ export const Terms: React.FC = () => (
 
     <Section title="5. Planos e pagamento">
       <p>
-        Os planos valem por igreja e contam as pessoas cadastradas na equipe. Os valores abaixo são preço promocional
+        Os planos valem por ministério e contam as pessoas cadastradas na equipe. Os valores abaixo são preço promocional
         de lançamento e podem mudar, com aviso antes de qualquer novo valor ser cobrado:
       </p>
       <List
@@ -58,18 +58,18 @@ export const Terms: React.FC = () => (
       <p>Nada é cobrado sem a sua contratação. Enquanto a opção de assinar não aparecer no app, nada é cobrado.</p>
       <List
         items={[
-          'Quem contrata e paga é o administrador da igreja. Quem entra por convite não paga nada, a não ser que passe a ser administrador e decida assinar.',
+          'Quem contrata e paga é o administrador do ministério. Quem entra por convite não paga nada, a não ser que passe a ser administrador e decida assinar.',
           'O pagamento é processado pelo Stripe; os dados do cartão são informados a ele e não ficam no 4worship.',
           'A assinatura pode ser mensal, trimestral (3 meses), semestral (6 meses) ou anual (12 meses), conforme as opções oferecidas no app. O valor de cada período é cobrado à vista, no início dele, e não é parcelado pelo 4worship.',
           'A assinatura renova automaticamente, pelo mesmo período, até ser cancelada.',
-          `Há ${TRIAL_DAYS} dias de teste grátis em qualquer período, uma vez por igreja. A forma de pagamento pode ser pedida na contratação e, sem cancelamento até o fim do teste, o valor do período escolhido é cobrado.`,
+          `Há ${TRIAL_DAYS} dias de teste grátis em qualquer período, uma vez por ministério. A forma de pagamento pode ser pedida na contratação e, sem cancelamento até o fim do teste, o valor do período escolhido é cobrado.`,
           'Troca de plano ou de período, feita em Gerenciar assinatura: para um valor maior com o mesmo período ou um período mais longo, vale na hora e a diferença é cobrada na hora, descontado o que ainda não foi usado. Para um valor menor ou um período mais curto, vale no fim do período em curso, sem devolução. Durante o teste grátis, ou antes da primeira cobrança, a troca não antecipa a cobrança: o novo valor é cobrado na data já prevista.',
           'Para cancelar, trocar de plano, de período ou de cartão, quem paga usa Configurações → Plano → Gerenciar assinatura. O cancelamento interrompe a renovação, e o plano vale até o fim do período já pago.',
           'Direito de arrependimento (art. 49 do Código de Defesa do Consumidor): até 7 dias contados da primeira cobrança da assinatura, você pode desistir e receber de volta o que pagou, em qualquer período. Peça pelo e-mail de contato.',
           'Fora desse prazo, não há devolução proporcional de um período já iniciado, salvo quando a lei exigir.',
-          'Pagamento atrasado não tira o plano enquanto o Stripe ainda tenta cobrar. Se as tentativas acabarem sem pagamento, a igreja volta ao plano grátis.',
+          'Pagamento atrasado não tira o plano enquanto o Stripe ainda tenta cobrar. Se as tentativas acabarem sem pagamento, o ministério volta ao plano grátis.',
           'No limite do plano, quem já está na equipe continua; apenas não é possível incluir gente nova.',
-          'Apagar a igreja cancela a assinatura.',
+          'Apagar o ministério cancela a assinatura.',
           'Se quem paga deixar de ser administrador (sair, for removido, mudar de papel ou excluir a conta), a renovação é cancelada no fim do período já pago, e o plano vale até lá. Outro administrador pode assinar com o próprio cartão; a primeira cobrança dele fica para o fim desse período (se faltarem menos de dois dias, é na hora).',
         ]}
       />
@@ -86,7 +86,7 @@ export const Terms: React.FC = () => (
     <Section title="7. Encerramento">
       <p>
         Você pode parar de usar quando quiser e excluir a sua conta pelo próprio app, em Configurações. A Política de
-        privacidade explica o que é apagado e o que fica no histórico da igreja.
+        privacidade explica o que é apagado e o que fica no histórico do ministério.
       </p>
     </Section>
 

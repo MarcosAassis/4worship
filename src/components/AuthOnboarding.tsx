@@ -7,6 +7,7 @@ import {
   LogIn,
   UserPlus,
   PlusCircle,
+  Church,
   Users,
   ImagePlus,
 } from 'lucide-react';
@@ -34,7 +35,25 @@ export interface RemoteAuth {
   setPassword: (password: string) => Promise<string | null>;
   /** Ausente quando o projeto não tem o login com Google ligado. */
   signInWithGoogle?: () => Promise<string | null>;
-  createMinistry: (input: { name: string; churchName?: string; city: string; logoUrl?: string; type: MinistryType }) => Promise<string | null>;
+  createMinistry: (input: {
+    name: string;
+    churchName?: string;
+    city: string;
+    logoUrl?: string;
+    type: MinistryType;
+    /** Criar também a igreja com este nome, com o ministério dentro dela. */
+    newChurch?: string;
+  }) => Promise<string | null>;
+  /** O banco recebeu a migração 002200: dá para criar uma igreja. */
+  churches: boolean;
+  /** O ministério atual, quando a pessoa o administra e ele não está em uma igreja. */
+  churchCandidate?: { id: string; name: string };
+  /** Cria a igreja com um ministério que já existe. */
+  createChurchFor: (name: string, organizationId: string) => Promise<string | null>;
+  /** Só para quem é responsável por uma igreja. */
+  openMyChurch?: () => void;
+  /** Usar um convite de responsável por igreja (com a migração 002200). */
+  openChurchInvite?: () => void;
   /** O banco recebeu a migração 001200: dá para escolher o tipo. */
   ministryTypes: boolean;
   joinMinistry: (code: string) => Promise<string | null>;
@@ -100,6 +119,8 @@ export const AuthOnboarding: React.FC<AuthOnboardingProps> = ({
   const [type, setType] = useState<MinistryType>('music');
   const canChooseType = remote?.ministryTypes ?? true;
   const [ministryName, setMinistryName] = useState('');
+  const [asChurch, setAsChurch] = useState(false);
+  const [newMinistry, setNewMinistry] = useState(false);
   const [churchName, setChurchName] = useState('');
   const [city, setCity] = useState('');
   const [createError, setCreateError] = useState<string | null>(null);
@@ -187,9 +208,21 @@ export const AuthOnboarding: React.FC<AuthOnboardingProps> = ({
     onLogin?.(user);
   };
 
+  /** Igreja com o ministério atual, sem criar outro. */
+  const existing = asChurch && !newMinistry ? remote?.churchCandidate : undefined;
+
   const submitCreate = (e: React.FormEvent) => {
     e.preventDefault();
     if (!currentUser) return;
+    if (asChurch && !churchName.trim()) {
+      setCreateError('Informe o nome da igreja.');
+      return;
+    }
+    if (remote && existing) {
+      setCreateError(null);
+      void withBusy(async () => setCreateError(await remote.createChurchFor(churchName.trim(), existing.id)));
+      return;
+    }
     if (!ministryName.trim()) {
       setCreateError(say(type, 'Informe o nome do ministério.'));
       return;
@@ -205,6 +238,7 @@ export const AuthOnboarding: React.FC<AuthOnboardingProps> = ({
             city: city.trim(),
             logoUrl,
             type: canChooseType ? type : 'music',
+            newChurch: asChurch ? churchName.trim() : undefined,
           }),
         );
       });
@@ -494,7 +528,7 @@ export const AuthOnboarding: React.FC<AuthOnboardingProps> = ({
 
               <button
                 type="button"
-                onClick={() => { setCreateError(null); setStep('create'); }}
+                onClick={() => { setCreateError(null); setAsChurch(false); setStep('create'); }}
                 className="flex w-full items-start gap-3 rounded-2xl border border-white/10 bg-white/5 p-4 text-left transition hover:border-indigo-400/50 hover:bg-indigo-500/10"
               >
                 <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-500/20 text-indigo-200">
@@ -507,6 +541,24 @@ export const AuthOnboarding: React.FC<AuthOnboardingProps> = ({
                   </p>
                 </div>
               </button>
+
+              {remote?.churches && (
+                <button
+                  type="button"
+                  onClick={() => { setCreateError(null); setAsChurch(true); setNewMinistry(false); setStep('create'); }}
+                  className="flex w-full items-start gap-3 rounded-2xl border border-white/10 bg-white/5 p-4 text-left transition hover:border-indigo-400/50 hover:bg-indigo-500/10"
+                >
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-violet-500/20 text-violet-200">
+                    <Church className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-bold">Criar uma igreja</p>
+                    <p className="mt-0.5 text-xs leading-relaxed text-white/50">
+                      A igreja reúne os ministérios. Você fica responsável por ela.
+                    </p>
+                  </div>
+                </button>
+              )}
 
               <button
                 type="button"
@@ -523,6 +575,26 @@ export const AuthOnboarding: React.FC<AuthOnboardingProps> = ({
                   </p>
                 </div>
               </button>
+
+              {remote?.openMyChurch && (
+                <button
+                  type="button"
+                  onClick={remote.openMyChurch}
+                  className="flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl border border-white/10 text-xs font-bold text-white/80 hover:bg-white/10"
+                >
+                  <Church className="h-4 w-4" /> Minha igreja
+                </button>
+              )}
+
+              {remote?.openChurchInvite && (
+                <button
+                  type="button"
+                  onClick={remote.openChurchInvite}
+                  className="min-h-11 w-full text-center text-xs font-semibold text-white/60 underline hover:text-white"
+                >
+                  Tenho um convite de responsável por igreja
+                </button>
+              )}
 
               <button
                 type="button"
@@ -554,11 +626,52 @@ export const AuthOnboarding: React.FC<AuthOnboardingProps> = ({
                 Voltar
               </button>
               <div>
-                <h1 className="text-xl font-extrabold tracking-tight">{say(type, 'Novo ministério')}</h1>
+                <h1 className="text-xl font-extrabold tracking-tight">{asChurch ? 'Nova igreja' : say(type, 'Novo ministério')}</h1>
                 <p className="mt-1 text-sm text-white/55">
-                  Esses dados aparecem para a equipe e no convite de entrada.
+                  {asChurch
+                    ? 'Você fica responsável pela igreja e administra um ministério dentro dela.'
+                    : 'Esses dados aparecem para a equipe e no convite de entrada.'}
                 </p>
               </div>
+              {asChurch && (
+                <div>
+                  <label htmlFor="church-name" className="mb-1 block text-xs font-bold text-white/70">Nome da igreja</label>
+                  <input
+                    id="church-name"
+                    value={churchName}
+                    onChange={(e) => setChurchName(e.target.value)}
+                    maxLength={120}
+                    placeholder="Ex: Igreja Batista Central"
+                    className="w-full rounded-xl border border-white/10 bg-white/5 px-3 py-2.5 text-sm text-white placeholder:text-white/25 focus:border-indigo-400 focus:outline-none"
+                  />
+                </div>
+              )}
+              {asChurch && remote?.churchCandidate && (
+                <fieldset className="space-y-1.5">
+                  <legend className="mb-1 text-xs font-bold text-white/70">Primeiro ministério</legend>
+                  {[
+                    { value: false, label: `Usar o atual: ${remote.churchCandidate.name}` },
+                    { value: true, label: 'Criar um novo' },
+                  ].map((option) => (
+                    <label
+                      key={option.label}
+                      className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold ${
+                        newMinistry === option.value ? 'border-indigo-400 bg-indigo-500/20 text-white' : 'border-white/10 bg-white/5 text-white/70'
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="church-ministry"
+                        checked={newMinistry === option.value}
+                        onChange={() => { setNewMinistry(option.value); setCreateError(null); }}
+                        className="h-4 w-4 shrink-0 accent-indigo-500"
+                      />
+                      <span className="min-w-0 break-words">{option.label}</span>
+                    </label>
+                  ))}
+                </fieldset>
+              )}
+              {!existing && (<>
               {canChooseType && (
                 <fieldset>
                   <legend className="mb-1 text-xs font-bold text-white/70">{say(type, 'Tipo do ministério')}</legend>
@@ -593,15 +706,17 @@ export const AuthOnboarding: React.FC<AuthOnboardingProps> = ({
                   className="w-full rounded-xl border border-white/10 bg-white/5 px-3 py-2.5 text-sm text-white placeholder:text-white/25 focus:border-indigo-400 focus:outline-none"
                 />
               </div>
-              <div>
-                <label className="mb-1 block text-xs font-bold text-white/70">Igreja / congregação (opcional)</label>
-                <input
-                  value={churchName}
-                  onChange={(e) => setChurchName(e.target.value)}
-                  placeholder="Ex: Igreja Batista Central"
-                  className="w-full rounded-xl border border-white/10 bg-white/5 px-3 py-2.5 text-sm text-white placeholder:text-white/25 focus:border-indigo-400 focus:outline-none"
-                />
-              </div>
+              {!asChurch && (
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-white/70">Igreja / congregação (opcional)</label>
+                  <input
+                    value={churchName}
+                    onChange={(e) => setChurchName(e.target.value)}
+                    placeholder="Ex: Igreja Batista Central"
+                    className="w-full rounded-xl border border-white/10 bg-white/5 px-3 py-2.5 text-sm text-white placeholder:text-white/25 focus:border-indigo-400 focus:outline-none"
+                  />
+                </div>
+              )}
               <div>
                 <label className="mb-1 block text-xs font-bold text-white/70">Cidade (opcional)</label>
                 <input
@@ -644,13 +759,14 @@ export const AuthOnboarding: React.FC<AuthOnboardingProps> = ({
                 </div>
                 {logoError && <p className="mt-1.5 text-xs font-semibold text-rose-300">{logoError}</p>}
               </div>
+              </>)}
               {createError && <p className="text-xs font-semibold text-rose-300">{createError}</p>}
               <button
                 type="submit"
                   disabled={busy}
                 className="flex w-full items-center justify-center gap-2 rounded-2xl bg-indigo-500 py-3 text-sm font-bold text-white shadow-lg shadow-indigo-900/40 transition hover:bg-indigo-400"
               >
-                {say(type, 'Criar ministério')}
+                {asChurch ? 'Criar igreja' : say(type, 'Criar ministério')}
                 <ArrowRight className="h-4 w-4" />
               </button>
             </form>

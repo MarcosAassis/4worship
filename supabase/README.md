@@ -35,7 +35,14 @@ No menu **SQL Editor**, abra uma consulta nova. Faça isto com cada arquivo, **n
 17. `supabase/migrations/20261228001600_ensaio_da_escala.sql`
 18. `supabase/migrations/20261228001700_avisos_no_celular.sql`
 19. `supabase/migrations/20261228001800_confirmacao_por_pessoa.sql`
-Q. `supabase/migrations/20261228002000_sem_periodo_de_restricoes.sql`
+20. `supabase/migrations/20261228001900_rascunho_oculto.sql`
+21. `supabase/migrations/20261228002000_sem_periodo_de_restricoes.sql`
+22. `supabase/migrations/20261228002100_substituicao_sem_indicar.sql`
+23. `supabase/migrations/20261228002200_igreja.sql`
+
+**Já rodou até o 22 (002100)?** Rode só o 23 (002200) e depois o `conferir.sql` (linha 34). Ele não apaga registros e pode ser rodado de novo. Ele cria a igreja, uma camada opcional acima dos ministérios, sem preço nem limite de pessoas. Enquanto não rodar, o app funciona como antes, sem o que é de igreja.
+
+**Já rodou até o 21 (002000)?** Rode o 22 (002100) e depois o 23.
 
 **Já rodou até o 20 (001900)?** Rode só o 21 (002000) e depois o `conferir.sql`. Ele não apaga registros e pode ser rodado de novo. Com ele acaba o período de restrições: nenhuma data fica trancada e cada pessoa marca ou retira a indisponibilidade quando quiser. Se algum dia rodar de novo o 4 (000300), rode o 21 em seguida. Enquanto não rodar, o app funciona; só as datas de períodos antigos já fechados continuam trancadas no banco.
 
@@ -73,7 +80,7 @@ Abra o arquivo, copie **todo** o conteúdo, cole no editor e clique em **Run**. 
 
 ### Conferir
 
-Cole o conteúdo de `supabase/conferir.sql` em uma consulta nova e clique em **Run**. Ele só lê. O esperado são **31 linhas, todas com `ok = true`**. Se alguma vier `false`, não convide ninguém e peça ajuda.
+Cole o conteúdo de `supabase/conferir.sql` em uma consulta nova e clique em **Run**. Ele só lê. O esperado são **34 linhas, todas com `ok = true`**. Se alguma vier `false`, não convide ninguém e peça ajuda.
 
 ## 3. Ajustar o login
 
@@ -170,6 +177,17 @@ Não há passo extra além de rodar o arquivo: ele usa o mesmo `PUSH_SERVER_SECR
 - Endereços de site escritos em título, local ou nomes são retirados do e-mail de convite.
 - Depois que o culto começa, o músico não muda mais a resposta; a liderança pode. Marcar "não pode" apaga a falta.
 - **Fuso:** as datas usam o horário de São Paulo. Para mudar, altere `time_zone` da igreja.
+
+### Igreja
+
+- A igreja é opcional. Cada ministério está em no máximo uma; entrar e sair é com o administrador do ministério, e o responsável pela igreja também pode desligá-lo. Nada é apagado.
+- O responsável pela igreja vê só o nome dela, o código, os nomes dos ministérios, quantas pessoas há e os nomes dos outros responsáveis. Não vê membros, escalas nem músicas, e não precisa ser de nenhum ministério.
+- Há três papéis. **Administrador** da igreja: tudo. **Membro**: acompanha, vê o código e pode sair; não convida nem remove ninguém, não muda papéis, não gera código novo e não desliga ministério. **Visualizador**: só vê, sem o código, e pode sair. Quem já viu o código continua sabendo dele: ao rebaixar para visualizador ou remover alguém, gere um código novo.
+- Outra pessoa entra por um convite de uso único, válido por 7 dias, já com o papel escolhido. Sempre fica ao menos um administrador; se o último excluir a conta, a igreja é desfeita: cada ministério volta a ser independente, sem perder nada, e os membros e visualizadores da igreja perdem o vínculo. Ninguém é promovido sozinho.
+- Códigos errados de igreja e de convite contam juntos: 10 por hora por conta.
+- Um administrador da igreja pode cancelar de uma vez os convites de responsável ainda não usados.
+- Um administrador da igreja pode apagá-la: cada ministério volta a ser independente, sem perder nada, e o código e os convites deixam de valer.
+- Cada conta pode criar até 5 igrejas.
 
 ## 7. Conta, termos e erros
 

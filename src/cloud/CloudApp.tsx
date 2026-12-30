@@ -36,6 +36,7 @@ import { AppTheme, applyTheme } from '../theme';
 import * as api from './db';
 import { loadBilling, renews, RENEWAL_WARNING, syncBilling, takeBillingReturn } from './billing';
 import { PlanSection } from './PlanSection';
+import { ChurchInviteSheet, ChurchSection, MyChurchScreen, MyChurchSheet, titled } from './Churches';
 import { TERMS_VERSION } from '../config/legal';
 import { setErrorReportToken } from '../services/errorReport';
 import { DeleteAccountDialog } from './DeleteAccount';
@@ -145,6 +146,22 @@ function Cloud() {
   const [chooserNotice, setChooserNotice] = useState<string | null>(null);
   /** O banco recebeu a migração 001200. Sem ela, todo ministério é de música. */
   const [typesReady, setTypesReady] = useState(false);
+  /** Igrejas pelas quais a conta responde. undefined: carregando. null: sem a migração 002200, nada de igreja aparece. */
+  const [churches, setChurches] = useState<api.Church[] | null | undefined>(undefined);
+  const [showChurch, setShowChurch] = useState(false);
+  const [showInvite, setShowInvite] = useState(false);
+  const churchRequest = useRef(0);
+  const loadChurches = useCallback(async () => {
+    const request = (churchRequest.current += 1);
+    if (!userId) return setChurches(undefined);
+    try {
+      const list = await api.myChurches();
+      if (request === churchRequest.current) setChurches(list);
+    } catch {
+      // Sem resposta: fica o que já estava. Na primeira vez, o app abre sem o que é de igreja.
+      if (request === churchRequest.current) setChurches((current) => (current === undefined ? null : current));
+    }
+  }, [userId]);
 
   const loadMemberships = useCallback(
     async (preferred?: string) => {
@@ -256,6 +273,19 @@ function Cloud() {
   const [theme, setTheme] = useState<AppTheme>(() => SessionStore.getTheme());
 
   useEffect(() => applyTheme(theme), [theme]);
+
+  useEffect(() => {
+    setChurches(undefined);
+    setShowChurch(false);
+    setShowInvite(false);
+  }, [userId]);
+  useEffect(() => {
+    void loadChurches();
+  }, [loadChurches, orgId, choosing, isSettingsOpen, showChurch]);
+  // Deixou de responder por todas: a janela não volta sozinha depois.
+  useEffect(() => {
+    if (churches && !churches.length) setShowChurch(false);
+  }, [churches]);
 
   // Outra conta ou outro ministério: nada aberto do anterior fica na tela.
   useEffect(() => {
@@ -392,16 +422,42 @@ function Cloud() {
     await loadMemberships(id);
   };
 
+  // Entrou, saiu ou criou uma igreja: o nome muda na troca de ministérios.
+  const churchChanged = () => {
+    void loadChurches();
+    void loadMemberships(shownOrg.current ?? undefined);
+  };
+
+  const current = memberships?.find((m) => m.organizationId === orgId);
+  // Sem ministério, "Minha igreja" é uma tela; com ministério, uma janela por cima.
+  const openMyChurch = () => (memberships?.length ? setShowChurch(true) : setChoosing(false));
+
   const remote: RemoteAuth = {
     recovering: recovering && Boolean(session),
     // O resultado de "Conectar" é de quem estava com a conta aberta: não vai para a tela de entrada.
     notice: farewell ?? chooserNotice ?? (linkReturn && !session ? null : linkError),
     deleteAccount: () => setDeletingAccount(true),
     ministryTypes: typesReady,
+    churches: Boolean(churches),
+    openChurchInvite: churches ? () => setShowInvite(true) : undefined,
+    churchCandidate:
+      current?.role === 'ADMIN' && !current.church ? { id: current.organizationId, name: current.organizationName } : undefined,
+    createChurchFor: async (name, organizationId) => {
+      try {
+        await api.createChurch(name, organizationId);
+      } catch (error) {
+        return errorMessage(error);
+      }
+      showToast('Igreja criada.');
+      await enterMinistry(organizationId);
+      await loadChurches();
+      return null;
+    },
+    openMyChurch: churches?.length ? openMyChurch : undefined,
     ministries: (memberships ?? []).map((m) => ({
       id: m.organizationId,
       name: m.organizationName,
-      churchName: m.churchName,
+      churchName: m.church ?? m.churchName,
     })),
     signIn: async (email, password) => {
       setFarewell(null);
@@ -450,7 +506,8 @@ function Cloud() {
       showToast('Senha alterada.');
       return null;
     },
-    createMinistry: async ({ logoUrl, ...input }) => {
+    createMinistry: async ({ logoUrl, newChurch, ...fields }) => {
+      const input = newChurch ? { ...fields, churchName: newChurch } : fields;
       try {
         const id = await api.createOrganization({ ...input, phone: metadata?.phone });
         if (logoUrl) {
@@ -458,6 +515,16 @@ function Cloud() {
           await api
             .updateOrg({ id, ...identity, logoUrl } as Organization)
             .catch(() => showToast(say(input.type, 'Ministério criado, mas a imagem não foi salva.')));
+        }
+        if (newChurch) {
+          // O ministério já existe: repetir o formulário criaria outro.
+          await api
+            .createChurch(newChurch, id)
+            .catch((error) =>
+              showToast(
+                `${say(input.type, 'Ministério criado, mas a igreja não.')} ${errorMessage(error)} Tente de novo em Configurações.`,
+              ),
+            );
         }
         await enterMinistry(id);
         return null;
@@ -478,7 +545,7 @@ function Cloud() {
       } catch (error) {
         const full = planLimit(error);
         if (full) {
-          return `Esta equipe está completa: ${full.people} de ${full.limit} pessoas do plano da igreja. Peça ao administrador para mudar de plano e tente de novo.`;
+          return `Esta equipe está completa: ${full.people} de ${full.limit} pessoas do plano do ministério. Peça ao administrador para mudar de plano e tente de novo.`;
         }
         return errorMessage(error);
       }
@@ -541,6 +608,20 @@ function Cloud() {
   return (
     <>
       {renderPage()}
+      {showChurch && session && !recovering && Boolean(churches?.length) && (
+        <MyChurchSheet churches={churches!} onChanged={churchChanged} onClose={() => setShowChurch(false)} />
+      )}
+      {showInvite && session && !recovering && (
+        <ChurchInviteSheet
+          onClose={() => setShowInvite(false)}
+          onAccepted={async (name) => {
+            await loadChurches();
+            setShowInvite(false);
+            showToast(`Agora você responde pela ${titled(name)}.`);
+            openMyChurch();
+          }}
+        />
+      )}
       {deletingAccount && session && (
         <DeleteAccountDialog
           userId={session.user.id}
@@ -587,6 +668,26 @@ function Cloud() {
 
   if (switching) return <Screen>Trocando de ministério…</Screen>;
 
+  // Responsável por igreja sem nenhum ministério: entra direto na tela da igreja.
+  if (session && !recovering && !choosing && memberships && !memberships.length) {
+    if (churches === undefined) return <Screen>Carregando…</Screen>;
+    if (churches?.length) {
+      return (
+        <>
+          {toastView}
+          <MyChurchScreen
+            churches={churches}
+            onChanged={churchChanged}
+            onMinistry={() => setChoosing(true)}
+            onInvite={() => setShowInvite(true)}
+            onLogout={logout}
+            onDeleteAccount={() => setDeletingAccount(true)}
+          />
+        </>
+      );
+    }
+  }
+
   if (!session || recovering || !orgId || choosing) {
     return (
       <>
@@ -626,7 +727,7 @@ function Cloud() {
   const ministryOptions = (memberships ?? []).map((m) => ({
     id: m.organizationId,
     name: m.organizationId === org.id ? org.name : m.organizationName,
-    churchName: m.organizationId === org.id ? org.churchName : m.churchName,
+    churchName: m.church ?? (m.organizationId === org.id ? org.churchName : m.churchName),
     role: m.organizationId === org.id ? me.role : m.role,
     type: m.organizationId === org.id ? type : ministryType(m.type),
   }));
@@ -1216,6 +1317,19 @@ function Cloud() {
               : undefined
           }
         >
+          {churches && (
+            <ChurchSection
+              key={`igreja-${org.id}`}
+              organizationId={org.id}
+              type={type}
+              isAdmin={me.role === 'ADMIN'}
+              churches={churches}
+              onChanged={churchChanged}
+              onOpenMyChurch={() => setShowChurch(true)}
+              onOpenInvite={() => setShowInvite(true)}
+              showToast={showToast}
+            />
+          )}
           <PlanSection
             key={org.id}
             organizationId={org.id}
