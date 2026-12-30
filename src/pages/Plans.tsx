@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { PeriodPicker } from '../cloud/PeriodPicker';
-import { CONTACT_EMAIL, money, PERIODS, PLANS, savingPercent, TRIAL_DAYS, type PeriodId } from '../config/legal';
+import { CHURCH_TIERS, CONTACT_EMAIL, MINISTRY_TIERS, money, PERIODS, TRIAL_DAYS, type PeriodId } from '../config/legal';
 import { fetchApiHealth } from '../services/musicSearchApi';
 import { List, Section, Title } from './parts';
 
@@ -42,6 +42,11 @@ const FEATURES: [string, string[]][] = [
   ],
 ];
 
+const TIER_GROUPS = [
+  { title: 'Ministério independente', hint: 'Pessoas na equipe de um grupo.', tiers: MINISTRY_TIERS },
+  { title: 'Igreja', hint: 'Vagas divididas entre os ministérios; a mesma conta usa uma vaga só.', tiers: CHURCH_TIERS },
+];
+
 /** null enquanto o servidor não responde: aí a página não afirma nem uma coisa nem outra. */
 function usePayments() {
   const [payments, setPayments] = useState<boolean | null>(null);
@@ -80,37 +85,29 @@ export const Plans: React.FC = () => {
         </p>
       )}
       <PeriodPicker value={period} available={choices} onChange={setPeriod} />
-      <div className="grid gap-3 sm:grid-cols-3">
-        {PLANS.map((plan) => (
-          <div key={plan.name} className="flex flex-col rounded-2xl border border-slate-200 bg-white p-4">
-            <h3 className="text-sm font-bold text-slate-900">{plan.name}</h3>
-            <p className="mt-0.5 text-xs text-slate-500">{plan.people}</p>
-            {plan.paid && !offered(plan.id).includes(period) ? (
-              <p className="mt-3 text-xs font-semibold text-slate-500">Não há opção {chosen.name.toLowerCase()} neste plano.</p>
-            ) : (
-              <>
-                <p className="mt-3 text-2xl font-black tracking-tight text-slate-900">
-                  {money(plan.cents[period])}
-                  {plan.paid && <span className="text-xs font-semibold text-slate-500"> {chosen.every}</span>}
-                </p>
-                {savingPercent(plan, period) > 0 && (
-                  <p className="text-xs font-bold text-emerald-700">Economize {savingPercent(plan, period)}% em relação ao mensal</p>
-                )}
-              </>
-            )}
-            {plan.paid && (
-              <>
-                <p className="mt-1 text-[11px] font-bold uppercase tracking-wider text-indigo-700">
-                  Preço promocional de lançamento
-                </p>
-                <p className="mt-2 text-xs text-slate-600">
-                  {TRIAL_DAYS} dias de teste grátis{payments === false && ', quando a cobrança começar'}.
-                </p>
-              </>
-            )}
-          </div>
-        ))}
-      </div>
+      <p className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-semibold text-amber-800">
+        Valores em estudo: podem mudar antes de a cobrança começar.
+      </p>
+      {TIER_GROUPS.map((group) => (
+        <div key={group.title} className="space-y-2">
+          <h3 className="text-sm font-bold text-slate-900">{group.title}</h3>
+          <p className="text-xs text-slate-500">{group.hint}</p>
+          <ul className="divide-y divide-slate-200 overflow-hidden rounded-2xl border border-slate-200 bg-white">
+            {group.tiers.map((tier) => (
+              <li key={tier.name} className="flex items-center justify-between gap-3 px-4 py-3">
+                <span className="text-sm font-bold text-slate-900">{tier.name}</span>
+                <span className="text-right">
+                  <span className="text-lg font-black tracking-tight text-slate-900">{money(tier.cents[period])}</span>
+                  {tier.cents.monthly > 0 && <span className="text-xs font-semibold text-slate-500"> {chosen.every}</span>}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+      <p className="text-xs text-slate-500">
+        Planos pagos terão {TRIAL_DAYS} dias de teste grátis.
+      </p>
       <p className="text-xs text-slate-500">
         {payments
           ? 'O administrador do ministério assina em Configurações, na seção Plano, quando a opção estiver disponível. O valor do período é cobrado à vista pelo Stripe e renova automaticamente; cancele quando quiser. '
