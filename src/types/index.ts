@@ -1,6 +1,6 @@
 export type UserRole = 'ADMIN' | 'TEAM_LEADER' | 'MUSICIAN';
 
-export type AppTab = 'home' | 'schedules' | 'songs' | 'musicians' | 'notifications';
+export type AppTab = 'home' | 'schedules' | 'songs' | 'musicians';
 
 export type InstrumentType = 
   | 'Vocal Líder'
@@ -204,19 +204,4 @@ export interface WorshipEvent {
   /** Sem valor, é de culto. */
   purpose?: EventPurpose;
   createdAt: string;
-}
-
-export interface EmailNotificationLog {
-  id: string;
-  eventId: string;
-  eventTitle: string;
-  recipientEmail: string;
-  recipientName: string;
-  type: 'SCHEDULE_INVITE' | 'SUBSTITUTION_ALERT' | 'CONFIRMATION_RECEIPT';
-  /** SIMULATED e DISABLED: nenhum e-mail saiu. */
-  status: 'SENT' | 'FAILED' | 'SIMULATED' | 'DISABLED' | 'QUEUED';
-  sentAt: string;
-  resendId?: string;
-  subject: string;
-  htmlPreview: string;
 }

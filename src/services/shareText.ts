@@ -2,13 +2,18 @@
 import type { MinistryType, WorshipEvent } from '../types';
 import { typeInfo, usesSongs } from './ministry';
 import { rehearsalLabel } from './rehearsal';
+import { byPerson, personStatus } from './roster';
 
 export function scaleShareText(type: MinistryType, evt: WorshipEvent): string {
   const presentation = type === 'dance' && evt.purpose === 'presentation';
   const heading =
     type === 'music' ? 'ESCALA DE LOUVOR' : presentation ? 'ESCALA DE APRESENTAÇÃO' : 'ESCALA';
-  const team = evt.members
-    .map((m) => `• ${m.user.name} - ${m.instrument} [${m.status === 'CONFIRMED' ? '✅ Confirmado' : m.status === 'DECLINED' ? '❌ Recusou' : '⏳ Pendente'}]`)
+  const team = byPerson(evt.members)
+    .map((lines) => {
+      const status = personStatus(lines);
+      const label = status === 'CONFIRMED' ? '✅ Confirmado' : status === 'DECLINED' ? '❌ Recusou' : '⏳ Pendente';
+      return `• ${lines[0].user.name} - ${lines.map((m) => m.instrument).join(', ')} [${label}]`;
+    })
     .join('\n');
   const songs = usesSongs(type, evt)
     ? `\n\n*🎵 ${type === 'music' ? 'Repertório' : 'Músicas'}:* ${evt.setlist.length} músicas selecionadas.`

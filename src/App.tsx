@@ -9,14 +9,12 @@ import {
   INITIAL_USERS,
   INITIAL_SONGS,
   INITIAL_EVENTS,
-  INITIAL_EMAIL_LOGS,
 } from './data/mockData';
 import {
   Organization,
   User,
   Song,
   WorshipEvent,
-  EmailNotificationLog,
   AttendanceStatus,
   AppTab,
   Notice,
@@ -27,9 +25,6 @@ import { SchedulesView } from './components/SchedulesView';
 import { ScheduleDetailModal } from './components/ScheduleDetailModal';
 import { SongsRepertoireView } from './components/SongsRepertoireView';
 import { MusiciansView } from './components/MusiciansView';
-import { ResendNotificationsView } from './components/ResendNotificationsView';
-import { ResendEmailPreviewModal } from './components/ResendEmailPreviewModal';
-import { RsvpTokenPortal } from './components/RsvpTokenPortal';
 import { NewEventModal } from './components/NewEventModal';
 import { NewSongModal } from './components/NewSongModal';
 import { NewMusicianModal } from './components/NewMusicianModal';
@@ -48,6 +43,7 @@ import { hasStarted } from './services/dates';
 import { FunctionOptions, MinistryKind } from './components/functionOptions';
 import { functionsOf, hasRepertoire, ministryType, say, typeChangeWarnings, typeInfo } from './services/ministry';
 import { describePublishResult } from './services/publishResult';
+import { personStatuses } from './services/roster';
 import { AppTheme, applyTheme } from './theme';
 
 const NOTICES_KEY = '4worship_avisos';
@@ -88,14 +84,11 @@ export default function App() {
 
   const [songs, setSongs] = useState<Song[]>(INITIAL_SONGS);
   const [events, setEvents] = useState<WorshipEvent[]>(INITIAL_EVENTS);
-  const [emailLogs, setEmailLogs] = useState<EmailNotificationLog[]>(INITIAL_EMAIL_LOGS);
 
   const [currentTab, setCurrentTab] = useState<AppTab>('home');
   const [notices, setNotices] = useState(loadNotices);
 
   const [selectedDetailEvent, setSelectedDetailEvent] = useState<WorshipEvent | null>(null);
-  const [previewEmailEvent, setPreviewEmailEvent] = useState<WorshipEvent | null>(null);
-  const [simulatedRsvp, setSimulatedRsvp] = useState<{ event: WorshipEvent; token: string } | null>(null);
 
   const [isNewEventOpen, setIsNewEventOpen] = useState(false);
   const [isNewSongOpen, setIsNewSongOpen] = useState(false);
@@ -243,60 +236,10 @@ export default function App() {
     }
   };
 
-  const handlePublishAndSendEmails = async (event: WorshipEvent) => {
-    const publishedEvent: WorshipEvent = { ...event, status: 'PUBLISHED' };
-
-    handleSaveEvent(publishedEvent);
-
-    const newLogs: EmailNotificationLog[] = [];
-    const sentMemberIds = new Set<string>();
-
-    for (const member of event.members) {
-      const html = ResendEmailService.generateScheduleInviteHtml({
-        musicianName: member.user.name,
-        instrument: member.instrument,
-        event: publishedEvent,
-        token: member.token,
-        organizationName: activeOrg.name,
-        churchName: activeOrg.churchName,
-        appBaseUrl: window.location.origin,
-        ministryType: type,
-      });
-
-      const res = await ResendEmailService.sendEmail({
-        to: member.user.email,
-        subject: `Nova escala: ${publishedEvent.title} (${publishedEvent.date})`,
-        html: html,
-      });
-
-      if (res.status === 'SENT') sentMemberIds.add(member.id);
-
-      newLogs.push({
-        id: `log_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
-        eventId: publishedEvent.id,
-        eventTitle: publishedEvent.title,
-        recipientEmail: member.user.email,
-        recipientName: member.user.name,
-        type: 'SCHEDULE_INVITE',
-        status: res.status,
-        sentAt: new Date().toISOString(),
-        resendId: res.messageId,
-        subject: `Nova escala: ${publishedEvent.title} (${publishedEvent.date})`,
-        htmlPreview: 'Convite com setlist e confirmação.',
-      });
-    }
-
-    // Marca como avisado só quem recebeu e-mail, sem desfazer edições feitas durante o envio.
-    const notifiedAt = new Date().toISOString();
-    const markNotified = (target: WorshipEvent): WorshipEvent => ({
-      ...target,
-      members: target.members.map((m) => (sentMemberIds.has(m.id) ? { ...m, notifiedAt } : m)),
-    });
-    setEvents((prev) => prev.map((e) => (e.id === event.id ? markNotified(e) : e)));
-    setSelectedDetailEvent((prev) => (prev?.id === event.id ? markNotified(prev) : prev));
-
-    setEmailLogs((prev) => [...newLogs, ...prev]);
-    showToast(describePublishResult(newLogs.map((log) => log.status)));
+  const handlePublish = (event: WorshipEvent) => {
+    handleSaveEvent({ ...event, status: 'PUBLISHED' });
+    // No modo local não há notificação no celular.
+    showToast(describePublishResult(0));
   };
 
   const handleUpdateRsvpStatus = async (
@@ -311,18 +254,17 @@ export default function App() {
     const targetMember = targetEvent.members.find((m) => m.id === memberId);
     if (!targetMember) return;
 
-    const updatedMembers = targetEvent.members.map((m) => {
-      if (m.id === memberId) {
-        return {
-          ...m,
-          status,
-          declineReason: reason || m.declineReason,
-          respondedAt: new Date().toISOString(),
-          previousInstrument: undefined,
-        };
-      }
-      return m;
-    });
+    // A resposta é da pessoa: vale para todas as funções dela neste culto.
+    const respondedAt = new Date().toISOString();
+    const updatedMembers = targetEvent.members.map((m) =>
+      m.userId === targetMember.userId
+        ? { ...m, status, declineReason: reason || m.declineReason, respondedAt, previousInstrument: undefined }
+        : m,
+    );
+    const roles = targetEvent.members
+      .filter((m) => m.userId === targetMember.userId)
+      .map((m) => m.instrument)
+      .join(', ');
 
     const updatedEvent: WorshipEvent = {
       ...targetEvent,
@@ -336,7 +278,7 @@ export default function App() {
       const alertHtml = ResendEmailService.generateSubstitutionAlertHtml({
         leaderName: leader.name,
         musicianName: targetMember.user.name,
-        instrument: targetMember.instrument,
+        instrument: roles,
         event: targetEvent,
         declineReason: reason,
         appBaseUrl: window.location.origin,
@@ -345,25 +287,10 @@ export default function App() {
 
       const res = await ResendEmailService.sendEmail({
         to: leader.email,
-        subject: `Recusa na escala: ${targetMember.user.name} (${targetMember.instrument})`,
+        subject: `Recusa na escala: ${targetMember.user.name} (${roles})`,
         html: alertHtml,
       });
 
-      const newAlertLog: EmailNotificationLog = {
-        id: `log_alert_${Date.now()}`,
-        eventId: targetEvent.id,
-        eventTitle: targetEvent.title,
-        recipientEmail: leader.email,
-        recipientName: `${leader.name} (Líder)`,
-        type: 'SUBSTITUTION_ALERT',
-        status: res.status,
-        sentAt: new Date().toISOString(),
-        resendId: res.messageId,
-        subject: `Recusa na escala: ${targetMember.user.name} (${targetMember.instrument})`,
-        htmlPreview: `Membro recusou: "${reason || 'Sem justificativa'}"`,
-      };
-
-      setEmailLogs((prev) => [newAlertLog, ...prev]);
       showToast(
         res.status === 'SENT'
           ? 'Recusa registrada. O líder foi avisado por e-mail.'
@@ -414,12 +341,6 @@ export default function App() {
     }
   };
 
-  const handleOpenRsvp = (event?: WorshipEvent, token?: string) => {
-    const targetEvent = event || events[0];
-    const targetToken = token || targetEvent.members[0]?.token || '';
-    setSimulatedRsvp({ event: targetEvent, token: targetToken });
-  };
-
   const orgUsers = activeOrg ? users.filter((u) => u.organizationId === activeOrg.id) : users;
   const orgEvents = activeOrg ? events.filter((e) => e.organizationId === activeOrg.id) : events;
   const orgSongs = activeOrg ? songs.filter((s) => s.organizationId === activeOrg.id) : songs;
@@ -427,12 +348,8 @@ export default function App() {
   // O tipo pode mudar com o Repertório aberto (aqui ou por outro administrador): volta ao início.
   const tab: AppTab = currentTab === 'songs' && !hasRepertoire(type) ? 'home' : currentTab;
 
-  // Não mostra o histórico de escalas de outro ministério (inclusive o de demonstração).
-  const otherOrgEventIds = new Set(events.filter((e) => e.organizationId !== activeOrg?.id).map((e) => e.id));
-  const orgEmailLogs = emailLogs.filter((log) => !otherOrgEventIds.has(log.eventId));
-
   const pendingCount = orgEvents.reduce(
-    (acc, evt) => acc + evt.members.filter((m) => m.status === 'PENDING').length,
+    (acc, evt) => acc + personStatuses(evt.members).filter((s) => s === 'PENDING').length,
     0
   );
 
@@ -557,9 +474,7 @@ export default function App() {
             readOnly={!canManage}
             onSelectEvent={(evt) => setSelectedDetailEvent(evt)}
             onOpenNewEvent={() => setIsNewEventOpen(true)}
-            onPublishAndSendEmails={handlePublishAndSendEmails}
-            onPreviewEmail={(evt) => setPreviewEmailEvent(evt)}
-            onDeleteEvent={handleDeleteEvent}
+                        onDeleteEvent={handleDeleteEvent}
             onSuggest={canManage && upcomingDrafts.length ? () => setSuggesting(true) : undefined}
           />
         )}
@@ -595,15 +510,6 @@ export default function App() {
           />
         )}
 
-        {tab === 'notifications' && canManage && (
-          <ResendNotificationsView
-            logs={orgEmailLogs}
-            events={orgEvents}
-            activeOrg={activeOrg}
-            onOpenSettings={() => setIsSettingsOpen(true)}
-            onPreviewEmail={(evt) => setPreviewEmailEvent(evt)}
-          />
-        )}
       </AppShell>
 
       {selectedDetailEvent && (
@@ -614,9 +520,7 @@ export default function App() {
           allSongs={orgSongs}
           onClose={() => setSelectedDetailEvent(null)}
           onSaveEvent={handleSaveEvent}
-          onPublishAndSendEmails={handlePublishAndSendEmails}
-          onPreviewEmail={(evt) => setPreviewEmailEvent(evt)}
-          onSimulateRsvp={(evt, token) => handleOpenRsvp(evt, token)}
+          onPublish={handlePublish}
           readOnly={!canManage}
           currentUserId={currentUser.id}
           onRespond={(memberId, status, reason) =>
@@ -638,31 +542,6 @@ export default function App() {
             if (updated.length) showToast('Equipe sugerida aplicada ao rascunho.');
           }}
           onClose={() => setSuggesting(false)}
-        />
-      )}
-
-      {previewEmailEvent && (
-        <ResendEmailPreviewModal
-          event={previewEmailEvent}
-          activeOrg={activeOrg}
-          onClose={() => setPreviewEmailEvent(null)}
-        />
-      )}
-
-      {simulatedRsvp && (
-        <RsvpTokenPortal
-          event={simulatedRsvp.event}
-          member={
-            simulatedRsvp.event.members.find((m) => m.token === simulatedRsvp.token) ||
-            simulatedRsvp.event.members[0]
-          }
-          activeOrg={activeOrg}
-          allMembers={simulatedRsvp.event.members}
-          onUpdateStatus={handleUpdateRsvpStatus}
-          onClose={() => setSimulatedRsvp(null)}
-          onSwitchMember={(token) => {
-            setSimulatedRsvp((prev) => (prev ? { ...prev, token } : null));
-          }}
         />
       )}
 

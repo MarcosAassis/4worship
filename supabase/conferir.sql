@@ -204,5 +204,10 @@ union all select '29. lembretes da véspera agendados (pg_cron e pg_net)',
     (xpath('/row/n/text()', query_to_xml(
       'select count(*) as n from cron.job where jobname = ''4worship-avisos'' and active',
       false, true, '')))[1]::text = '1' end
+union all select '30. uma confirmação por pessoa (arquivo 001800)',
+  (select count(*) = 2 from pg_proc where oid in (to_regprocedure('public.respond_to_event(uuid,public.attendance_status,text)'),
+      to_regprocedure('public.respond_rsvp(text,public.attendance_status,text)')) and prosrc like '%person_lines%')
+  and exists (select 1 from pg_proc where oid = to_regprocedure('public.view_rsvp(text)') and prosrc like '%string_agg%')
+  and exists (select 1 from pg_trigger where tgenabled = 'O' and tgname = 'event_members_link_da_pessoa')
 ) as itens
 order by split_part(item, '.', 1)::int;

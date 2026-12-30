@@ -1,9 +1,28 @@
 // Montagem manual da equipe: disponibilidade, histórico recente e escolhas. Funções puras.
-import type { InstrumentType, ScheduleMember, User, WorshipEvent } from '../types';
+import type { AttendanceStatus, InstrumentType, ScheduleMember, User, WorshipEvent } from '../types';
 import { blockReason } from './autoSchedule';
 
 /** Dias para trás que contam em "quantas vezes serviu". */
 export const RECENT_DAYS = 60;
+
+/** As linhas da escala juntas por pessoa, na ordem em que aparecem. */
+export function byPerson(members: ScheduleMember[]): ScheduleMember[][] {
+  const people = new Map<string, ScheduleMember[]>();
+  members.forEach((m) => people.set(m.userId, [...(people.get(m.userId) ?? []), m]));
+  return [...people.values()];
+}
+
+/**
+ * Uma resposta por pessoa, mesmo com duas funções. Só é confirmado com todas confirmadas; mudança
+ * de função pede resposta de novo; senão, uma recusa vale mais que um pendente.
+ */
+export function personStatus(lines: ScheduleMember[]): AttendanceStatus {
+  if (lines.some((m) => m.status === 'PENDING' && m.previousInstrument)) return 'PENDING';
+  if (lines.some((m) => m.status === 'DECLINED')) return 'DECLINED';
+  return lines.some((m) => m.status === 'PENDING') ? 'PENDING' : 'CONFIRMED';
+}
+
+export const personStatuses = (members: ScheduleMember[]) => byPerson(members).map(personStatus);
 
 export interface Choice {
   userId: string;

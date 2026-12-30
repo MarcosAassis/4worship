@@ -34,6 +34,9 @@ No menu **SQL Editor**, abra uma consulta nova. Faça isto com cada arquivo, **n
 16. `supabase/migrations/20261228001500_foto_e_aniversario_em_todos.sql`
 17. `supabase/migrations/20261228001600_ensaio_da_escala.sql`
 18. `supabase/migrations/20261228001700_avisos_no_celular.sql`
+19. `supabase/migrations/20261228001800_confirmacao_por_pessoa.sql`
+
+**Já rodou até o 18 (001700)?** Rode só o 19 (001800) e depois o `conferir.sql`. Ele não apaga registros e pode ser rodado de novo. Com ele, quem está em duas funções na mesma escala confirma ou recusa uma vez só, inclusive pelo link. Enquanto não rodar, o app funciona (dentro dele a resposta já vale para todas as funções), mas o link de confirmação grava só uma delas e a pessoa continua como pendente. Se algum dia rodar de novo o 4 (000300), o 6 (000500), o 11 (001000), o 13 (001200) ou o 17 (001600), rode o 19 em seguida.
 
 **Já rodou até o 17 (001600)?** Rode só o 18 (001700) e depois o `conferir.sql`. Ele não apaga registros e pode ser rodado de novo. Com ele saem as notificações de ensaio marcado, alterado ou cancelado, de recado novo em Avisos e o lembrete na véspera (veja o passo 5). O servidor no Render também precisa estar atualizado. Enquanto não rodar, o app e o servidor funcionam como antes. Quem estiver atrás deste passo segue os avisos abaixo e roda o 18 por último.
 
@@ -104,7 +107,7 @@ No Render, em **Environment**:
 | `SUPABASE_URL` | a mesma Project URL |
 | `SUPABASE_PUBLISHABLE_KEY` | a mesma chave publishable. Nunca a secret |
 | `FRONTEND_URL` | endereço do site. Os links dos convites apontam para ele |
-| `RESEND_API_KEY` e `RESEND_FROM_EMAIL` | do Resend, com domínio verificado. Sem isso, nenhum convite sai |
+| `RESEND_API_KEY` e `RESEND_FROM_EMAIL` | do Resend, com domínio verificado. Usadas só pela rota de convites do servidor, que o app hoje não chama |
 | `EMAIL_DAILY_LIMIT` | opcional, padrão 500 |
 
 Para as **notificações** (opcional):

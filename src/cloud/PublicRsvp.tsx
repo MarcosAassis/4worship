@@ -124,7 +124,7 @@ export default function PublicRsvp({ token }: { token: string }) {
   );
   const card = 'rounded-2xl border border-slate-200 bg-white p-5 shadow-xs';
 
-  if (page.kind === 'loading') return shell(<p className="text-center text-sm text-slate-500">Carregando convite…</p>);
+  if (page.kind === 'loading') return shell(<p className="text-center text-sm text-slate-500">Carregando a escala…</p>);
   if (page.kind === 'invalid') {
     return shell(
       <div className={`${card} text-center`} role="alert">
@@ -138,7 +138,7 @@ export default function PublicRsvp({ token }: { token: string }) {
   if (page.kind === 'offline') {
     return shell(
       <div className={`${card} space-y-3 text-center`} role="alert">
-        <p className="text-sm text-slate-700">Não foi possível abrir o convite agora.</p>
+        <p className="text-sm text-slate-700">Não foi possível abrir a escala agora.</p>
         <button onClick={() => void load()} className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-bold text-white">
           Tentar de novo
         </button>

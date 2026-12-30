@@ -78,19 +78,9 @@ test('papéis são neutros fora da música', () => {
   assert.equal(roleLabels('media').TEAM_LEADER, 'Líder');
 });
 
-test('mensagem do WhatsApp e convite não falam em louvor nem em música fora da música', () => {
+test('mensagem do WhatsApp não fala em louvor nem em música fora da música', () => {
   for (const type of ['theater', 'media', 'other', 'dance'] as const) {
-    const text = scaleShareText(type, event());
-    const html = ResendEmailService.generateScheduleInviteHtml({
-      musicianName: 'Pessoa Teste',
-      instrument: 'Ator/Atriz',
-      event: event(),
-      token: 't',
-      organizationName: 'Ministério Teste',
-      appBaseUrl: 'http://app.test',
-      ministryType: type,
-    });
-    assert.doesNotMatch(text + html.replace(/<!--[\s\S]*?-->/g, ''), /louvor|repertório|música|Canção Teste/i, type);
+    assert.doesNotMatch(scaleShareText(type, event()), /louvor|repertório|música|Canção Teste/i, type);
   }
   assert.match(scaleShareText('music', event()), /ESCALA DE LOUVOR[\s\S]*Repertório:\* 1 músicas/);
   assert.match(scaleShareText('dance', event({ purpose: 'presentation' })), /APRESENTAÇÃO[\s\S]*Músicas:\* 1/);

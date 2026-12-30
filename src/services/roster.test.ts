@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { InstrumentType, ScheduleMember, User, WorshipEvent } from '../types';
-import { datesBetween, groupDates, MAX_PERIOD_DAYS, changeFunction, changeWarnings, applyChoices, confirmationCount, currentChoices, heldKey, defaultInstrument, servingSummary, unavailability } from './roster';
+import { datesBetween, groupDates, MAX_PERIOD_DAYS, changeFunction, changeWarnings, applyChoices, confirmationCount, currentChoices, heldKey, defaultInstrument, servingSummary, unavailability, byPerson, personStatus } from './roster';
 
 const user = (id: string, extra: Partial<User> = {}): User => ({
   id, name: id, email: '', phone: '', role: 'MUSICIAN', organizationId: 'o', instruments: ['Violão'],
@@ -145,4 +145,14 @@ test('confirmação conta por culto, não por função', () => {
     event('sem', '2027-01-24', [line('bia')]),
   ];
   assert.deepEqual(confirmationCount('ana', events), { asked: 2, confirmed: 1 });
+});
+
+test('uma confirmação por pessoa: confirmado só com todas as funções confirmadas', () => {
+  const line = (instrument: string, status: ScheduleMember['status'], extra: Partial<ScheduleMember> = {}) =>
+    ({ id: instrument, userId: 'ana', instrument, status, ...extra }) as ScheduleMember;
+  assert.equal(personStatus([line('Violão', 'CONFIRMED'), line('Baixo', 'CONFIRMED')]), 'CONFIRMED');
+  assert.equal(personStatus([line('Violão', 'CONFIRMED'), line('Baixo', 'PENDING')]), 'PENDING');
+  assert.equal(personStatus([line('Violão', 'DECLINED'), line('Baixo', 'PENDING')]), 'DECLINED');
+  assert.equal(personStatus([line('Violão', 'DECLINED'), line('Baixo', 'PENDING', { previousInstrument: 'Piano' as never })]), 'PENDING');
+  assert.equal(byPerson([line('Violão', 'PENDING'), line('Baixo', 'PENDING')]).length, 1);
 });

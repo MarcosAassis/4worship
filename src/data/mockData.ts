@@ -1,4 +1,4 @@
-import { Organization, User, Song, WorshipEvent, EmailNotificationLog } from '../types';
+import { Organization, User, Song, WorshipEvent } from '../types';
 
 export const INITIAL_ORGANIZATIONS: Organization[] = [
   {
@@ -377,44 +377,5 @@ export const INITIAL_EVENTS: WorshipEvent[] = [
       }
     ],
     createdAt: '2026-08-30T16:00:00Z',
-  }
-];
-
-export const INITIAL_EMAIL_LOGS: EmailNotificationLog[] = [
-  {
-    id: 'log_1',
-    eventId: 'evt_1',
-    eventTitle: 'Culto de Celebração de Domingo - Noite',
-    recipientEmail: 'rafael.exemplo@exemplo.com.br',
-    recipientName: 'Rafael Exemplo',
-    type: 'SCHEDULE_INVITE',
-    status: 'SIMULATED',
-    sentAt: '2026-08-30T10:00:15Z',
-    subject: '🎸 Nova Escala de Louvor: Culto de Celebração de Domingo - Noite (06/09)',
-    htmlPreview: 'Convite para escala de louvor com botões de confirmação e setlist completo.',
-  },
-  {
-    id: 'log_2',
-    eventId: 'evt_1',
-    eventTitle: 'Culto de Celebração de Domingo - Noite',
-    recipientEmail: 'gabriel.bass@exemplo.com.br',
-    recipientName: 'Gabriel Martins',
-    type: 'SCHEDULE_INVITE',
-    status: 'SIMULATED',
-    sentAt: '2026-08-30T10:00:20Z',
-    subject: '🎸 Nova Escala de Louvor: Culto de Celebração de Domingo - Noite (06/09)',
-    htmlPreview: 'Convite para escala de louvor.',
-  },
-  {
-    id: 'log_3',
-    eventId: 'evt_1',
-    eventTitle: 'Culto de Celebração de Domingo - Noite',
-    recipientEmail: 'rafael.exemplo@exemplo.com.br',
-    recipientName: 'Rafael Exemplo (Líder)',
-    type: 'SUBSTITUTION_ALERT',
-    status: 'SIMULATED',
-    sentAt: '2026-08-30T12:15:30Z',
-    subject: '⚠️ Alerta de Recusa de Escala: Gabriel Martins (Baixo) não poderá comparecer',
-    htmlPreview: 'Gabriel Martins recusou a escala de 06/09 com a justificativa: Plantão emergencial.',
   }
 ];

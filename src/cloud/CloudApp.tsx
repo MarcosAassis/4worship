@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Session } from '@supabase/supabase-js';
 import type {
   AppTab,
-  EmailNotificationLog,
   Organization,
   ScheduleMember,
   Song,
@@ -23,9 +22,6 @@ import { SchedulesView } from '../components/SchedulesView';
 import { ScheduleDetailModal } from '../components/ScheduleDetailModal';
 import { SongsRepertoireView } from '../components/SongsRepertoireView';
 import { MusiciansView } from '../components/MusiciansView';
-import { ResendNotificationsView } from '../components/ResendNotificationsView';
-import { ResendEmailPreviewModal } from '../components/ResendEmailPreviewModal';
-import { RsvpTokenPortal } from '../components/RsvpTokenPortal';
 import { NewEventModal } from '../components/NewEventModal';
 import { NewSongModal } from '../components/NewSongModal';
 import { NewMusicianModal } from '../components/NewMusicianModal';
@@ -33,6 +29,8 @@ import { SettingsModal } from '../components/SettingsModal';
 import { SessionStore } from '../services/sessionStore';
 import { normalizeInviteCode } from '../services/inviteCode';
 import { hasStarted, todayIn } from '../services/dates';
+import { describePublishResult } from '../services/publishResult';
+import { personStatus, personStatuses } from '../services/roster';
 import { uuid } from '../services/ids';
 import { AppTheme, applyTheme } from '../theme';
 import * as api from './db';
@@ -44,11 +42,10 @@ import { DeleteAccountDialog } from './DeleteAccount';
 import { TermsGate, useTerms } from './TermsGate';
 import { IntegrationsCard } from './IntegrationsCard';
 import { DeviceSettings } from './DeviceSettings';
-import { InviteReport, inviteSummary } from './InviteReport';
 import { dateLocked, Periods } from './Periods';
 import { disablePush, unsubscribeBrowser } from './push';
 import { RosterExtras } from './RosterExtras';
-import { notify, sendInvites, sendTestEmail, type InviteOutcome } from './server';
+import { notify } from './server';
 import {
   isOpen,
   relevantSubstitutions,
@@ -237,11 +234,8 @@ function Cloud() {
   };
 
   const [currentTab, setCurrentTab] = useState<AppTab>('home');
-  const [report, setReport] = useState<{ event: WorshipEvent; outcome: InviteOutcome } | null>(null);
   const publishing = useRef(false);
   const [detailId, setDetailId] = useState<string | null>(null);
-  const [preview, setPreview] = useState<WorshipEvent | null>(null);
-  const [rsvp, setRsvp] = useState<{ eventId: string; token: string } | null>(null);
   const [isNewEventOpen, setIsNewEventOpen] = useState(false);
   const [isNewSongOpen, setIsNewSongOpen] = useState(false);
   const [editingSong, setEditingSong] = useState<Song | null>(null);
@@ -259,7 +253,6 @@ function Cloud() {
   const linkShown = useRef(false);
   const [billingReturn, setBillingReturn] = useState(urlBilling);
   const [suggesting, setSuggesting] = useState(false);
-  const [emailLogs, setEmailLogs] = useState<EmailNotificationLog[]>([]);
   const [theme, setTheme] = useState<AppTheme>(() => SessionStore.getTheme());
 
   useEffect(() => applyTheme(theme), [theme]);
@@ -268,16 +261,12 @@ function Cloud() {
   useEffect(() => {
     setCurrentTab('home');
     setDetailId(null);
-    setPreview(null);
-    setRsvp(null);
     setEditingSong(null);
     setIsNewEventOpen(false);
     setIsNewSongOpen(false);
     setIsNewMusicianOpen(false);
     setIsSettingsOpen(false);
     setOpenOwn(false);
-    setEmailLogs([]);
-    setReport(null);
     setSuggesting(false);
   }, [userId, orgId]);
 
@@ -612,9 +601,10 @@ function Cloud() {
   const team = users.filter((u) => !u.removedAt);
   const canManage = me.role !== 'MUSICIAN';
   const detail = events.find((e) => e.id === detailId) ?? null;
-  const rsvpEvent = rsvp ? events.find((e) => e.id === rsvp.eventId) : undefined;
-  const rsvpMember = rsvpEvent?.members.find((m) => m.token === rsvp?.token) ?? rsvpEvent?.members[0];
-  const pendingCount = events.reduce((n, e) => n + e.members.filter((m) => m.status === 'PENDING' && !m.user.removedAt).length, 0);
+  const pendingCount = events.reduce(
+    (n, e) => n + personStatuses(e.members.filter((m) => !m.user.removedAt)).filter((s) => s === 'PENDING').length,
+    0,
+  );
 
   const today = todayIn(org.timeZone);
   const type = ministryType(org.type);
@@ -642,7 +632,11 @@ function Cloud() {
 
   const respond = async (event: WorshipEvent, eventMemberId: string, status: 'CONFIRMED' | 'DECLINED', reason?: string) => {
     await store.flushEvent(event.id);
-    const ok = await store.commit(() => api.respond(eventMemberId, status, reason));
+    // A resposta é da pessoa: vale para todas as funções dela (mesmo sem a migração 001800).
+    const mine = event.members.filter((m) => m.userId === event.members.find((l) => l.id === eventMemberId)?.userId);
+    const ok = await store.commit(async () => {
+      for (const line of mine) await api.respond(line.id, status, reason);
+    });
     if (!ok) return false;
     if (status === 'CONFIRMED') showToast('Presença confirmada.');
     else {
@@ -679,42 +673,16 @@ function Cloud() {
       if (!current) return;
       if (current.date < today) return showToast('A data já passou: a escala não pode ser publicada.');
       if (current.status === 'PUBLISHED') {
-        if (!confirm('A escala já está publicada. Enviar os convites de novo para toda a equipe?')) return;
+        if (!confirm('A escala já está publicada. Notificar a equipe de novo no celular?')) return;
       } else {
         current = { ...current, status: 'PUBLISHED' };
         store.saveEvent(current);
         if (!(await store.flushEvent(event.id))) return;
       }
-      showToast('Escala publicada. Enviando convites…');
-      const outcome = await sendInvites(current.id, current.members.map((m) => m.id));
-      // O servidor marca quem foi avisado.
-      await store.reload();
-      void notify('event_published', current.id);
-      // Trocou de ministério enquanto os convites saíam: o relatório não é deste.
-      if (shownOrg.current !== org.id) return;
-      setReport({ event: current, outcome });
-      showToast(`Escala publicada. ${inviteSummary(outcome)}`);
-      if (outcome.ok) {
-        const published = current;
-        setEmailLogs((prev) => [
-          ...outcome.results.map((result): EmailNotificationLog => {
-            const member = published.members.find((m) => m.id === result.eventMemberId);
-            return {
-              id: uuid(),
-              eventId: published.id,
-              eventTitle: published.title,
-              recipientEmail: member?.user.email ?? '',
-              recipientName: member?.user.name ?? '',
-              type: 'SCHEDULE_INVITE',
-              status: result.status === 'SKIPPED' ? 'DISABLED' : result.status,
-              sentAt: new Date().toISOString(),
-              subject: `Convite: ${published.title} (${published.date})`,
-              htmlPreview: 'Convite com setlist e confirmação.',
-            };
-          }),
-          ...prev,
-        ]);
-      }
+      showToast('Escala publicada. Notificando a equipe…');
+      const devices = await notify('event_published', current.id);
+      // Trocou de ministério enquanto o aviso saía: o resultado não é deste.
+      if (shownOrg.current === org.id) showToast(describePublishResult(devices));
     } finally {
       publishing.current = false;
     }
@@ -797,26 +765,35 @@ function Cloud() {
     );
   };
 
-  const memberExtras = (event: WorshipEvent) => (member: ScheduleMember) => member.user.removedAt ? null : (
+  const memberExtras = (event: WorshipEvent) => (lines: ScheduleMember[]) => lines[0].user.removedAt ? null : (
     <RosterExtras
-      member={member}
+      lines={lines}
       canManage={canManage}
       canLink={event.status === 'PUBLISHED' && !hasStarted(event, org.timeZone)}
-      canMarkNoShow={event.status !== 'DRAFT' && event.date <= today && member.status !== 'DECLINED'}
+      canMarkNoShow={event.status !== 'DRAFT' && event.date <= today && personStatus(lines) !== 'DECLINED'}
       onCreateLink={async () => {
         await store.flushEvent(event.id);
         let token = '';
         const ok = await store.commit(async () => {
-          token = await api.createRsvpLink(member.id);
+          token = await api.createRsvpLink(lines[0].id);
         });
         return ok ? `${window.location.origin}/#rsvp=${token}` : null;
       }}
       onRevoke={async () => {
-        if (await store.commit(() => api.revokeRsvpLinks(member.id))) showToast('Links cancelados.');
+        const revoke = async () => {
+          for (const line of lines) await api.revokeRsvpLinks(line.id);
+        };
+        if (await store.commit(revoke)) showToast('Links cancelados.');
       }}
       onNoShow={async (value) => {
         await store.flushEvent(event.id);
-        if (await store.commit(() => api.setNoShow(member.id, value))) {
+        const mark = async () => {
+          // Quem recusou uma das funções avisou: o banco não aceita falta nela.
+          for (const line of lines.filter((m) => (value ? m.status !== 'DECLINED' : m.noShowAt))) {
+            await api.setNoShow(line.id, value);
+          }
+        };
+        if (await store.commit(mark)) {
           showToast(value ? 'Falta registrada.' : 'Falta desfeita.');
         }
       }}
@@ -1014,8 +991,6 @@ function Cloud() {
             today={today}
             onSelectEvent={(evt) => setDetailId(evt.id)}
             onOpenNewEvent={() => setIsNewEventOpen(true)}
-            onPublishAndSendEmails={publish}
-            onPreviewEmail={setPreview}
             onSuggest={canManage && upcomingDrafts.length ? () => setSuggesting(true) : undefined}
             onDeleteEvent={(id) => {
               if (!confirm('Deseja realmente excluir esta escala?')) return;
@@ -1114,16 +1089,6 @@ function Cloud() {
           />
         )}
 
-        {tab === 'notifications' && canManage && (
-          <ResendNotificationsView
-            logs={emailLogs}
-            events={events}
-            activeOrg={org}
-            onOpenSettings={() => setIsSettingsOpen(true)}
-            onPreviewEmail={setPreview}
-            onSendTest={() => sendTestEmail(org.id)}
-          />
-        )}
       </AppShell>
 
       {detail && (
@@ -1141,9 +1106,7 @@ function Cloud() {
             void store.flushEvent(detail.id);
           }}
           onSaveEvent={store.saveEvent}
-          onPublishAndSendEmails={publish}
-          onPreviewEmail={setPreview}
-          onSimulateRsvp={(evt, token) => setRsvp({ eventId: evt.id, token })}
+          onPublish={publish}
           topSlot={eventTop(detail)}
           memberExtras={memberExtras(detail)}
           onUnpublish={canManage ? () => void unpublish(detail) : undefined}
@@ -1172,36 +1135,6 @@ function Cloud() {
         />
       )}
 
-      {preview && (
-        <ResendEmailPreviewModal event={preview} activeOrg={org} previewOnly onClose={() => setPreview(null)} />
-      )}
-
-      {report && <InviteReport {...report} onClose={() => setReport(null)} />}
-
-      {rsvpEvent && rsvpMember && canManage && (
-        <RsvpTokenPortal
-          event={rsvpEvent}
-          member={rsvpMember}
-          activeOrg={org}
-          allMembers={rsvpEvent.members}
-          onClose={() => setRsvp(null)}
-          onSwitchMember={(token) => setRsvp({ eventId: rsvpEvent.id, token })}
-          onUpdateStatus={async (_eventId, memberId, status, reason) => {
-            // O líder responde em nome de outra pessoa: grava como edição da escala.
-            store.saveEvent({
-              ...rsvpEvent,
-              members: rsvpEvent.members.map((m) =>
-                m.id === memberId
-                  ? { ...m, status, declineReason: reason, respondedAt: new Date().toISOString(), previousInstrument: undefined }
-                  : m,
-              ),
-            });
-            const ok = await store.flushEvent(rsvpEvent.id);
-            if (ok) showToast(status === 'DECLINED' ? 'Recusa registrada.' : 'Presença confirmada.');
-            return ok;
-          }}
-        />
-      )}
 
       {isNewEventOpen && (
         <NewEventModal
@@ -1281,7 +1214,6 @@ function Cloud() {
                 }
               : undefined
           }
-          cloud
         >
           <PlanSection
             key={org.id}

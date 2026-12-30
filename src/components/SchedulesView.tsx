@@ -4,33 +4,30 @@ import {
   Clock,
   MapPin,
   Plus,
-  Send,
   CheckCircle2,
   Share2,
-  Eye,
   Trash2,
   Music,
   Sparkles,
   Search,
 } from 'lucide-react';
-import { ScheduleMember, WorshipEvent } from '../types';
+import { WorshipEvent } from '../types';
 import { todayIso } from '../services/songUpdates';
 import { initials, relativeDay, searchText } from '../services/songMedia';
 import { scaleShareText } from '../services/shareText';
 import { usesSongs } from '../services/ministry';
 import { MinistryKind } from './functionOptions';
 import { rehearsalLabel } from '../services/rehearsal';
+import { byPerson, personStatus } from '../services/roster';
 
 interface SchedulesViewProps {
   events: WorshipEvent[];
   onSelectEvent: (event: WorshipEvent) => void;
   onOpenNewEvent: () => void;
-  onPublishAndSendEmails: (event: WorshipEvent) => void;
-  onPreviewEmail: (event: WorshipEvent) => void;
   onDeleteEvent: (eventId: string) => void;
   /** Músico na nuvem: só consulta. */
   readOnly?: boolean;
-  /** Na nuvem: antes desta data não há o que publicar nem convidar. */
+  /** Na nuvem: antes desta data não há o que publicar. */
   today?: string;
   /** Liderança: sugerir equipe para vários rascunhos de uma vez. */
   onSuggest?: () => void;
@@ -40,8 +37,6 @@ export const SchedulesView: React.FC<SchedulesViewProps> = ({
   events,
   onSelectEvent,
   onOpenNewEvent,
-  onPublishAndSendEmails,
-  onPreviewEmail,
   onDeleteEvent,
   readOnly = false,
   today,
@@ -196,23 +191,17 @@ export const SchedulesView: React.FC<SchedulesViewProps> = ({
           {filteredEvents.map((evt) => {
             const date = formatDateBadge(evt.date);
             const relative = relativeDay(evt.date, now);
-            const confirmed = evt.members.filter((m) => m.status === 'CONFIRMED').length;
-            const declined = evt.members.filter((m) => m.status === 'DECLINED').length;
-            const total = evt.members.length;
             const songs = evt.setlist.length;
 
-            // Uma bolinha por pessoa; vale a resposta que mais pede atenção.
-            const people = new Map<string, ScheduleMember[]>();
-            evt.members.forEach((m) => people.set(m.userId, [...(people.get(m.userId) ?? []), m]));
-            const team = [...people.values()].map((lines) => ({
+            // Uma bolinha por pessoa, e a contagem também é por pessoa.
+            const team = byPerson(evt.members).map((lines) => ({
               user: lines[0].user,
               roles: lines.map((l) => l.instrument).join(', '),
-              status: lines.some((l) => l.status === 'DECLINED')
-                ? ('DECLINED' as const)
-                : lines.some((l) => l.status === 'PENDING')
-                  ? ('PENDING' as const)
-                  : ('CONFIRMED' as const),
+              status: personStatus(lines),
             }));
+            const total = team.length;
+            const confirmed = team.filter((p) => p.status === 'CONFIRMED').length;
+            const declined = team.filter((p) => p.status === 'DECLINED').length;
 
             return (
               <li
@@ -329,26 +318,6 @@ export const SchedulesView: React.FC<SchedulesViewProps> = ({
                 </div>
 
                 <div className="relative z-10 mt-auto flex items-center justify-end gap-1.5 border-t border-slate-100 pt-3">
-                  {!readOnly && evt.date >= now && (
-                    <button
-                      onClick={() => onPublishAndSendEmails(evt)}
-                      className="flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-700"
-                      title="Enviar convites por e-mail para a equipe"
-                    >
-                      <Send className="h-3.5 w-3.5" />
-                      Convites
-                    </button>
-                  )}
-                  {!readOnly && (
-                    <button
-                      onClick={() => onPreviewEmail(evt)}
-                      aria-label="Ver o e-mail de convite"
-                      title="Ver o e-mail de convite"
-                      className="rounded-lg border border-slate-200 bg-white p-2 text-slate-600"
-                    >
-                      <Eye className="h-3.5 w-3.5" />
-                    </button>
-                  )}
                   <button
                     onClick={() => handleShareWhatsApp(evt)}
                     className="flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-semibold text-white"

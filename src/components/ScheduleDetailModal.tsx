@@ -24,6 +24,7 @@ import { MinistryKind } from './functionOptions';
 import { PurposeField } from './PurposeField';
 import { RehearsalFields } from './RehearsalFields';
 import { rehearsalLabel } from '../services/rehearsal';
+import { byPerson, personStatus } from '../services/roster';
 
 interface ScheduleDetailModalProps {
   event: WorshipEvent;
@@ -32,9 +33,7 @@ interface ScheduleDetailModalProps {
   allSongs: Song[];
   onClose: () => void;
   onSaveEvent: (updatedEvent: WorshipEvent) => void;
-  onPublishAndSendEmails: (event: WorshipEvent) => void;
-  onPreviewEmail: (event: WorshipEvent) => void;
-  onSimulateRsvp: (event: WorshipEvent, token: string) => void;
+  onPublish: (event: WorshipEvent) => void;
   /** Músico na nuvem: consulta a escala e responde só a própria presença. */
   readOnly?: boolean;
   currentUserId?: string;
@@ -42,7 +41,7 @@ interface ScheduleDetailModalProps {
   /** Na nuvem: substituição da própria pessoa e pedidos deste culto. */
   topSlot?: React.ReactNode;
   /** Na nuvem: link e falta em cada pessoa. */
-  memberExtras?: (member: ScheduleMember) => React.ReactNode;
+  memberExtras?: (lines: ScheduleMember[]) => React.ReactNode;
   onUnpublish?: () => void;
   /** Data de hoje no fuso da igreja: publicar antes dela não é possível. */
   today?: string;
@@ -67,9 +66,7 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
   allSongs,
   onClose,
   onSaveEvent,
-  onPublishAndSendEmails,
-  onPreviewEmail,
-  onSimulateRsvp,
+  onPublish,
   readOnly = false,
   currentUserId,
   onRespond,
@@ -171,7 +168,7 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
               }`}
             >
               <Users className="w-4 h-4" />
-              <span>Equipe ({currentEvent.members.length})</span>
+              <span>Equipe ({byPerson(currentEvent.members).length})</span>
             </button>
 
             {songsHere && (
@@ -209,18 +206,12 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
             )}
             {past && <span className="text-xs font-semibold text-slate-500">Data passada: não dá para publicar.</span>}
             <button
-              onClick={() => onPreviewEmail(currentEvent)}
-              className="text-xs bg-white hover:bg-slate-50 text-slate-700 px-3 py-1.5 rounded-xl border border-slate-200 shadow-xs font-semibold transition touch-manipulation"
-            >
-              Ver convite
-            </button>
-            <button
               hidden={past}
-              onClick={() => onPublishAndSendEmails(currentEvent)}
+              onClick={() => onPublish(currentEvent)}
               className="flex items-center space-x-1.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-3.5 py-1.5 rounded-xl shadow-xs transition touch-manipulation active:scale-95"
             >
               <Send className="w-3.5 h-3.5" />
-              <span>Publicar e enviar</span>
+              <span>{currentEvent.status === 'DRAFT' ? 'Publicar escala' : 'Avisar de novo'}</span>
             </button>
           </div>
         </div>
@@ -234,15 +225,19 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
 
               {topSlot}
               
-              {readOnly && currentEvent.members.filter((m) => m.userId === currentUserId).map((mine) => (
+              {readOnly && byPerson(currentEvent.members.filter((m) => m.userId === currentUserId)).map((lines) => {
+                const mine = lines[0];
+                const status = personStatus(lines);
+                const changed = lines.filter((m) => m.previousInstrument && m.status === 'PENDING');
+                return (
                 <div key={mine.id} className="rounded-xl border border-indigo-200 bg-indigo-50 p-4 space-y-3 text-xs">
                   <p className="font-bold text-slate-900">
-                    Sua escala: {mine.instrument} ·{' '}
-                    {mine.status === 'CONFIRMED' ? 'presença confirmada' : mine.status === 'DECLINED' ? 'você avisou que não pode' : 'aguardando sua resposta'}
+                    Sua escala: {lines.map((m) => m.instrument).join(', ')} ·{' '}
+                    {status === 'CONFIRMED' ? 'presença confirmada' : status === 'DECLINED' ? 'você avisou que não pode' : 'aguardando sua resposta'}
                   </p>
-                  {mine.previousInstrument && mine.status === 'PENDING' && (
+                  {changed.length > 0 && (
                     <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-2 font-semibold text-amber-800">
-                      Sua função mudou: {mine.previousInstrument} → {mine.instrument}. Confirme de novo.
+                      Sua função mudou: {changed.map((m) => `${m.previousInstrument} → ${m.instrument}`).join(', ')}. Confirme de novo.
                     </p>
                   )}
                   {started ? (
@@ -296,7 +291,8 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
                     </div>
                   )}
                 </div>
-              ))}
+                );
+              })}
 
               {canSuggest && (
                 <button
@@ -327,7 +323,6 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
                 readOnly={readOnly}
                 currentUserId={currentUserId}
                 onChange={(members) => onSaveEvent({ ...currentEvent, members })}
-                onPreviewInvite={(member) => onSimulateRsvp(currentEvent, member.token)}
                 memberExtras={memberExtras}
                 openRequests={openRequests}
                 timeZone={timeZone}
@@ -489,7 +484,7 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
         {/* Modal Footer */}
         <div className="bg-slate-50/90 px-6 py-3 border-t border-slate-200 flex items-center justify-between flex-shrink-0">
           <span className="text-xs text-slate-500 font-medium">
-            {currentEvent.members.length} membros escalados
+            {byPerson(currentEvent.members).length} membros escalados
             {songsHere && <> &bull; {currentEvent.setlist.length} músicas no repertório</>}
           </span>
 

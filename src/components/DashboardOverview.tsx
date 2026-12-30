@@ -18,6 +18,7 @@ import { UnavailabilityEditor } from './UnavailabilityEditor';
 import { todayIso } from '../services/songUpdates';
 import { hasRepertoire, ministryType } from '../services/ministry';
 import { rehearsalLabel } from '../services/rehearsal';
+import { personStatuses } from '../services/roster';
 
 interface DashboardOverviewProps {
   events: WorshipEvent[];
@@ -66,11 +67,11 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
   let declinedPositions = 0;
 
   events.forEach((evt) => {
-    evt.members.forEach((mem) => {
+    personStatuses(evt.members).forEach((status) => {
       totalPositions++;
-      if (mem.status === 'CONFIRMED') confirmedPositions++;
-      else if (mem.status === 'PENDING') pendingPositions++;
-      else if (mem.status === 'DECLINED') declinedPositions++;
+      if (status === 'CONFIRMED') confirmedPositions++;
+      else if (status === 'PENDING') pendingPositions++;
+      else declinedPositions++;
     });
   });
 
@@ -83,7 +84,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
     .slice(0, 4);
 
   const attentionEvents = events.filter((e) =>
-    e.date >= today && e.members.some((m) => m.status === 'DECLINED' || m.status === 'PENDING')
+    e.date >= today && personStatuses(e.members).some((status) => status !== 'CONFIRMED')
   );
 
   const hour = new Date().getHours();
@@ -263,7 +264,8 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
               <p className="py-8 text-center text-sm text-slate-400">Nenhum culto agendado.</p>
             )}
             {upcoming.map((evt) => {
-              const confirmed = evt.members.filter((m) => m.status === 'CONFIRMED').length;
+              const statuses = personStatuses(evt.members);
+              const confirmed = statuses.filter((s) => s === 'CONFIRMED').length;
               return (
                 <button
                   key={evt.id}
@@ -299,7 +301,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
                       {evt.status === 'PUBLISHED' ? 'Publicada' : evt.status === 'COMPLETED' ? 'Concluída' : 'Rascunho'}
                     </span>
                     <p className="mt-1 text-[11px] text-slate-400">
-                      {confirmed}/{evt.members.length} ok
+                      {confirmed}/{statuses.length} ok
                     </p>
                   </div>
                 </button>
@@ -319,8 +321,9 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
           ) : (
             <div className="space-y-2.5">
               {attentionEvents.slice(0, 5).map((evt) => {
-                const pending = evt.members.filter((m) => m.status === 'PENDING').length;
-                const declined = evt.members.filter((m) => m.status === 'DECLINED').length;
+                const statuses = personStatuses(evt.members);
+                const pending = statuses.filter((s) => s === 'PENDING').length;
+                const declined = statuses.filter((s) => s === 'DECLINED').length;
                 return (
                   <button
                     key={evt.id}

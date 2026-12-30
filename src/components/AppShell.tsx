@@ -4,7 +4,6 @@ import {
   CalendarDays,
   Music2,
   Users,
-  Mail,
   Settings,
   LogOut,
   Sun,
@@ -60,12 +59,6 @@ const NAV: { group: string; items: NavItem[] }[] = [
       { id: 'musicians', label: 'Equipe', icon: Users },
     ],
   },
-  {
-    group: 'Comunicação',
-    items: [
-      { id: 'notifications', label: 'Convites', icon: Mail },
-    ],
-  },
 ];
 
 const PAGE_TITLES: Record<AppTab, { title: string; subtitle: string }> = {
@@ -73,7 +66,6 @@ const PAGE_TITLES: Record<AppTab, { title: string; subtitle: string }> = {
   schedules: { title: 'Escalas', subtitle: 'Cultos, equipe e repertório' },
   songs: { title: 'Repertório', subtitle: 'Tons, links e referências' },
   musicians: { title: 'Equipe', subtitle: 'Músicos, funções e indisponibilidade' },
-  notifications: { title: 'Convites', subtitle: 'Envios e confirmações por e-mail' },
 };
 
 export const AppShell: React.FC<AppShellProps> = ({
@@ -130,7 +122,6 @@ export const AppShell: React.FC<AppShellProps> = ({
   const visibleNav = NAV.map((section) => ({
     ...section,
     items: section.items.filter((item) => {
-      if (item.id === 'notifications' && currentUser.role === 'MUSICIAN') return false;
       if (item.id === 'songs' && !repertoire) return false;
       return true;
     }),

@@ -3,7 +3,7 @@ import { ExternalLink, Trash2 } from 'lucide-react';
 import type { AttendanceStatus, InstrumentType, ScheduleMember, User, WorshipEvent } from '../types';
 import { initials } from '../services/songMedia';
 import { formatDate, hasStarted } from '../services/dates';
-import { applyChoices, changeWarnings, functionChangeText, heldInstruments, heldKey, unavailability } from '../services/roster';
+import { applyChoices, byPerson, changeWarnings, functionChangeText, heldInstruments, heldKey, personStatus, unavailability } from '../services/roster';
 import { FunctionsButton, FunctionsDialog } from './FunctionsDialog';
 import { memberIds } from './AddMembers';
 
@@ -14,8 +14,8 @@ interface RosterListProps {
   readOnly: boolean;
   currentUserId?: string;
   onChange: (members: ScheduleMember[]) => void;
-  onPreviewInvite: (member: ScheduleMember) => void;
-  memberExtras?: (member: ScheduleMember) => React.ReactNode;
+  /** Link e falta: um por pessoa, com as linhas de todas as funções dela. */
+  memberExtras?: (lines: ScheduleMember[]) => React.ReactNode;
   /** Linhas com pedido de substituição em aberto. */
   openRequests?: Set<string>;
   timeZone?: string;
@@ -37,7 +37,6 @@ export const RosterList: React.FC<RosterListProps> = ({
   readOnly,
   currentUserId,
   onChange,
-  onPreviewInvite,
   memberExtras,
   openRequests,
   timeZone,
@@ -45,8 +44,9 @@ export const RosterList: React.FC<RosterListProps> = ({
 }) => {
   // O projeto não tem os tipos do React, então as props chegam sem tipo.
   const members: ScheduleMember[] = event.members;
-  const patch = (id: string, changes: Partial<ScheduleMember>) =>
-    onChange(members.map((m) => (m.id === id ? { ...m, ...changes } : m)));
+  /** A presença é da pessoa: grava em todas as funções dela. */
+  const patch = (userId: string, changes: (member: ScheduleMember) => Partial<ScheduleMember>) =>
+    onChange(members.map((m) => (m.userId === userId ? { ...m, ...changes(m) } : m)));
 
   /** Pessoa com a janela de funções aberta. */
   const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
@@ -70,25 +70,28 @@ export const RosterList: React.FC<RosterListProps> = ({
     moved.filter((m) => m.previousInstrument).forEach((m) => onFunctionChanged?.(m.id));
   };
 
-  const remove = (member: ScheduleMember) => {
+  const remove = (lines: ScheduleMember[]) => {
+    const some = (test: (m: ScheduleMember) => unknown) => lines.some(test);
     const lost = [
-      member.status === 'CONFIRMED' && 'a presença confirmada',
-      member.status === 'DECLINED' && 'o aviso de que não pode',
-      member.noShowAt && 'a falta registrada',
-      openRequests?.has(member.id) && 'o pedido de substituição',
+      some((m) => m.status === 'CONFIRMED') && 'a presença confirmada',
+      some((m) => m.status === 'DECLINED') && 'o aviso de que não pode',
+      some((m) => m.noShowAt) && 'a falta registrada',
+      some((m) => openRequests?.has(m.id)) && 'o pedido de substituição',
     ].filter(Boolean);
     // Pode haver link enviado ou copiado: ele deixa de valer.
-    const linked = Boolean(member.notifiedAt || member.linkedAt || event.status !== 'DRAFT');
+    const linked = some((m) => m.notifiedAt || m.linkedAt) || event.status !== 'DRAFT';
     const lose =
       (lost.length ? ` Isso apaga ${lost.join(' e ')}.` : '') +
       (linked ? ' O link de confirmação desta pessoa deixa de valer.' : '');
-    if (lose && !confirm(`Retirar ${member.user.name} (${member.instrument}) da escala?${lose}`)) return;
-    onChange(members.filter((m) => m.id !== member.id));
+    const { userId, user } = lines[0];
+    const roles = lines.map((m) => m.instrument).join(', ');
+    if (lose && !confirm(`Retirar ${user.name} (${roles}) da escala?${lose}`)) return;
+    onChange(members.filter((m) => m.userId !== userId));
   };
 
   return (
     <div className="space-y-2">
-      <h4 className="text-xs font-bold uppercase tracking-wider text-slate-600">Equipe Escalada ({members.length})</h4>
+      <h4 className="text-xs font-bold uppercase tracking-wider text-slate-600">Equipe Escalada ({byPerson(members).length})</h4>
 
       {left && (
         <p role="alert" className="rounded-md border border-amber-200 bg-amber-50 px-2 py-1.5 text-[11px] font-semibold text-amber-800">
@@ -103,16 +106,17 @@ export const RosterList: React.FC<RosterListProps> = ({
       )}
 
       <ul className="space-y-2">
-        {[...new Set(members.map((m) => m.userId))].map((userId) => {
-          const lines = members.filter((m) => m.userId === userId);
-          const person = lines[0].user;
+        {byPerson(members).map((lines) => {
+          const { userId, user: person } = lines[0];
           const user = users.find((u) => u.id === userId);
           const blocked = user && unavailability(user, event, events);
           const phone = person.phone?.replace(/\D/g, '');
           const name = person.name;
           const held = heldInstruments(event, userId);
           const editable = !readOnly && user && !user.removedAt && !person.removedAt;
-          const several = lines.length > 1;
+          const status = personStatus(lines);
+          const reason = lines.find((m) => m.status === 'DECLINED' && m.declineReason)?.declineReason;
+          const changed = status === 'PENDING' ? lines.filter((m) => m.previousInstrument && m.status === 'PENDING') : [];
           return (
             <li key={userId} data-testid="roster-person" className="space-y-2 rounded-xl border border-slate-200 bg-white p-3 text-xs shadow-xs">
               <div className="flex items-start gap-2">
@@ -131,11 +135,9 @@ export const RosterList: React.FC<RosterListProps> = ({
                   setEditing({ id: userId, name });
                 }} />
               ) : (
-                !several && (
-                  <span className="inline-block rounded-md border border-slate-200 bg-slate-100 px-2 py-1 font-semibold text-slate-800">
-                    {lines[0].instrument}
-                  </span>
-                )
+                <span className="inline-block rounded-md border border-slate-200 bg-slate-100 px-2 py-1 font-semibold text-slate-800">
+                  {held.join(', ')}
+                </span>
               )}
               {blocked && (
                 <p className="rounded-md border border-amber-200 bg-amber-50 px-2 py-1 text-[11px] text-amber-800">
@@ -144,91 +146,74 @@ export const RosterList: React.FC<RosterListProps> = ({
                 </p>
               )}
 
-              {lines.map((member) => {
-                const label = several ? `${name} (${member.instrument})` : name;
-                return (
-                  <div key={member.id} data-testid="roster-line" className={`space-y-2 ${several ? 'border-t border-slate-200 pt-2' : ''}`}>
-                    {several && <p className="font-bold text-slate-800">{member.instrument}</p>}
-                    <div className="flex items-center gap-2">
-                      <select
-                        aria-label={`Presença de ${label}`}
-                        disabled={readOnly}
-                        value={member.status}
-                        onChange={(e) => {
-                          const status = e.target.value as AttendanceStatus;
-                          patch(member.id, {
-                            status,
-                            previousInstrument: undefined,
-                            respondedAt: new Date().toISOString(),
-                            // Quem avisou que não vai não tem falta.
-                            noShowAt: status === 'DECLINED' ? undefined : member.noShowAt,
-                          });
-                        }}
-                        className={`min-w-0 flex-1 rounded-lg border px-2 py-1.5 font-bold focus:outline-none sm:max-w-48 ${STATUS_STYLE[member.status]}`}
-                      >
-                        <option value="CONFIRMED">✅ Confirmado</option>
-                        <option value="PENDING">⏳ Pendente</option>
-                        <option value="DECLINED">❌ Não Pode Ir</option>
-                      </select>
-                      {!readOnly && (
-                        <button
-                          type="button"
-                          onClick={() => remove(member)}
-                          aria-label={`Retirar ${name} (${member.instrument})`}
-                          title="Remover da escala"
-                          className="ml-auto shrink-0 rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      )}
-                    </div>
-                    {member.status === 'DECLINED' && member.declineReason && (!readOnly || member.userId === currentUserId) && (
-                      <p className="break-words text-[11px] font-medium text-rose-700">Motivo: {member.declineReason}</p>
-                    )}
-                    {member.previousInstrument && member.status === 'PENDING' && (
-                      <div role="status" className="space-y-1 rounded-md border border-amber-200 bg-amber-50 px-2 py-1 text-[11px] text-amber-800">
-                        <p className="font-semibold">{functionChangeText(member)}</p>
-                        {!readOnly && (
-                          <p>
-                            Se a pessoa não usa o app ou não recebe notificações, avise por WhatsApp
-                            {memberExtras ? ' ou use “Copiar link”.' : '.'}
-                          </p>
-                        )}
-                      </div>
-                    )}
-                    {memberExtras?.(member)}
+              <div className="flex items-center gap-2">
+                <select
+                  aria-label={`Presença de ${name}`}
+                  disabled={readOnly}
+                  value={status}
+                  onChange={(e) => {
+                    const next = e.target.value as AttendanceStatus;
+                    const respondedAt = new Date().toISOString();
+                    patch(userId, (m) => ({
+                      status: next,
+                      previousInstrument: undefined,
+                      respondedAt,
+                      // Quem avisou que não vai não tem falta.
+                      noShowAt: next === 'DECLINED' ? undefined : m.noShowAt,
+                    }));
+                  }}
+                  className={`min-w-0 flex-1 rounded-lg border px-2 py-1.5 font-bold focus:outline-none sm:max-w-48 ${STATUS_STYLE[status]}`}
+                >
+                  <option value="CONFIRMED">✅ Confirmado</option>
+                  <option value="PENDING">⏳ Pendente</option>
+                  <option value="DECLINED">❌ Não Pode Ir</option>
+                </select>
+                {!readOnly && (
+                  <button
+                    type="button"
+                    onClick={() => remove(lines)}
+                    aria-label={`Retirar ${name}`}
+                    title="Remover da escala"
+                    className="ml-auto shrink-0 rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                )}
+              </div>
+              {status === 'DECLINED' && reason && (!readOnly || userId === currentUserId) && (
+                <p className="break-words text-[11px] font-medium text-rose-700">Motivo: {reason}</p>
+              )}
+              {changed.length > 0 && (
+                <div role="status" className="space-y-1 rounded-md border border-amber-200 bg-amber-50 px-2 py-1 text-[11px] text-amber-800">
+                  {changed.map((m) => (
+                    <p key={m.id} className="font-semibold">{functionChangeText(m)}</p>
+                  ))}
+                  {!readOnly && (
+                    <p>
+                      Se a pessoa não usa o app ou não recebe notificações, avise por WhatsApp
+                      {memberExtras ? ' ou use “Copiar link”.' : '.'}
+                    </p>
+                  )}
+                </div>
+              )}
+              {memberExtras?.(lines)}
 
-                    <div className="flex flex-wrap items-center gap-2">
-                      {phone && (
-                        <a
-                          href={`https://wa.me/${phone}${
-                            !readOnly && member.previousInstrument && member.status === 'PENDING'
-                              ? `?text=${encodeURIComponent(
-                                  `Olá, ${name}! Sua função em "${event.title}" (${formatDate(event.date)}) mudou de ${member.previousInstrument} para ${member.instrument}. Pode confirmar de novo?`,
-                                )}`
-                              : ''
-                          }`}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-1 font-semibold text-emerald-700"
-                        >
-                          WhatsApp <ExternalLink className="h-3 w-3" />
-                        </a>
-                      )}
-                      {!readOnly && !person.removedAt && (
-                        <button
-                          type="button"
-                          onClick={() => onPreviewInvite(member)}
-                          title="Abrir o convite como este membro veria"
-                          className="rounded-md border border-slate-200 bg-white px-2 py-1 font-semibold text-indigo-700"
-                        >
-                          Ver convite
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
+              {phone && (
+                <a
+                  href={`https://wa.me/${phone}${
+                    !readOnly && changed.length
+                      ? `?text=${encodeURIComponent(
+                          `Olá, ${name}! Sua função em "${event.title}" (${formatDate(event.date)}) mudou de ${changed.map((m) => m.previousInstrument).join(', ')} para ${changed.map((m) => m.instrument).join(', ')}. Pode confirmar de novo?`,
+                        )}`
+                      : ''
+                  }`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-1 font-semibold text-emerald-700"
+                >
+                  WhatsApp <ExternalLink className="h-3 w-3" />
+                </a>
+              )}
             </li>
           );
         })}

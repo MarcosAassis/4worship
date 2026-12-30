@@ -1,12 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { X, Mail, LogOut, Sun, Moon, ImagePlus, Trash2, Check } from 'lucide-react';
+import { X, LogOut, Sun, Moon, ImagePlus, Trash2, Check } from 'lucide-react';
 import { MinistryType, Organization } from '../types';
 import { MINISTRY_TYPES, ministryType, typeInfo, say } from '../services/ministry';
 import { InviteCodeCard } from './InviteCodeCard';
 import { MinistryLogo } from './MinistryLogo';
 import { AppTheme, compressImageFile } from '../theme';
-import { fetchApiHealth } from '../services/musicSearchApi';
-import { MusicSearchHealth } from '../types/musicSearch';
 
 interface SettingsModalProps {
   onClose: () => void;
@@ -21,8 +19,6 @@ interface SettingsModalProps {
   children?: React.ReactNode;
   /** Só para o administrador (na nuvem, com a migração 001200). Sem ele, o tipo não muda. */
   onChangeType?: (type: MinistryType) => void;
-  /** Na nuvem: o estado mostrado é o dos convites enviados com login. */
-  cloud?: boolean;
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
@@ -37,21 +33,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onLogout,
   children,
   onChangeType,
-  cloud = false,
 }) => {
   const kind = ministryType(activeOrg.type);
   const [logoError, setLogoError] = useState<string | null>(null);
   const [logoBusy, setLogoBusy] = useState(false);
-  const [mailHealth, setMailHealth] = useState<MusicSearchHealth | null>(null);
   const [orgName, setOrgName] = useState(activeOrg.name);
   const [churchName, setChurchName] = useState(activeOrg.churchName || '');
   const [city, setCity] = useState(activeOrg.city === 'Não informado' ? '' : activeOrg.city || '');
   const [orgError, setOrgError] = useState<string | null>(null);
   const [orgSaved, setOrgSaved] = useState(false);
-
-  useEffect(() => {
-    fetchApiHealth().then(setMailHealth);
-  }, []);
 
   useEffect(() => {
     setOrgName(activeOrg.name);
@@ -273,37 +263,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               onRegenerate={onRegenerateInvite}
             />
           )}
-
-          <section className="space-y-3 border-t border-slate-200 pt-5">
-            <div className="flex items-start gap-2.5">
-              <div className="mt-0.5 flex h-8 w-8 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
-                <Mail className="h-4 w-4" />
-              </div>
-              <div>
-                <p className="text-sm font-bold text-slate-900">E-mail de convites (Resend)</p>
-                <p className="mt-0.5 text-xs text-slate-500 leading-relaxed">
-                  Os convites saem pelo servidor, e a chave fica somente nele.
-                </p>
-                <p className={`mt-2 text-xs font-bold ${cloud ? (mailHealth?.inviteEmail === 'live' ? 'text-emerald-700' : 'text-amber-700') : mailHealth?.resend ? 'text-emerald-700' : 'text-amber-700'}`}>
-                  {!mailHealth
-                    ? 'Verificando…'
-                    : cloud
-                    ? mailHealth.inviteEmail === 'live'
-                      ? `Ativo · ${mailHealth.fromEmail}`
-                      : mailHealth.inviteEmail === 'simulated'
-                        ? 'Modo teste: os envios são simulados e nada sai.'
-                        : 'Desativado: nenhum convite é enviado por este servidor.'
-                    : mailHealth.resend
-                    ? `Ativo · ${mailHealth.fromEmail}`
-                    : mailHealth.emailSending === 'disabled'
-                    ? 'Desativado: nenhum e-mail é enviado até o app ter login.'
-                    : mailHealth.emailSending === 'simulated'
-                    ? 'Modo teste: os envios são simulados e nada sai.'
-                    : 'Indisponível: nenhum e-mail é enviado.'}
-                </p>
-              </div>
-            </div>
-          </section>
 
           {children}
 

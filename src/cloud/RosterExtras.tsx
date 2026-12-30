@@ -3,7 +3,7 @@ import { useState } from 'react';
 import type { ScheduleMember } from '../types';
 
 export function RosterExtras({
-  member,
+  lines,
   canManage,
   canLink,
   canMarkNoShow,
@@ -11,7 +11,8 @@ export function RosterExtras({
   onRevoke,
   onNoShow,
 }: {
-  member: ScheduleMember;
+  /** Todas as funções da pessoa neste culto: link e falta são dela. */
+  lines: ScheduleMember[];
   canManage: boolean;
   canLink: boolean;
   canMarkNoShow: boolean;
@@ -19,6 +20,7 @@ export function RosterExtras({
   onRevoke: () => void;
   onNoShow: (value: boolean) => void;
 }) {
+  const noShow = lines.some((m) => m.noShowAt);
   const [link, setLink] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const action = 'font-semibold text-indigo-700 underline underline-offset-2';
@@ -35,7 +37,7 @@ export function RosterExtras({
 
   return (
     <div className="mt-1 space-y-1 text-[11px] font-medium">
-      {member.noShowAt && member.status !== 'DECLINED' && (
+      {lines.some((m) => m.noShowAt && m.status !== 'DECLINED') && (
         <span className="inline-block rounded-md bg-rose-50 px-1.5 py-0.5 font-bold text-rose-700">Faltou sem avisar</span>
       )}
       {canManage && (
@@ -58,7 +60,7 @@ export function RosterExtras({
                 type="button"
                 className="font-semibold text-slate-500 underline underline-offset-2"
                 onClick={() => {
-                  if (!confirm('Cancelar os links de confirmação desta pessoa, inclusive o do e-mail?')) return;
+                  if (!confirm('Cancelar os links de confirmação desta pessoa, inclusive os já enviados?')) return;
                   setLink(null);
                   onRevoke();
                 }}
@@ -68,8 +70,8 @@ export function RosterExtras({
             </>
           )}
           {canMarkNoShow && (
-            <button type="button" className={action} onClick={() => onNoShow(!member.noShowAt)}>
-              {member.noShowAt ? 'Desfazer falta' : 'Registrar falta'}
+            <button type="button" className={action} onClick={() => onNoShow(!noShow)}>
+              {noShow ? 'Desfazer falta' : 'Registrar falta'}
             </button>
           )}
         </div>

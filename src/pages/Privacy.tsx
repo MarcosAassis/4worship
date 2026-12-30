@@ -72,7 +72,7 @@ export const Privacy: React.FC = () => (
           'Supabase: banco de dados, login e e-mails de confirmação e de senha.',
           'Google, só se você usar “Entrar com Google” ou conectar a conta Google: confirma quem você é e fica sabendo que você entrou no 4worship.',
           'Vercel: hospedagem do site.',
-          'Render: servidor que envia convites e notificações e faz a busca de músicas (nos Estados Unidos).',
+          'Render: servidor que envia as notificações e faz a busca de músicas (nos Estados Unidos).',
           'Resend: envio de e-mails (recebe o endereço e o conteúdo da mensagem).',
           'Stripe, só para quem assina: processa o pagamento (recebe o nome do ministério, o e-mail de quem contrata, códigos internos da igreja e da conta e os dados de pagamento informados na página dele).',
           'Serviços de notificação do navegador (Google, Apple, Mozilla ou Microsoft), se você ativar os avisos.',

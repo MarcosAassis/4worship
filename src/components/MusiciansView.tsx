@@ -240,7 +240,6 @@ export const MusiciansView: React.FC<MusiciansViewProps> = ({
             {[
               { label: 'Configurações', icon: Settings, onClick: onOpenSettings },
               { label: 'Escalas', icon: CalendarDays, onClick: () => onNavigate('schedules') },
-              ...(canManage ? [{ label: 'Convites por e-mail', icon: Mail, onClick: () => onNavigate('notifications') }] : []),
               ...(onOtherMinistry ? [{ label: say(kind, 'Entrar em outro ministério ou criar'), icon: Repeat, onClick: onOtherMinistry }] : []),
             ].map(({ label, icon: Icon, onClick }) => (
               <button key={label} type="button" onClick={onClick} className={menuItem}>
