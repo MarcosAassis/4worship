@@ -43,7 +43,7 @@ import { hasStarted } from './services/dates';
 import { FunctionOptions, MinistryKind } from './components/functionOptions';
 import { functionsOf, hasRepertoire, ministryType, say, typeChangeWarnings, typeInfo } from './services/ministry';
 import { describePublishResult } from './services/publishResult';
-import { personStatuses } from './services/roster';
+import { personStatuses, visibleEvents } from './services/roster';
 import { AppTheme, applyTheme } from './theme';
 
 const NOTICES_KEY = '4worship_avisos';
@@ -342,7 +342,11 @@ export default function App() {
   };
 
   const orgUsers = activeOrg ? users.filter((u) => u.organizationId === activeOrg.id) : users;
-  const orgEvents = activeOrg ? events.filter((e) => e.organizationId === activeOrg.id) : events;
+  // Músico não vê rascunho. O estado (e o arquivo salvo) continua com todas as escalas.
+  const orgEvents = visibleEvents(
+    activeOrg ? events.filter((e) => e.organizationId === activeOrg.id) : events,
+    canManage,
+  );
   const orgSongs = activeOrg ? songs.filter((s) => s.organizationId === activeOrg.id) : songs;
   const type = ministryType(activeOrg?.type);
   // O tipo pode mudar com o Repertório aberto (aqui ou por outro administrador): volta ao início.
@@ -512,7 +516,7 @@ export default function App() {
 
       </AppShell>
 
-      {selectedDetailEvent && (
+      {selectedDetailEvent && orgEvents.some((e) => e.id === selectedDetailEvent.id) && (
         <ScheduleDetailModal
           event={selectedDetailEvent}
           allEvents={orgEvents}

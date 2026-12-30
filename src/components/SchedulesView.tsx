@@ -44,7 +44,9 @@ export const SchedulesView: React.FC<SchedulesViewProps> = ({
 }) => {
   const type = useContext(MinistryKind);
   const [tab, setTab] = useState<'next' | 'past'>('next');
-  const [filter, setFilter] = useState<'ALL' | 'PUBLISHED' | 'DRAFT'>('ALL');
+  const [chosen, setFilter] = useState<'ALL' | 'PUBLISHED' | 'DRAFT'>('ALL');
+  // Deixou de liderar com o filtro de rascunhos aberto: volta a mostrar tudo.
+  const filter = readOnly && chosen === 'DRAFT' ? 'ALL' : chosen;
   const [searchQuery, setSearchQuery] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
@@ -162,7 +164,7 @@ export const SchedulesView: React.FC<SchedulesViewProps> = ({
         >
           <option value="ALL">Todas</option>
           <option value="PUBLISHED">Publicadas</option>
-          <option value="DRAFT">Rascunhos</option>
+          {!readOnly && <option value="DRAFT">Rascunhos</option>}
         </select>
       </div>
 

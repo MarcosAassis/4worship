@@ -89,7 +89,7 @@ async function buildChurch(church, admin, musician, label) {
   church.adminId = ok(await admin.select('members', `&user_id=eq.${admin.userId}`))[0].id;
   const org = { organization_id: church.id };
   church.songId = ok(await admin.insert('songs', { ...org, title: 'Exemplo', artist: 'Fictício', default_key: 'G' }))[0].id;
-  church.eventId = ok(await admin.insert('events', { ...org, title: 'Culto', date: '2030-01-06', time: '19:00' }))[0].id;
+  church.eventId = ok(await admin.insert('events', { ...org, title: 'Culto', date: '2030-01-06', time: '19:00', status: 'PUBLISHED' }))[0].id;
   church.rosterId = ok(await admin.insert('event_members', { ...org, event_id: church.eventId, member_id: church.musicianId, instrument: 'Baixo' }))[0].id;
   ok(await admin.insert('setlist_songs', { ...org, event_id: church.eventId, song_id: church.songId, assigned_key: 'Em', position: 1 }));
   ok(await admin.insert('unavailability', { ...org, member_id: church.adminId, date: '2030-01-01' }));

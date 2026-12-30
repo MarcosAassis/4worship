@@ -209,5 +209,15 @@ union all select '30. uma confirmação por pessoa (arquivo 001800)',
       to_regprocedure('public.respond_rsvp(text,public.attendance_status,text)')) and prosrc like '%person_lines%')
   and exists (select 1 from pg_proc where oid = to_regprocedure('public.view_rsvp(text)') and prosrc like '%string_agg%')
   and exists (select 1 from pg_trigger where tgenabled = 'O' and tgname = 'event_members_link_da_pessoa')
+union all select '31. músico não vê escala em rascunho (arquivo 001900)',
+  (select count(*) = 6 from pg_policies where schemaname = 'public' and cmd = 'SELECT'
+    and ((policyname = 'events_ler' and qual like '%DRAFT%')
+      or (policyname in ('event_members_ler', 'setlist_songs_ler', 'substitutions_ler') and qual like '%events e%')
+      or (policyname = 'roster_private_ler' and qual like '%event_members em%')
+      or (policyname = 'substitution_reasons_ler' and qual like '%substitutions s%')))
+  and (select count(*) = 2 from pg_trigger where tgenabled = 'O'
+    and tgname in ('event_members_rascunho', 'substitutions_rascunho'))
+  and exists (select 1 from pg_proc where oid = to_regprocedure('public.push_targets(text,text,uuid,text)')
+    and prosrc like '%v_draft%')
 ) as itens
 order by split_part(item, '.', 1)::int;

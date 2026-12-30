@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { InstrumentType, ScheduleMember, User, WorshipEvent } from '../types';
-import { datesBetween, groupDates, MAX_PERIOD_DAYS, changeFunction, changeWarnings, applyChoices, confirmationCount, currentChoices, heldKey, defaultInstrument, servingSummary, unavailability, byPerson, personStatus } from './roster';
+import { datesBetween, groupDates, MAX_PERIOD_DAYS, changeFunction, changeWarnings, applyChoices, confirmationCount, currentChoices, heldKey, defaultInstrument, servingSummary, unavailability, byPerson, personStatus, visibleEvents } from './roster';
 
 const user = (id: string, extra: Partial<User> = {}): User => ({
   id, name: id, email: '', phone: '', role: 'MUSICIAN', organizationId: 'o', instruments: ['Violão'],
@@ -155,4 +155,15 @@ test('uma confirmação por pessoa: confirmado só com todas as funções confir
   assert.equal(personStatus([line('Violão', 'DECLINED'), line('Baixo', 'PENDING')]), 'DECLINED');
   assert.equal(personStatus([line('Violão', 'DECLINED'), line('Baixo', 'PENDING', { previousInstrument: 'Piano' as never })]), 'PENDING');
   assert.equal(byPerson([line('Violão', 'PENDING'), line('Baixo', 'PENDING')]).length, 1);
+});
+
+test('rascunho só aparece para a liderança, sem mexer na lista original', () => {
+  const all = [
+    event('a', '2027-01-03'),
+    event('r', '2027-01-10', [line('ana')], { status: 'DRAFT' }),
+    event('c', '2027-01-17', [], { status: 'COMPLETED' }),
+  ];
+  assert.equal(visibleEvents(all, true), all);
+  assert.deepEqual(visibleEvents(all, false).map((e) => e.id), ['a', 'c']);
+  assert.equal(all.length, 3);
 });

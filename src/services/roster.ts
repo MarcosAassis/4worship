@@ -5,6 +5,13 @@ import { blockReason } from './autoSchedule';
 /** Dias para trás que contam em "quantas vezes serviu". */
 export const RECENT_DAYS = 60;
 
+/**
+ * O que a conta pode ver: rascunho é só da liderança. O banco já filtra (migração 001900); isto vale
+ * para o modo local e para o banco ainda não atualizado. Só para exibir: nunca grave esta lista.
+ */
+export const visibleEvents = (events: WorshipEvent[], canManage: boolean): WorshipEvent[] =>
+  canManage ? events : events.filter((e) => e.status !== 'DRAFT');
+
 /** As linhas da escala juntas por pessoa, na ordem em que aparecem. */
 export function byPerson(members: ScheduleMember[]): ScheduleMember[][] {
   const people = new Map<string, ScheduleMember[]>();

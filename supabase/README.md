@@ -35,6 +35,9 @@ No menu **SQL Editor**, abra uma consulta nova. Faça isto com cada arquivo, **n
 17. `supabase/migrations/20261228001600_ensaio_da_escala.sql`
 18. `supabase/migrations/20261228001700_avisos_no_celular.sql`
 19. `supabase/migrations/20261228001800_confirmacao_por_pessoa.sql`
+20. `supabase/migrations/20261228001900_rascunho_oculto.sql`
+
+**Já rodou até o 19 (001800)?** Rode só o 20 (001900) e depois o `conferir.sql`. Ele não apaga registros e pode ser rodado de novo. Com ele, músico não recebe do banco as escalas em rascunho (nem equipe, músicas, respostas e substituições delas); líder e administrador continuam vendo tudo. Ao voltar uma escala para rascunho, ela some para o músico até ser publicada de novo, sem perder nada. Enquanto não rodar, o app funciona e já esconde os rascunhos na tela, mas os dados ainda chegam ao aparelho. Se algum dia rodar de novo o 4 (000300), o 5 (000400) ou o 11 (001000), rode o 20 em seguida. Quem estiver atrás deste passo segue os avisos abaixo e roda o 20 por último.
 
 **Já rodou até o 18 (001700)?** Rode só o 19 (001800) e depois o `conferir.sql`. Ele não apaga registros e pode ser rodado de novo. Com ele, quem está em duas funções na mesma escala confirma ou recusa uma vez só, inclusive pelo link. Enquanto não rodar, o app funciona (dentro dele a resposta já vale para todas as funções), mas o link de confirmação grava só uma delas e a pessoa continua como pendente. Se algum dia rodar de novo o 4 (000300), o 6 (000500), o 11 (001000), o 13 (001200) ou o 17 (001600), rode o 19 em seguida.
 
@@ -68,7 +71,7 @@ Abra o arquivo, copie **todo** o conteúdo, cole no editor e clique em **Run**. 
 
 ### Conferir
 
-Cole o conteúdo de `supabase/conferir.sql` em uma consulta nova e clique em **Run**. Ele só lê. O esperado são **29 linhas, todas com `ok = true`**. Se alguma vier `false`, não convide ninguém e peça ajuda.
+Cole o conteúdo de `supabase/conferir.sql` em uma consulta nova e clique em **Run**. Ele só lê. O esperado são **31 linhas, todas com `ok = true`**. Se alguma vier `false`, não convide ninguém e peça ajuda.
 
 ## 3. Ajustar o login
 
@@ -139,6 +142,7 @@ Não há passo extra além de rodar o arquivo: ele usa o mesmo `PUSH_SERVER_SECR
 | | Administrador | Líder | Músico |
 |---|---|---|---|
 | Ver os dados da própria igreja | sim | sim | sim |
+| Ver escalas em rascunho | sim | sim | não |
 | Cadastrar e editar músicas, cultos e escalas | sim | sim | não |
 | Ver e trocar o código de convite | sim | sim | não |
 | Mudar o papel de alguém | sim | não | não |

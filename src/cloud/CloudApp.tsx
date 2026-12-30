@@ -30,7 +30,7 @@ import { SessionStore } from '../services/sessionStore';
 import { normalizeInviteCode } from '../services/inviteCode';
 import { hasStarted, todayIn } from '../services/dates';
 import { describePublishResult } from '../services/publishResult';
-import { personStatus, personStatuses } from '../services/roster';
+import { personStatus, personStatuses, visibleEvents } from '../services/roster';
 import { uuid } from '../services/ids';
 import { AppTheme, applyTheme } from '../theme';
 import * as api from './db';
@@ -283,12 +283,23 @@ function Cloud() {
     navigator.serviceWorker?.addEventListener('message', onMessage);
     return () => navigator.serviceWorker?.removeEventListener('message', onMessage);
   }, [store.reload]);
+  // Músico não vê rascunho. Só para a tela: as gravações partem do que o banco entregou.
+  const myMemberId = memberships?.find((m) => m.organizationId === orgId)?.memberId;
+  const myRole = data?.users.find((u) => u.id === myMemberId)?.role;
+  const events = useMemo(
+    () => visibleEvents(data?.events ?? [], Boolean(myRole && myRole !== 'MUSICIAN')),
+    [data, myRole],
+  );
+  // A escala aberta saiu (voltou para rascunho ou foi excluída): não reabre sozinha depois.
   useEffect(() => {
-    if (!linkedEvent || !data?.events.some((e) => e.id === linkedEvent)) return;
+    if (detailId && data && !events.some((e) => e.id === detailId)) setDetailId(null);
+  }, [detailId, data, events]);
+  useEffect(() => {
+    if (!linkedEvent || !events.some((e) => e.id === linkedEvent)) return;
     setDetailId(linkedEvent);
     setLinkedEvent(null);
     window.history.replaceState({}, '', window.location.pathname);
-  }, [linkedEvent, data]);
+  }, [linkedEvent, events]);
 
   // Voltando do Stripe, as Configurações abrem na seção Plano.
   const loadedOrg = data?.org.id;
@@ -596,7 +607,7 @@ function Cloud() {
     return store.loadError ? failure(store.loadError, () => void store.reload()) : <Screen>Carregando…</Screen>;
   }
 
-  const { org, users, events } = data;
+  const { org, users } = data;
   // Quem excluiu a conta só aparece no histórico (nomes em escalas passadas).
   const team = users.filter((u) => !u.removedAt);
   const canManage = me.role !== 'MUSICIAN';
