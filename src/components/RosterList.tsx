@@ -5,7 +5,7 @@ import { initials } from '../services/songMedia';
 import { formatDate, hasStarted } from '../services/dates';
 import { applyChoices, byPerson, changeWarnings, functionChangeText, heldInstruments, heldKey, personStatus, unavailability } from '../services/roster';
 import { FunctionsButton, FunctionsDialog } from './FunctionsDialog';
-import { functionIcon } from './functionIcons';
+import { FunctionMark } from './functionIcons';
 import { memberIds } from './AddMembers';
 
 interface RosterListProps {
@@ -147,11 +147,11 @@ export const RosterList: React.FC<RosterListProps> = ({
                       aria-label={`Confirmar presença de ${name}`}
                       title="Confirmar"
                       onClick={() => answer(userId, status === 'CONFIRMED' ? 'PENDING' : 'CONFIRMED')}
-                      className={`flex h-11 w-11 items-center justify-center rounded-xl border ${
+                      className={`flex h-8 w-8 items-center justify-center rounded-lg border ${
                         status === 'CONFIRMED' ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-emerald-200 bg-emerald-50 text-emerald-700'
                       }`}
                     >
-                      <Check className="h-5 w-5" />
+                      <Check className="h-4 w-4" />
                     </button>
                     <button
                       type="button"
@@ -159,32 +159,26 @@ export const RosterList: React.FC<RosterListProps> = ({
                       aria-label={`Marcar que ${name} não pode`}
                       title="Não pode"
                       onClick={() => answer(userId, status === 'DECLINED' ? 'PENDING' : 'DECLINED')}
-                      className={`flex h-11 w-11 items-center justify-center rounded-xl border ${
+                      className={`flex h-8 w-8 items-center justify-center rounded-lg border ${
                         status === 'DECLINED' ? 'border-rose-600 bg-rose-600 text-white' : 'border-rose-200 bg-rose-50 text-rose-700'
                       }`}
                     >
-                      <X className="h-5 w-5" />
+                      <X className="h-4 w-4" />
                     </button>
                   </div>
                 )}
               </div>
 
               {editable ? (
-                <FunctionsButton name={name} instruments={held} onClick={() => {
+                <FunctionsButton compact name={name} instruments={held} onClick={() => {
                   setLeft('');
                   setEditing({ id: userId, name });
                 }} />
               ) : (
                 <div className="flex flex-wrap gap-1">
-                  {held.map((i) => {
-                    const Icon = functionIcon(i);
-                    return (
-                      <span key={i} className="inline-flex items-center gap-1 rounded-md bg-indigo-50 px-2 py-0.5 font-bold text-indigo-700">
-                        <Icon className="h-3.5 w-3.5" />
-                        {i}
-                      </span>
-                    );
-                  })}
+                  {held.map((i) => (
+                    <FunctionMark key={i} name={i} labeled />
+                  ))}
                 </div>
               )}
               {blocked && (
