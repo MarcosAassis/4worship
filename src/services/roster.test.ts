@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { InstrumentType, ScheduleMember, User, WorshipEvent } from '../types';
+import { panorama, periodRange, sortPeople } from './panorama';
 import { datesBetween, groupDates, MAX_PERIOD_DAYS, changeFunction, changeWarnings, applyChoices, confirmationCount, currentChoices, heldKey, defaultInstrument, servingSummary, unavailability, byPerson, personStatus, visibleEvents } from './roster';
 
 const user = (id: string, extra: Partial<User> = {}): User => ({
@@ -166,4 +167,33 @@ test('rascunho só aparece para a liderança, sem mexer na lista original', () =
   assert.equal(visibleEvents(all, true), all);
   assert.deepEqual(visibleEvents(all, false).map((e) => e.id), ['a', 'c']);
   assert.equal(all.length, 3);
+});
+
+test('panorama: meses inteiros até o fim do atual', () => {
+  assert.deepEqual(periodRange(1, '2026-12-15'), { from: '2026-12-01', to: '2026-12-31' });
+  assert.deepEqual(periodRange(3, '2027-01-02'), { from: '2026-11-01', to: '2027-01-31' });
+  assert.deepEqual(periodRange(12, '2028-02-29'), { from: '2027-03-01', to: '2028-02-29' });
+});
+
+test('panorama: sem rascunho, uma resposta por pessoa, faltas e quem não foi escalado', () => {
+  const event = (date: string, members: ScheduleMember[], status: WorshipEvent['status'] = 'PUBLISHED') =>
+    ({ date, status, members }) as WorshipEvent;
+  const result = panorama(
+    [
+      event('2026-12-06', [line('a', 'Violão', { status: 'CONFIRMED', noShowAt: 'x' }), line('a', 'Baixo', { status: 'CONFIRMED' }), line('b', 'Violão', { status: 'DECLINED', noShowAt: 'x' })]),
+      event('2026-12-13', [line('a', 'Violão', { status: 'PENDING' }), line('saiu', 'Baixo', { status: 'CONFIRMED' })], 'COMPLETED'),
+      event('2026-12-20', [line('a', 'Violão', { status: 'CONFIRMED' })], 'DRAFT'),
+      event('2026-11-29', [line('a', 'Violão', { status: 'CONFIRMED' })]),
+    ],
+    [user('a'), user('b'), user('c')],
+    periodRange(1, '2026-12-15'),
+  );
+  assert.equal(result.events, 2);
+  assert.deepEqual(result.totals, { scheduled: 4, confirmed: 2, declined: 1, pending: 1, missed: 1 });
+  assert.deepEqual(
+    result.people.map((p) => [p.user.id, p.scheduled, p.confirmed, p.declined, p.pending, p.missed]),
+    [['a', 2, 1, 0, 1, 1], ['b', 1, 0, 1, 0, 0], ['c', 0, 0, 0, 0, 0]],
+  );
+  assert.deepEqual(sortPeople(result.people, 'least').map((p) => p.user.id), ['c', 'b', 'a']);
+  assert.deepEqual(sortPeople(result.people, 'declined').map((p) => p.user.id), ['b', 'a', 'c']);
 });

@@ -12,6 +12,7 @@ import {
   ChevronRight,
   CircleUser,
   Church,
+  ChartColumn,
 } from 'lucide-react';
 import { AppTab, Organization, User } from '../types';
 import { hasRepertoire, ministryType, roleLabels, say } from '../services/ministry';
@@ -60,6 +61,7 @@ const NAV: { group: string; items: NavItem[] }[] = [
       { id: 'schedules', label: 'Escalas', icon: CalendarDays },
       { id: 'songs', label: 'Repertório', icon: Music2 },
       { id: 'musicians', label: 'Equipe', icon: Users },
+      { id: 'panorama', label: 'Panorama', icon: ChartColumn },
     ],
   },
 ];
@@ -69,6 +71,7 @@ const PAGE_TITLES: Record<AppTab, { title: string; subtitle: string }> = {
   schedules: { title: 'Escalas', subtitle: 'Cultos, equipe e repertório' },
   songs: { title: 'Repertório', subtitle: 'Tons, links e referências' },
   musicians: { title: 'Equipe', subtitle: 'Músicos, funções e indisponibilidade' },
+  panorama: { title: 'Panorama de escalas', subtitle: 'Quantas houve e como a equipe respondeu' },
 };
 
 export const AppShell: React.FC<AppShellProps> = ({
@@ -127,6 +130,8 @@ export const AppShell: React.FC<AppShellProps> = ({
     ...section,
     items: section.items.filter((item) => {
       if (item.id === 'songs' && !repertoire) return false;
+      // Panorama é da liderança.
+      if (item.id === 'panorama' && me.role === 'MUSICIAN') return false;
       return true;
     }),
   })).filter((section) => section.items.length > 0);
@@ -485,6 +490,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           onSelect={(id) => onSelectMinistry?.(id)}
           onOther={() => (onOtherMinistry ?? onLeaveMinistry)()}
           onOpenChurch={onOpenChurch}
+          onPanorama={me.role === 'MUSICIAN' ? undefined : () => setCurrentTab('panorama')}
           onSettings={onOpenSettings}
           onQuit={onQuitMinistry}
           onLogout={onLogout}

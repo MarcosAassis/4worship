@@ -10,6 +10,7 @@ import type {
   WorshipEvent,
 } from '../types';
 import { AppShell } from '../components/AppShell';
+import { PanoramaView } from '../components/PanoramaView';
 import { AuthOnboarding, type RemoteAuth } from '../components/AuthOnboarding';
 import { AutoScheduleModal } from '../components/AutoScheduleModal';
 import { Group, type GroupData } from '../components/group';
@@ -811,7 +812,9 @@ function Cloud() {
   const today = todayIn(org.timeZone);
   const type = ministryType(org.type);
   // O tipo pode mudar com o Repertório aberto (aqui ou por outro administrador): volta ao início.
-  const tab: AppTab = currentTab === 'songs' && !hasRepertoire(type) ? 'home' : currentTab;
+  // Quem deixou de ser da liderança não fica no Panorama.
+  const tab: AppTab =
+    (currentTab === 'songs' && !hasRepertoire(type)) || (currentTab === 'panorama' && !canManage) ? 'home' : currentTab;
   // Função nova só é aceita pelo banco atualizado; ministério de outro tipo já é dele.
   const functionOptions = type === 'music' && !data.extraFunctions ? ORIGINAL_INSTRUMENTS : functionsOf(type);
   const ministryOptions = (memberships ?? []).map((m) => ({
@@ -1201,6 +1204,8 @@ function Cloud() {
             }}
           />
         )}
+
+        {tab === 'panorama' && <PanoramaView events={events} team={team} today={today} />}
 
         {tab === 'musicians' && me.role === 'ADMIN' && (
           <FullTeamNotice organizationId={org.id} teamSize={team.length} churchVersion={churchVersion} />

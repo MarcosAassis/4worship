@@ -20,6 +20,8 @@ import {
   Notice,
 } from './types';
 import { AppShell } from './components/AppShell';
+import { PanoramaView } from './components/PanoramaView';
+import { todayIn } from './services/dates';
 import { DashboardOverview } from './components/DashboardOverview';
 import { SchedulesView } from './components/SchedulesView';
 import { ScheduleDetailModal } from './components/ScheduleDetailModal';
@@ -351,7 +353,8 @@ export default function App() {
   const orgSongs = activeOrg ? songs.filter((s) => s.organizationId === activeOrg.id) : songs;
   const type = ministryType(activeOrg?.type);
   // O tipo pode mudar com o Repertório aberto (aqui ou por outro administrador): volta ao início.
-  const tab: AppTab = currentTab === 'songs' && !hasRepertoire(type) ? 'home' : currentTab;
+  const tab: AppTab =
+    (currentTab === 'songs' && !hasRepertoire(type)) || (currentTab === 'panorama' && !canManage) ? 'home' : currentTab;
 
   const pendingCount = orgEvents.reduce(
     (acc, evt) => acc + personStatuses(evt.members).filter((s) => s === 'PENDING').length,
@@ -496,6 +499,14 @@ export default function App() {
             onEditSong={setEditingSong}
             onSaveSong={handleSaveSong}
             onDeleteSong={handleDeleteSong}
+          />
+        )}
+
+        {tab === 'panorama' && (
+          <PanoramaView
+            events={events}
+            team={users.filter((u) => u.organizationId === activeOrg.id && !u.removedAt)}
+            today={todayIn(activeOrg.timeZone)}
           />
         )}
 
