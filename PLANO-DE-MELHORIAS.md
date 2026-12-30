@@ -257,3 +257,4 @@ Cuidados:
 
 - Primeiro as fases 2 a 6 do plano de layout; a API de painéis fica por último.
 - A ligação com a mesa de som fica de lado.
+- Depois do pedido de vagas: panorama de escalas. O conector para IA também fica para o final, junto com a API.

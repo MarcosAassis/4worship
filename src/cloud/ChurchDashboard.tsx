@@ -47,6 +47,7 @@ import {
 } from './Churches';
 import * as api from './db';
 import { MinistryView } from './MinistryView';
+import { ChurchSeatRequests } from './SeatRequests';
 import { POOL, planMove, runChanges, undoChanges, type SeatChange } from './churchSeats';
 
 type Ministry = api.Church['organizations'][number];
@@ -490,6 +491,14 @@ const ChurchView: React.FC<ChurchDashboardProps & { church: api.Church; onSelect
 }) => {
   const [tab, setTab] = useState<Tab>('inicio');
   const [requests, setRequests] = useState(0);
+  /** Pedidos de mais vagas. null: banco sem a migração 002700 (ou ainda carregando). */
+  const [seatAsks, setSeatAsks] = useState<api.SeatRequest[] | null>(null);
+  const loadSeatAsks = () =>
+    api.seatRequests(church.id).then(
+      (list) => setSeatAsks(list === undefined ? null : (list ?? [])),
+      // Sem resposta: fica o que já estava.
+      () => {},
+    );
   const [code, setCode] = useState(church.code);
   const [unlinked, setUnlinked] = useState(false);
   const [move, setMove] = useState<{ from: string; to: string } | null>(null);
@@ -581,9 +590,16 @@ const ChurchView: React.FC<ChurchDashboardProps & { church: api.Church; onSelect
     });
   };
 
+  useEffect(() => {
+    if (seats) void loadSeatAsks();
+  }, [church.id, seats, tab === 'pedidos']);
+  // Sem limite, não há o que aprovar: nada de contador nem aviso.
+  const asking = church.capacity === null ? 0 : (seatAsks?.length ?? 0);
+  const joins = admin ? requests : 0;
+
   const tabs: { id: Tab; label: string; icon: React.ComponentType<{ className?: string }>; badge?: number }[] = [
     { id: 'inicio', label: seats ? 'Vagas' : 'Ministérios', icon: LayoutGrid },
-    ...(admin && seats ? [{ id: 'pedidos' as const, label: 'Pedidos', icon: Inbox, badge: requests }] : []),
+    ...(seats && (admin || seatAsks) ? [{ id: 'pedidos' as const, label: 'Pedidos', icon: Inbox, badge: joins + asking }] : []),
     ...(shownCode ? [{ id: 'codigo' as const, label: 'Código', icon: KeyRound }] : []),
     { id: 'responsaveis', label: 'Responsáveis', icon: ShieldCheck },
     { id: 'mais', label: 'Mais', icon: Menu },
@@ -704,6 +720,19 @@ const ChurchView: React.FC<ChurchDashboardProps & { church: api.Church; onSelect
               </button>
             )}
 
+            {asking > 0 && (
+              <button
+                type="button"
+                onClick={() => setTab('pedidos')}
+                className="flex min-h-16 w-full items-center gap-3 rounded-2xl border-2 border-teal-600 bg-white px-4 text-left text-sm font-bold text-slate-900"
+              >
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-teal-700 text-white">
+                  <Plus className="h-5 w-5" />
+                </span>
+                {asking === 1 ? `${seatAsks![0].name} pede mais vagas` : `${asking} ministérios pedem mais vagas`}
+              </button>
+            )}
+
             <section className={`${card} space-y-3`} aria-label="Total de vagas">
               {seats ? (
                 <>
@@ -790,6 +819,21 @@ const ChurchView: React.FC<ChurchDashboardProps & { church: api.Church; onSelect
               ))}
             </ul>
           </>
+        )}
+
+        {current === 'pedidos' && seatAsks && (capacity !== null || seatAsks.length > 0) && (
+          <section className="mx-auto max-w-xl">
+            <ChurchSeatRequests
+              requests={seatAsks}
+              available={church.available ?? null}
+              answers={church.role !== 'VIEWER'}
+              unlimited={capacity === null}
+              onAnswered={async () => {
+                await onChanged();
+                await loadSeatAsks();
+              }}
+            />
+          </section>
         )}
 
         {/* Fica montada para o aviso de pedidos aparecer no início. */}

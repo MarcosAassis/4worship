@@ -64,7 +64,8 @@ export const Privacy: React.FC = () => (
         horário, local, líder, escalados, funções e confirmações), ensaios, repertório, nomes, fotos, funções e papéis da
         equipe, datas de indisponibilidade e faltas. Não veem telefones, e-mails, motivos de ausência ou de recusa,
         rascunhos, códigos, notificações nem cobrança. Visualizadores da igreja não veem o que há nos ministérios. O
-        acesso vale enquanto o ministério estiver na igreja. Quando um ministério pede para entrar, quem
+        acesso vale enquanto o ministério estiver na igreja. Quando o administrador de um ministério pede mais vagas, os
+        responsáveis pela igreja veem a quantidade, o recado e o nome de quem pediu. Quando um ministério pede para entrar, quem
         administra a igreja vê o nome dele, quantas pessoas tem e o nome de quem pediu. O convite para ser responsável vale uma vez, por 7
         dias, e guardamos só um resumo (hash) do código, com o papel, a validade e a conta de quem o criou.
       </p>

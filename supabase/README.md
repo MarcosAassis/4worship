@@ -43,6 +43,9 @@ No menu **SQL Editor**, abra uma consulta nova. Faça isto com cada arquivo, **n
 25. `supabase/migrations/20261228002400_vagas_sob_medida.sql`
 26. `supabase/migrations/20261228002500_planos_da_igreja.sql`
 27. `supabase/migrations/20261228002600_igreja_ve_ministerios.sql`
+28. `supabase/migrations/20261228002700_pedido_de_vagas.sql`
+
+**Já rodou até o 27 (002600)?** Rode só o 28 (002700) e depois o `conferir.sql` (linha 37). Ele não apaga registros e pode ser rodado de novo. Com ele, o ministério pode pedir mais vagas à igreja. Enquanto não rodar, o app funciona, sem o pedido.
 
 **Já rodou até o 26 (002500)?** Rode só o 27 (002600) e depois o `conferir.sql` (linha 36). Ele não apaga registros e pode ser rodado de novo. Com ele, administradores e membros da igreja veem os ministérios dela, só para leitura. Enquanto não rodar, o app funciona, sem essa visão.
 
@@ -88,7 +91,7 @@ Abra o arquivo, copie **todo** o conteúdo, cole no editor e clique em **Run**. 
 
 ### Conferir
 
-Cole o conteúdo de `supabase/conferir.sql` em uma consulta nova e clique em **Run**. Ele só lê. O esperado são **36 linhas, todas com `ok = true`**. Se alguma vier `false`, não convide ninguém e peça ajuda.
+Cole o conteúdo de `supabase/conferir.sql` em uma consulta nova e clique em **Run**. Ele só lê. O esperado são **37 linhas, todas com `ok = true`**. Se alguma vier `false`, não convide ninguém e peça ajuda.
 
 ## 3. Ajustar o login
 
@@ -190,6 +193,7 @@ Não há passo extra além de rodar o arquivo: ele usa o mesmo `PUSH_SERVER_SECR
 
 - A igreja é opcional. Cada ministério está em no máximo uma. O administrador do ministério pede para entrar, e um administrador da igreja aprova ou recusa (se for a mesma pessoa, entra direto). Sair é com o administrador do ministério, e o da igreja também pode desligá-lo. Nada é apagado.
 - **Vagas:** 10 no plano grátis, 25 ou sem limite. Dentro da igreja, a mesma conta em vários ministérios usa uma vaga só (a do ministério em que entrou primeiro); cadastro sem conta conta um cada. Administradores e membros da igreja podem fixar quantas vagas cada ministério tem; os sem número dividem as livres. Fixar ou aumentar só vale se couber junto com o que os outros já fixaram ou usam, e o total da igreja não cresce além da capacidade, com ou sem número fixo. Só barra gente nova, e só com a cobrança ligada. Ministério com plano pago ou isenção própria nunca fica com menos do que já tinha.
+- **Pedir mais vagas:** o administrador do ministério pede de 1 a 1000 vagas, com um recado opcional; um pedido pendente por ministério, que pode ser cancelado. Administradores e membros da igreja aprovam (tudo ou menos) ou recusam; visualizadores só veem. Aprovar fixa o número do ministério (o que já tinha ou usava, mais o concedido) e precisa caber na capacidade. Igreja sem limite não recebe pedidos. Sair da igreja apaga o pedido.
 - **Fim da igreja:** se ela era paga ou isenta e é apagada (ou fica sem administrador), cada ministério fica 30 dias sem limite. Sair ou ser desligado não dá prazo.
 - O responsável pela igreja não precisa ser de nenhum ministério. Todos veem o nome da igreja, os ministérios, quantas pessoas há e os nomes dos outros responsáveis.
 - **Ver o ministério (só leitura):** administradores e membros da igreja (visualizadores não) veem escalas publicadas, ensaios, músicas e repertório, a equipe (nome, foto, funções e papel), as datas de indisponibilidade e as faltas. Não veem telefone, e-mail, motivos, substituições, rascunhos, códigos, links, notificações nem cobrança, e não alteram nada. Vale só enquanto o ministério está ligado à igreja.

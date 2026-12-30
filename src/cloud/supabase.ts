@@ -210,7 +210,7 @@ export function errorMessage(error: unknown): string {
     const full = planLimit(error);
     const count = full ? ` (${full.people} de ${full.limit} ${full.limit === 1 ? 'pessoa' : 'pessoas'})` : '';
     if (full?.church) {
-      return `As vagas da igreja para este ministério acabaram${count}. Fale com quem responde pela igreja.`;
+      return `As vagas da igreja para este ministério acabaram${count}. O administrador do ministério pode pedir mais em Configurações → Plano.`;
     }
     return `Limite do plano atingido${count}. O administrador pode mudar de plano em Configurações → Plano.`;
   }
@@ -239,6 +239,8 @@ export function errorMessage(error: unknown): string {
     invalid_seats: 'Informe um número de vagas, de zero para cima.',
     seats_below_people: 'O número é menor que as vagas que o ministério já usa.',
     seats_exceed_capacity: 'A soma das vagas fixas passa da capacidade da igreja.',
+    invalid_note: 'O recado pode ter até 200 caracteres.',
+    church_unlimited: 'A igreja não tem limite de vagas: não precisa pedir.',
     seats_changed: 'As vagas mudaram enquanto isso. Confira os números e tente de novo.',
     seats_half_moved: 'Não deu para terminar nem para voltar atrás. Confira as vagas de cada ministério.',
     invalid_role: 'Papel inválido. Atualize a tela e tente de novo.',

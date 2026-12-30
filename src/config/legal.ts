@@ -8,7 +8,7 @@ export const CONTACT_EMAIL = 'oviatechsolutions@gmail.com';
  * Versão dos Termos e da Política aceita no app (letras, números, ponto, hífen; até 32).
  * Mudar aqui faz o app pedir o aceite de novo.
  */
-export const TERMS_VERSION = '2026-12-30';
+export const TERMS_VERSION = '2026-12-30.2';
 export const LEGAL_DATE = '30/12/2026';
 
 export const TRIAL_DAYS = 14;

@@ -36,6 +36,7 @@ import { AppTheme, applyTheme } from '../theme';
 import * as api from './db';
 import { loadBilling, renews, RENEWAL_WARNING, syncBilling, takeBillingReturn } from './billing';
 import { PlanSection } from './PlanSection';
+import { FullTeamNotice } from './SeatRequests';
 import { ChurchDashboard } from './ChurchDashboard';
 import { ChurchInviteScreen, ChurchInviteSheet, ChurchSection, titled } from './Churches';
 import { TERMS_VERSION } from '../config/legal';
@@ -1199,6 +1200,10 @@ function Cloud() {
               return ok;
             }}
           />
+        )}
+
+        {tab === 'musicians' && me.role === 'ADMIN' && (
+          <FullTeamNotice organizationId={org.id} teamSize={team.length} churchVersion={churchVersion} />
         )}
 
         {tab === 'musicians' && (

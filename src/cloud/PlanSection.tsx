@@ -4,6 +4,7 @@ import { money, PERIODS, PLANS, priceText, savingPercent, TRIAL_DAYS, type Perio
 import { fetchApiHealth } from '../services/musicSearchApi';
 import { PeriodPicker } from './PeriodPicker';
 import { titled } from './Churches';
+import { MoreSeats } from './SeatRequests';
 import { churchSubscriptionNotice, isAlive, loadBilling, openBilling, type BillingReturn, type BillingStatus, type PlanId } from './billing';
 
 const PLAN_INFO: Record<PlanId, (typeof PLANS)[number]> = { free: PLANS[0], up_to_25: PLANS[1], unlimited: PLANS[2] };
@@ -136,6 +137,9 @@ export const PlanSection: React.FC<{
   // Dentro de uma igreja as vagas vêm dela: aqui não se assina.
   const church = status.church;
   const fromChurch = status.limit_source === 'church' && Boolean(church);
+  // Igreja sem limite não tem o que pedir.
+  const canAsk = admin && Boolean(church) && church!.capacity !== null;
+  const askChurch = 'Para ter mais vagas, fale com quem responde pela igreja.';
   const stillCharged = church ? churchSubscriptionNotice(status) : null;
   const offers = admin && payments && status.enforced && !exempt && !church && (!alive || left || ending);
   const manage = admin && payments && Boolean(status.is_payer) && Boolean(sub);
@@ -186,7 +190,7 @@ export const PlanSection: React.FC<{
               : `Vagas fixas para este ministério: ${church.seats}.`}{' '}
             {church.used !== undefined && church.used < status.people &&
               `Vagas em uso aqui: ${church.used}; quem já usa vaga em outro ministério da igreja não conta de novo. `}
-            Para ter mais vagas, fale com quem responde pela igreja.
+            {!canAsk && askChurch}
           </p>
         )}
         {stillCharged && <p className="font-bold text-amber-700">{stillCharged}</p>}
@@ -217,6 +221,8 @@ export const PlanSection: React.FC<{
           </p>
         )}
       </div>
+
+      {canAsk && <MoreSeats key={churchVersion} organizationId={organizationId} fallback={<p className="text-xs text-slate-600">{askChurch}</p>} />}
 
       {offers && <PeriodPicker value={period} available={choices} onChange={setPeriod} />}
       {offers && (

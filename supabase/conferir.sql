@@ -308,5 +308,21 @@ union all select '36. a igreja vê os ministérios, só leitura (arquivo 002600)
     and not has_function_privilege('anon', p.oid, 'execute'))
   and exists (select 1 from pg_policies where schemaname = 'storage' and tablename = 'objects'
     and policyname = 'member_photos_objeto_igreja' and cmd = 'SELECT')
+union all select '37. pedido de mais vagas à igreja (arquivo 002700)',
+  exists (select 1 from pg_class c where c.oid = to_regclass('private.seat_requests') and c.relrowsecurity
+    and not has_table_privilege('anon', c.oid, 'select, insert, update, delete')
+    and not has_table_privilege('authenticated', c.oid, 'select, insert, update, delete'))
+  and exists (select 1 from pg_trigger where tgenabled = 'O' and tgname = 'organizations_pedido_de_vagas')
+  and (select count(*) = 6 and bool_and(p.prosecdef
+      and coalesce(p.proconfig, '{}') @> array['search_path=""']
+      and has_function_privilege('authenticated', p.oid, 'execute')
+      and not has_function_privilege('anon', p.oid, 'execute'))
+    from pg_proc p where p.pronamespace = 'public'::regnamespace
+    and p.proname in ('request_more_seats', 'organization_seat_request', 'cancel_seat_request', 'seat_requests',
+      'approve_seat_request', 'decline_seat_request'))
+  and exists (select 1 from pg_proc p where p.oid = to_regprocedure('private.drop_seat_request()') and p.prosecdef
+    and coalesce(p.proconfig, '{}') @> array['search_path=""']
+    and not has_function_privilege('anon', p.oid, 'execute')
+    and not has_function_privilege('authenticated', p.oid, 'execute'))
 ) as itens
 order by split_part(item, '.', 1)::int;

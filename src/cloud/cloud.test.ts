@@ -6,7 +6,7 @@ import { diffEvent, rehearsalChanged, setlistOrderChange } from './diff';
 import { planImport } from './importData';
 import type { User, WorshipEvent } from '../types';
 import { churchInviteLink, takeChurchInvite } from '../services/inviteCode';
-import { POOL, planMove, runChanges, undoChanges, type SeatChange } from './churchSeats';
+import { POOL, approvalText, maxGrant, planMove, runChanges, undoChanges, type SeatChange } from './churchSeats';
 
 const seed = JSON.parse(readFileSync(new URL('../../data/dados-iniciais.json', import.meta.url), 'utf8'));
 let n = 0;
@@ -149,4 +149,17 @@ test('link de convite da igreja: sai da barra de endereço e não mexe no resto'
   assert.deepEqual(takeChurchInvite(link), { code: 'ABCD2345EF67', clean: '/' });
   assert.deepEqual(takeChurchInvite('https://app.example.com/?eventId=1#igreja=ab-12'), { code: 'AB12', clean: '/?eventId=1' });
   assert.deepEqual(takeChurchInvite('https://app.example.com/?codigo=ABC#x'), { code: '', clean: '/?codigo=ABC#x' });
+});
+
+test('pedido de vagas: aprova no máximo o pedido e o que está livre', () => {
+  assert.equal(maxGrant(5, 8), 5);
+  assert.equal(maxGrant(5, 2), 2);
+  assert.equal(maxGrant(5, 0), 0);
+  assert.equal(maxGrant(5, null), 5);
+});
+
+test('aprovação diz com quantas vagas o ministério fica e avisa quando passa a poder menos', () => {
+  assert.match(approvalText('Teatro', { seats: 5, used: 2 }, 3, 6), /passa a ter 8 vagas fixas\.$/);
+  assert.match(approvalText('Teatro', { seats: null, used: 4 }, 1, 6), /passa a ter 5 vagas fixas[\s\S]*pode chegar a 10/);
+  assert.doesNotMatch(approvalText('Teatro', { seats: null, used: 4 }, 6, 6), /Atenção/);
 });

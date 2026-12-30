@@ -618,7 +618,8 @@ export const Requests: React.FC<{ church: api.Church; onChanged: () => void; onC
     });
   };
 
-  if (!requests.length && !error) return <p className="text-sm text-slate-500">Nenhum pedido esperando resposta.</p>;
+  if (!requests.length && !error)
+    return <p className="text-sm text-slate-500">Nenhum ministério pedindo para entrar.</p>;
   return (
     <div className="space-y-2">
       <p className="text-xs font-bold text-slate-700">Pedidos para entrar</p>

@@ -779,6 +779,46 @@ export const answerChurchRequest = (churchId: string, orgId: string, approve: bo
     }),
   );
 
+// ---------------------------------------------------------------- pedido de mais vagas (migração 002700)
+
+export interface SeatRequestStatus {
+  amount: number;
+  note: string | null;
+  status: 'PENDING' | 'APPROVED' | 'DECLINED';
+  granted: number | null;
+  created_at: string;
+}
+
+/** Pedido pendente, visto pela igreja. */
+export interface SeatRequest {
+  organization_id: string;
+  name: string;
+  amount: number;
+  note: string | null;
+  requested_by: string | null;
+  seats: number | null;
+  used: number;
+  created_at: string;
+}
+
+/** undefined: banco sem a migração. null: não há pedido. */
+export const organizationSeatRequest = (orgId: string) =>
+  optional<SeatRequestStatus | null>(db().rpc('organization_seat_request', { p_organization_id: orgId }));
+
+export const requestMoreSeats = (orgId: string, amount: number, note: string | null) =>
+  run(db().rpc('request_more_seats', { p_organization_id: orgId, p_amount: amount, p_note: note }));
+
+/** Cancela o pendente; depois da resposta, dispensa o aviso. */
+export const cancelSeatRequest = (orgId: string) => run(db().rpc('cancel_seat_request', { p_organization_id: orgId }));
+
+export const seatRequests = (churchId: string) =>
+  optional<SeatRequest[] | null>(db().rpc('seat_requests', { p_church_id: churchId }));
+
+export const approveSeatRequest = (orgId: string, seats: number) =>
+  run(db().rpc('approve_seat_request', { p_organization_id: orgId, p_seats: seats }));
+
+export const declineSeatRequest = (orgId: string) => run(db().rpc('decline_seat_request', { p_organization_id: orgId }));
+
 export const setMinistrySeats = (orgId: string, seats: number | null) =>
   run(db().rpc('set_ministry_seats', { p_organization_id: orgId, p_seats: seats }));
 

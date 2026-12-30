@@ -72,3 +72,25 @@ export async function runChanges(changes: SeatChange[], save: (id: string, seats
     throw failure;
   }
 }
+
+/**
+ * O que dizer antes de aprovar: com quantas vagas fixas o ministério fica e, se hoje ele divide as livres
+ * e passaria a poder usar menos do que pode agora, avisar.
+ */
+export function approvalText(
+  name: string,
+  ministry: { seats: number | null; used: number },
+  count: number,
+  available: number | null,
+) {
+  const total = Math.max(ministry.seats ?? 0, ministry.used) + count;
+  const today = available === null ? null : ministry.used + available;
+  const less = ministry.seats === null && today !== null && total < today;
+  return `Dar ${count} ${count === 1 ? 'vaga' : 'vagas'} a mais para ${name}?\n\nO ministério passa a ter ${total} ${total === 1 ? 'vaga fixa' : 'vagas fixas'}.${
+    less ? `\n\nAtenção: hoje ele divide as vagas livres e pode chegar a ${today}. Com o número fixo, ficará limitado a ${total}.` : ''
+  }`;
+}
+
+/** Quanto dá para aprovar de um pedido: o que foi pedido, limitado às vagas livres (null: sem limite). */
+export const maxGrant = (amount: number, available: number | null) =>
+  Math.max(0, available === null ? amount : Math.min(amount, available));
