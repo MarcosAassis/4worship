@@ -8,9 +8,7 @@ import {
   Clock,
   Plus,
   ChevronRight,
-  AlertTriangle,
   MapPin,
-  Pencil,
   CalendarOff,
   Sparkles,
   BellRing,
@@ -20,8 +18,7 @@ import { UnavailabilityEditor } from './UnavailabilityEditor';
 import { todayIso } from '../services/songUpdates';
 import { hasRepertoire, ministryType } from '../services/ministry';
 import { rehearsalLabel } from '../services/rehearsal';
-import { byPerson, personStatus, personStatuses } from '../services/roster';
-import { Avatar } from './Avatar';
+import { personStatus, personStatuses } from '../services/roster';
 
 interface DashboardOverviewProps {
   events: WorshipEvent[];
@@ -57,7 +54,6 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
   onOpenNewEvent,
   onOpenNewSong,
   onSuggest,
-  onOpenSettings,
   onSelectEvent,
   onNavigateToTab,
   onUpdateMusician,
@@ -88,23 +84,9 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
     .sort((a, b) => a.date.localeCompare(b.date))
     .slice(0, 4);
 
-  const countdown = (date: string) => {
-    const days = Math.round((Date.parse(date) - Date.parse(today)) / 86_400_000);
-    return days === 0 ? 'Hoje' : days === 1 ? 'Amanhã' : `Em ${days} dias`;
-  };
-
   const byDate = (a: WorshipEvent, b: WorshipEvent) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time);
 
   // Rascunho futuro também pede ação: a equipe só fica sabendo depois de publicar.
-  const attentionEvents = events
-    .filter(
-      (e) =>
-        e.status !== 'COMPLETED' &&
-        e.date >= today &&
-        (e.status === 'DRAFT' || personStatuses(e.members).some((status) => status !== 'CONFIRMED')),
-    )
-    .sort(byDate);
-
   const awaitingMe = events
     .filter((e) => {
       const mine = e.members.filter((m) => m.userId === currentUser.id);
@@ -138,13 +120,13 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
     return date.toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '');
   };
 
-  const mine = events
-    .filter((e) => e.status === 'PUBLISHED' && e.date >= today && e.members.some((m) => m.userId === currentUser.id))
-    .sort(byDate);
-  const next = mine[0];
-  const nextStatus = next && personStatus(next.members.filter((m) => m.userId === currentUser.id));
-  // A próxima já está em destaque: não repete na lista de respostas pendentes.
-  const otherPending = awaitingMe.filter((e) => e.id !== next?.id);
+  const teamPending = canManage
+    ? events
+        .filter((e) => e.status === 'PUBLISHED' && e.date >= today && personStatuses(e.members).includes('PENDING'))
+        .sort(byDate)
+    : [];
+  const waiting = awaitingMe.length ? awaitingMe : teamPending;
+  const scales = waiting.length === 1 ? '1 escala' : `${waiting.length} escalas`;
 
   const stats = [
     { tab: 'schedules' as const, icon: Calendar, value: events.length, label: events.length === 1 ? 'escala' : 'escalas', tone: 'text-indigo-600' },
@@ -155,64 +137,14 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
     { tab: 'schedules' as const, icon: CheckCircle2, value: `${confirmationRate}%`, label: 'confirmado', tone: 'text-emerald-600' },
   ];
 
-  const attention = (
-    <section className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
-      <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900">
-        <AlertTriangle className="h-4 w-4 text-amber-500" /> Precisa de atenção
-      </h3>
-      {attentionEvents.length === 0 ? (
-        <p className="mt-1 text-sm text-slate-500">Tudo em dia na equipe.</p>
-      ) : (
-        <div className="mt-3 space-y-2">
-          {attentionEvents.slice(0, 5).map((evt) => {
-            const note = situation(evt);
-            return (
-              <button
-                key={evt.id}
-                type="button"
-                onClick={() => onSelectEvent(evt)}
-                className="flex min-h-11 w-full items-center gap-3 rounded-xl border border-slate-100 px-3 py-2 text-left transition hover:border-amber-200 hover:bg-amber-50/40"
-              >
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-xs font-bold text-slate-800">{evt.title}</span>
-                  <span className={`block text-[11px] ${note.tone}`}>
-                    {formatDay(evt.date)} {formatMonth(evt.date)} · {note.text}
-                  </span>
-                </span>
-                <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
-              </button>
-            );
-          })}
-        </div>
-      )}
-    </section>
-  );
-
   return (
     <div className="mx-auto max-w-6xl space-y-4 md:space-y-6">
       <p className="text-sm font-bold text-slate-900">
         {greeting}, {firstName}
       </p>
 
-      <section aria-label="Ministério" className="rounded-2xl border border-slate-200/80 bg-white p-3 shadow-xs">
-        <div className="flex items-center gap-3">
-          <MinistryLogo org={activeOrg} size="lg" />
-          <div className="min-w-0 flex-1">
-            <h2 className="truncate text-lg font-extrabold tracking-tight text-slate-900">{activeOrg.name}</h2>
-            {activeOrg.churchName?.trim() && <p className="truncate text-xs text-slate-500">{activeOrg.churchName}</p>}
-          </div>
-          {canManage && onOpenSettings && (
-            <button
-              type="button"
-              onClick={onOpenSettings}
-              aria-label="Editar ministério"
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100"
-            >
-              <Pencil className="h-4 w-4" />
-            </button>
-          )}
-        </div>
-        <div className={`mt-2 grid border-t border-slate-100 pt-1 ${stats.length === 4 ? 'grid-cols-4' : 'grid-cols-3'}`}>
+      <section aria-label="Ministério" className="rounded-2xl border border-slate-200/80 bg-white p-2 shadow-xs">
+        <div className={`grid ${stats.length === 4 ? 'grid-cols-4' : 'grid-cols-3'}`}>
           {stats.map(({ tab, icon: Icon, value, label, tone }) => (
             <button
               key={label}
@@ -261,74 +193,19 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
         </div>
       )}
 
-      {next && (
-        <section aria-label="Minha próxima escala">
-          <h3 className="mb-2 text-sm font-bold text-slate-900">Minha próxima escala</h3>
-          <button
-            type="button"
-            onClick={() => onSelectEvent(next)}
-            className="w-full rounded-2xl border border-indigo-200 bg-white p-4 text-left shadow-xs transition hover:border-indigo-400"
-          >
-            <span className="flex items-center justify-between gap-2 text-xs text-slate-500">
-              <span>
-                {formatDay(next.date)} {formatMonth(next.date)} · {next.time}
-              </span>
-              <span className="font-bold text-indigo-700">{countdown(next.date)}</span>
-            </span>
-            <span className="mt-1 block truncate text-base font-extrabold text-slate-900">{next.title}</span>
-            <span className="mt-3 flex items-center justify-between gap-2">
-              <span className="flex -space-x-2">
-                {byPerson(next.members).slice(0, 5).map(([m]) => (
-                  <Avatar
-                    key={m.userId}
-                    user={musicians.find((u) => u.id === m.userId) ?? m.user}
-                    className="h-8 w-8 rounded-full border-2 border-white bg-indigo-100 text-[11px] font-bold text-indigo-700"
-                  />
-                ))}
-              </span>
-              <span
-                className={`text-xs font-bold ${
-                  nextStatus === 'CONFIRMED' ? 'text-emerald-700' : nextStatus === 'DECLINED' ? 'text-rose-700' : 'text-amber-700'
-                }`}
-              >
-                {nextStatus === 'CONFIRMED' ? '✓ Confirmado' : nextStatus === 'DECLINED' ? '✕ Você recusou' : '⏳ Toque para confirmar'}
-              </span>
-            </span>
-          </button>
-        </section>
+      {waiting.length > 0 && (
+        <button
+          type="button"
+          onClick={() => onSelectEvent(waiting[0])}
+          className="flex min-h-11 w-full items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-left text-xs font-bold text-amber-800"
+        >
+          <BellRing className="h-4 w-4 shrink-0" />
+          <span className="flex-1">
+            {awaitingMe.length ? `Falta você confirmar ${scales}` : `Falta confirmação em ${scales}`}
+          </span>
+          <ChevronRight className="h-4 w-4 shrink-0" />
+        </button>
       )}
-
-      {otherPending.length > 0 && (
-        <section aria-label="Falta você confirmar" className="rounded-2xl border border-indigo-200 bg-indigo-50 p-4">
-          <h3 className="mb-2 flex items-center gap-2 text-sm font-bold text-slate-900">
-            <BellRing className="h-4 w-4 text-indigo-600" /> Falta você confirmar
-          </h3>
-          <div className="space-y-2">
-            {otherPending.map((evt) => (
-              <button
-                key={evt.id}
-                type="button"
-                onClick={() => onSelectEvent(evt)}
-                className="flex min-h-11 w-full items-center gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-left transition hover:border-indigo-300"
-              >
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-bold text-slate-900">{evt.title}</span>
-                  <span className="block text-xs text-slate-500">
-                    {formatDay(evt.date)} {formatMonth(evt.date)} · {evt.time}
-                  </span>
-                </span>
-                <span className="inline-flex shrink-0 items-center text-xs font-bold text-indigo-700">
-                  Responder <ChevronRight className="h-3.5 w-3.5" />
-                </span>
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {extra}
-
-      {canManage && attention}
 
       <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
         <div className="mb-4 flex items-center justify-between">
@@ -389,7 +266,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
         </div>
       </section>
 
-      {!canManage && attention}
+      {extra}
 
       <section className="rounded-2xl border border-amber-200/80 bg-white p-5 shadow-xs">
         <div className="mb-3 flex items-start justify-between gap-3">
