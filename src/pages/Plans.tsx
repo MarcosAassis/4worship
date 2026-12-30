@@ -50,6 +50,7 @@ const TIER_GROUPS = [
 /** Ministérios separados x igreja: o que muda para quem assina. */
 const COMPARISON: [string, string, string][] = [
   ['Pessoa em dois ministérios', 'Ocupa uma vaga em cada um', 'Ocupa uma vaga só*'],
+  ['Vaga de quem administra', 'O administrador ocupa uma vaga no ministério', 'Responsável pela igreja não ocupa vaga, só se participar de um ministério'],
   ['Plano', 'Um para cada ministério', 'Um para a igreja inteira'],
   ['Vagas que sobram', 'Ficam paradas no ministério', 'Vão para quem precisa'],
   ['Visão geral', 'Cada grupo vê só o seu', 'Painel com todos os ministérios e suas vagas'],
