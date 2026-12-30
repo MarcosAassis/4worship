@@ -228,3 +228,19 @@ Para publicar: rodar a migração `20261228001300` no Supabase, conferir as 24 l
 
 1. Melhorar a forma de adicionar músicas à escala e ao repertório.
 2. Melhorar a tela de escala.
+
+## Ideia anotada: conector para IA (ChatGPT, Claude e outros)
+
+Ainda não aplicado. Fazer depois das fases de layout.
+
+A pessoa liga o 4worship à IA que já usa, por um conector no padrão MCP, faz login uma vez com a conta do 4worship e pede em português (ex.: "quem ainda não confirmou domingo?").
+
+Etapas:
+1. Só consultas: escalas, confirmações e repertório.
+2. Criar rascunhos, que a liderança revisa e publica no app. A IA nunca publica sozinha.
+3. Confirmar presença pela conversa.
+
+Cuidados:
+- Mesmas permissões do app (músico não vê rascunho; cada um só o próprio grupo), login autorizado sem entregar a senha e que possa ser cancelado.
+- O que a IA consulta vai para a empresa dela: avisar, atualizar a política de privacidade, deixar desligado por padrão e não expor telefone, e-mail nem motivo de ausência.
+- Conferir antes de construir as regras e os planos de cada IA. O servidor gratuito "dorme" e atrasa a primeira resposta.
