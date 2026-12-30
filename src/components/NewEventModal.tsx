@@ -188,7 +188,7 @@ export const NewEventModal: React.FC<NewEventModalProps> = ({
 
           {type === 'dance' && <PurposeField value={purpose} onChange={setPurpose} />}
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-3 [&>*]:min-w-0">
             <div>
               <label className="block font-bold text-slate-700 mb-1">Data *</label>
               <input
@@ -212,7 +212,7 @@ export const NewEventModal: React.FC<NewEventModalProps> = ({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-3 [&>*]:min-w-0">
             <div>
               <label className="block font-bold text-slate-700 mb-1">Horário Término</label>
               <input

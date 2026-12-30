@@ -16,7 +16,7 @@ import {
 import { WorshipEvent } from '../types';
 import { todayIso } from '../services/songUpdates';
 import { relativeDay, searchText } from '../services/songMedia';
-import { scaleShareText } from '../services/shareText';
+import { shareScale } from '../services/shareScale';
 import { MinistryKind } from './functionOptions';
 import { byPerson, personStatus, teamProgress } from '../services/roster';
 import { TeamProgress } from './TeamProgress';
@@ -91,20 +91,10 @@ export const SchedulesView: React.FC<SchedulesViewProps> = ({
     .sort((a, b) => (tab === 'next' ? when(a).localeCompare(when(b)) : when(b).localeCompare(when(a))));
 
   const handleShareWhatsApp = (evt: WorshipEvent) => {
-    const text = scaleShareText(type, evt);
-    
-    if (navigator.clipboard) {
-      navigator.clipboard.writeText(text);
+    if (shareScale(type, evt)) {
       setCopiedId(evt.id);
       setTimeout(() => setCopiedId(null), 2500);
     }
-
-    // Direct WhatsApp share on mobile / web
-    const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-    const url = isMobile 
-      ? `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`
-      : `https://web.whatsapp.com/send?text=${encodeURIComponent(text)}`;
-    window.open(url, '_blank');
   };
 
   // Helper to format date nicely

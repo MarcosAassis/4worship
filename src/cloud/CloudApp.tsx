@@ -893,6 +893,13 @@ function Cloud() {
     }
   };
 
+  const removeEvent = (id: string) => {
+    if (!confirm('Deseja realmente excluir esta escala?')) return;
+    void store.flushEvent(id).then(async () => {
+      if (await store.commit(() => api.deleteEvent(id))) showToast('Escala removida.');
+    });
+  };
+
   const unpublish = async (event: WorshipEvent) => {
     if (!confirm('Voltar para rascunho? Os links de confirmação param de funcionar até publicar de novo.')) return;
     await store.flushEvent(event.id);
@@ -1178,12 +1185,7 @@ function Cloud() {
             onSelectEvent={(evt) => setDetailId(evt.id)}
             onOpenNewEvent={() => setIsNewEventOpen(true)}
             onSuggest={canManage && upcomingDrafts.length ? () => setSuggesting(true) : undefined}
-            onDeleteEvent={(id) => {
-              if (!confirm('Deseja realmente excluir esta escala?')) return;
-              void store.flushEvent(id).then(async () => {
-                if (await store.commit(() => api.deleteEvent(id))) showToast('Escala removida.');
-              });
-            }}
+            onDeleteEvent={removeEvent}
           />
         )}
 
@@ -1295,6 +1297,7 @@ function Cloud() {
           }
           key={detail.id}
           event={detail}
+          onDelete={canManage ? removeEvent : undefined}
           allEvents={events}
           allUsers={team}
           allSongs={songs}

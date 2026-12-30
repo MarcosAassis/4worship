@@ -541,6 +541,7 @@ export default function App() {
               : undefined
           }
           event={selectedDetailEvent}
+          onDelete={canManage ? handleDeleteEvent : undefined}
           allEvents={orgEvents}
           allUsers={orgUsers}
           allSongs={orgSongs}

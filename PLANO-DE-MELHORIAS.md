@@ -258,3 +258,11 @@ Cuidados:
 - Primeiro as fases 2 a 6 do plano de layout; a API de painéis fica por último.
 - A ligação com a mesa de som fica de lado.
 - Depois do pedido de vagas: panorama de escalas. O conector para IA também fica para o final, junto com a API.
+
+## A fazer (pedido do dono, sem data)
+
+- Paleta de cores (roupa) na escala.
+- Histórico de alterações da escala.
+- Levar a escala para a agenda do celular (Google Agenda).
+- Comentários na escala.
+- Roteiro do culto.

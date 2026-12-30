@@ -8,12 +8,21 @@ import { Check,
   Clock, 
   MapPin, 
   ClipboardList,
+  Copy,
   Info,
+  Lock,
+  MoreHorizontal,
+  Pencil,
+  Share2,
+  Trash2,
+  Undo2,
+  UserRound,
+  UserX,
   Sparkles,
   Repeat
 } from 'lucide-react';
-import { WorshipEvent, User, Song, ScheduleMember } from '../types';
 import { formatDate } from '../services/dates';
+import { WorshipEvent, User, Song, ScheduleMember } from '../types';
 import { todayIso } from '../services/songUpdates';
 import { SetlistEditor } from './SetlistEditor';
 import { AddMembers } from './AddMembers';
@@ -22,11 +31,13 @@ import { AutoScheduleModal } from './AutoScheduleModal';
 import { canSuggestFor } from '../services/autoSchedule';
 import { usesSongs, isPresentation } from '../services/ministry';
 import { MinistryKind } from './functionOptions';
-import { PurposeField } from './PurposeField';
-import { RehearsalFields } from './RehearsalFields';
 import { rehearsalLabel } from '../services/rehearsal';
-import { byPerson, personStatus } from '../services/roster';
-import { TeamProgress } from './TeamProgress';
+import { byPerson, personStatus, teamProgress } from '../services/roster';
+import { shareScale } from '../services/shareScale';
+import { EventEditForm } from './EventEditForm';
+import { PresenceAnswer } from './PresenceAnswer';
+import { Sheet } from './Sheet';
+import { SummaryCard } from './SummaryCard';
 
 interface ScheduleDetailModalProps {
   event: WorshipEvent;
@@ -47,6 +58,8 @@ interface ScheduleDetailModalProps {
   onUnpublish?: () => void;
   /** Abre o formulário de nova escala preenchido com esta. */
   onDuplicate?: (event: WorshipEvent) => void;
+  /** Excluir a escala; quem chama pede a confirmação. */
+  onDelete?: (eventId: string) => void;
   /** Data de hoje no fuso da igreja: publicar antes dela não é possível. */
   today?: string;
   /** Culto já começado: o músico não responde mais. */
@@ -60,6 +73,9 @@ interface ScheduleDetailModalProps {
   /** Falso na nuvem sem a migração 001600: os campos do ensaio somem. */
   rehearsal?: boolean;
 }
+
+const headerButton =
+  'flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 shadow-xs hover:bg-slate-100 touch-manipulation active:scale-95';
 
 export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
   event,
@@ -76,6 +92,7 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
   memberExtras,
   onUnpublish,
   onDuplicate,
+  onDelete,
   today,
   started = false,
   timeZone,
@@ -92,18 +109,39 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
   const songsHere = usesSongs(type, currentEvent);
   // A aba some se a finalidade mudar com ela aberta.
   const tab = activeTab === 'setlist' && !songsHere ? 'summary' : activeTab;
-  // Data passada em escala publicada não é gravada (o banco recusa).
-  const [refusedDate, setRefusedDate] = useState<string | null>(null);
-  const [declining, setDeclining] = useState<string | null>(null);
-  const [reason, setReason] = useState('');
-
+  const [dialog, setDialog] = useState<'menu' | 'edit' | 'presence' | null>(null);
+  const [notesOpen, setNotesOpen] = useState(false);
   const [suggesting, setSuggesting] = useState(false);
   // Sugestão só para rascunho que ainda não começou.
   const canSuggest = !readOnly && canSuggestFor(currentEvent, timeZone);
-  // Quem só consulta responde a própria presença no rodapé, sempre à vista.
-  const myLines = readOnly ? currentEvent.members.filter((m) => m.userId === currentUserId) : [];
   const canPublish = !readOnly && !past && currentEvent.status === 'DRAFT';
   const leaderLabel = isPresentation(type, currentEvent) ? 'Líder da apresentação' : 'Líder do culto';
+
+  // A própria pessoa na equipe, liderando ou não.
+  const myLines = currentEvent.members.filter((m) => m.userId === currentUserId);
+  const myStatus = myLines.length ? personStatus(myLines) : null;
+  const changed = myLines.filter((m) => m.previousInstrument && m.status === 'PENDING');
+  const mine = myStatus && {
+    id: myLines[0].id,
+    roles: myLines.map((m) => m.instrument).join(', '),
+    ...{
+      CONFIRMED: { text: 'Confirmada', tone: 'bg-emerald-50 text-emerald-700' },
+      PENDING: { text: 'Aguardando sua resposta', tone: 'bg-amber-50 text-amber-800' },
+      DECLINED: { text: 'Você avisou que não pode', tone: 'bg-rose-50 text-rose-700' },
+    }[myStatus],
+    changed: changed.length
+      ? `Sua função mudou: ${changed.map((m) => `${m.previousInstrument} → ${m.instrument}`).join(', ')}. Confirme de novo.`
+      : '',
+    canAnswer: Boolean(onRespond) && !started,
+  };
+  const MineIcon = myStatus === 'CONFIRMED' ? Check : myStatus === 'DECLINED' ? X : Clock;
+  // Quem só consulta e ainda não respondeu tem os botões sempre à vista, no rodapé.
+  const footerAnswer = readOnly && myStatus === 'PENDING' && Boolean(mine?.canAnswer);
+  const progress = teamProgress(currentEvent.members);
+  const absencesOpen = started && currentEvent.status !== 'DRAFT';
+  const absences = byPerson(currentEvent.members).filter((lines) =>
+    lines.some((m) => m.noShowAt && m.status !== 'DECLINED'),
+  ).length;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-900/60 backdrop-blur-xs overflow-y-auto">
@@ -139,17 +177,24 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
             </div>
           </div>
 
-          <button
-            onClick={onClose}
-            aria-label="Fechar"
-            className="p-2 rounded-xl bg-white hover:bg-slate-100 text-slate-400 hover:text-slate-700 border border-slate-200 shadow-xs transition touch-manipulation active:scale-95 ml-3"
-          >
-            <X className="w-4 h-4" />
-          </button>
+          <div className="ml-2 flex shrink-0 gap-1.5">
+            <button
+              type="button"
+              aria-label="Opções da escala"
+              aria-haspopup="dialog"
+              onClick={() => setDialog('menu')}
+              className={headerButton}
+            >
+              <MoreHorizontal className="h-4 w-4" />
+            </button>
+            <button type="button" onClick={onClose} aria-label="Fechar" className={headerButton}>
+              <X className="h-4 w-4" />
+            </button>
+          </div>
         </div>
 
-        {/* Modal Subnav Tabs & Quick Actions */}
-        <div className="bg-white px-4 sm:px-6 py-2 border-b border-slate-200 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 flex-shrink-0">
+        {/* Abas */}
+        <div className="flex-shrink-0 border-b border-slate-200 bg-white px-4 py-2 sm:px-6">
           <div className="flex gap-1 overflow-x-auto scrollbar-none py-0.5">
             {(
               [
@@ -163,7 +208,7 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
                 type="button"
                 aria-pressed={tab === id}
                 onClick={() => setActiveTab(id)}
-                className={`flex min-h-10 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3 text-xs font-bold transition touch-manipulation sm:flex-none ${
+                className={`flex min-h-10 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-2 text-xs sm:px-3 font-bold transition touch-manipulation sm:flex-none ${
                   tab === id
                     ? 'bg-indigo-600 text-white shadow-xs'
                     : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
@@ -175,24 +220,6 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
             ))}
           </div>
 
-          {!readOnly && (onDuplicate || (onUnpublish && currentEvent.status !== 'DRAFT')) && (
-            <div className="flex flex-wrap items-center gap-2 justify-end">
-              {onUnpublish && currentEvent.status !== 'DRAFT' && (
-                <button onClick={onUnpublish} className="text-xs font-semibold text-slate-600 underline">
-                  Voltar para rascunho
-                </button>
-              )}
-              {onDuplicate && (
-                <button
-                  type="button"
-                  onClick={() => onDuplicate(currentEvent)}
-                  className="rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
-                >
-                  Duplicar
-                </button>
-              )}
-            </div>
-          )}
         </div>
 
         {/* Modal Body Content */}
@@ -250,171 +277,73 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
             />
           )}
 
-          {/* Aba de abertura: resumo para todos; quem lidera também edita aqui. */}
+          {/* Aba de abertura: só leitura, para todos. */}
           {tab === 'summary' && (
-            <div className="space-y-4">
-              <TeamProgress members={currentEvent.members} />
-              {topSlot}
-              {readOnly ? (
-                <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  {(
-                    [
-                      [Calendar, 'Data', `${formatDate(currentEvent.date)} às ${currentEvent.time}${currentEvent.endTime ? ` até ${currentEvent.endTime}` : ''}`],
-                      [MapPin, 'Local', currentEvent.location],
-                      [Users, leaderLabel, currentEvent.leaderName],
-                      [Repeat, 'Ensaio', rehearsalLabel(currentEvent)],
-                      [Info, 'Observações', currentEvent.generalNotes],
-                    ] as const
-                  )
-                    .filter(([, , value]) => value)
-                    .map(([Icon, label, value]) => (
-                      <div
-                        key={label}
-                        className={`flex gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 ${label === 'Observações' ? 'sm:col-span-2' : ''}`}
-                      >
-                        <Icon className="mt-0.5 h-4 w-4 shrink-0 text-indigo-600" />
-                        <div className="min-w-0">
-                          <dt className="text-[11px] font-bold uppercase tracking-wider text-slate-500">{label}</dt>
-                          <dd className="whitespace-pre-line break-words text-sm text-slate-900">{value}</dd>
-                        </div>
-                      </div>
-                    ))}
-                </dl>
-              ) : (
-            <fieldset className="space-y-4">
-              {type === 'dance' && (
-                <div className="space-y-2">
-                  <PurposeField
-                    value={currentEvent.purpose}
-                    onChange={(purpose) => {
-                      const count = currentEvent.setlist.length;
-                      if (
-                        purpose === 'service' &&
-                        count &&
-                        !confirm(
-                          `Esta apresentação tem ${count} ${count === 1 ? 'música' : 'músicas'}. Como Culto, ${count === 1 ? 'ela fica guardada' : 'elas ficam guardadas'}, mas não ${count === 1 ? 'aparece' : 'aparecem'} na escala nem no convite. Nada é apagado: volte para Apresentação para ver de novo. Continuar?`,
-                        )
-                      ) {
-                        return;
-                      }
-                      onSaveEvent({ ...currentEvent, purpose });
-                    }}
-                  />
-                  {!songsHere && currentEvent.setlist.length > 0 && (
-                    <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-2 text-xs font-semibold text-amber-800">
-                      {currentEvent.setlist.length === 1 ? '1 música guardada' : `${currentEvent.setlist.length} músicas guardadas`}: aparece
-                      {currentEvent.setlist.length === 1 ? '' : 'm'} quando a escala voltar a ser Apresentação.
-                    </p>
-                  )}
-                </div>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {mine && (
+                <SummaryCard
+                  icon={MineIcon}
+                  title="Minha presença"
+                  tone={mine.tone}
+                  onClick={mine.canAnswer ? () => setDialog('presence') : undefined}
+                  wide
+                >
+                  <span className="font-semibold">{mine.text}</span> · {mine.roles}
+                  {mine.changed && <span className="mt-1 block font-semibold text-amber-800">{mine.changed}</span>}
+                  {started && <span className="block">Já começou: {readOnly ? 'fale com a liderança para mudar.' : 'ajuste na aba Equipe.'}</span>}
+                </SummaryCard>
               )}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Título do Evento</label>
-                  <input
-                    type="text"
-                    value={currentEvent.title}
-                    onChange={(e) => {
-                      const upd = { ...currentEvent, title: e.target.value };
-                      onSaveEvent(upd);
-                    }}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-indigo-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">{leaderLabel}</label>
-                  <select
-                    aria-label={leaderLabel}
-                    value={currentEvent.leaderId}
-                    onChange={(e) => {
-                      const leader = allUsers.find((u) => u.id === e.target.value);
-                      onSaveEvent({ ...currentEvent, leaderId: leader?.id ?? '', leaderName: leader?.name ?? '' });
-                    }}
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900"
-                  >
-                    <option value="">Sem líder</option>
-                    {allUsers
-                      .filter((u) => !u.removedAt || u.id === currentEvent.leaderId)
-                      .map((u) => (
-                        <option key={u.id} value={u.id}>
-                          {u.name}
-                        </option>
-                      ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Local</label>
-                  <input
-                    type="text"
-                    value={currentEvent.location}
-                    onChange={(e) => {
-                      const upd = { ...currentEvent, location: e.target.value };
-                      onSaveEvent(upd);
-                    }}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-indigo-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Data</label>
-                  <input
-                    type="date"
-                    value={refusedDate ?? currentEvent.date}
-                    onChange={(e) => {
-                      const date = e.target.value;
-                      const refused = Boolean(today && currentEvent.status === 'PUBLISHED' && date && date < today);
-                      setRefusedDate(refused ? date : null);
-                      if (!refused) onSaveEvent({ ...currentEvent, date });
-                    }}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-indigo-500"
-                  />
-                  {refusedDate && (
-                    <p role="alert" className="mt-1 text-[11px] font-semibold text-rose-700">
-                      Escala publicada não aceita data passada. A data não foi alterada.
-                    </p>
-                  )}
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Horário de Início</label>
-                  <input
-                    type="time"
-                    value={currentEvent.time}
-                    onChange={(e) => {
-                      const upd = { ...currentEvent, time: e.target.value };
-                      onSaveEvent(upd);
-                    }}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-indigo-500"
-                  />
-                </div>
-              </div>
-
-              {rehearsal && (
-                <RehearsalFields
-                  value={currentEvent}
-                  eventDate={currentEvent.date}
-                  onChange={(patch) => onSaveEvent({ ...currentEvent, ...patch })}
-                />
+              {currentEvent.generalNotes?.trim() && (
+                <SummaryCard icon={Info} title="Observações" expanded={notesOpen} onClick={() => setNotesOpen(!notesOpen)} wide>
+                  <span className={notesOpen ? 'block whitespace-pre-line' : 'line-clamp-1'}>{currentEvent.generalNotes}</span>
+                </SummaryCard>
               )}
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Observações Gerais da Equipe ({type === 'music' ? 'Passagem de som' : 'Chegada'}, vestimenta, avisos)
-                </label>
-                <textarea
-                  rows={4}
-                  value={currentEvent.generalNotes || ''}
-                  onChange={(e) => {
-                    const upd = { ...currentEvent, generalNotes: e.target.value };
-                    onSaveEvent(upd);
-                  }}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-indigo-500"
-                  placeholder={`Ex: ${type === 'music' ? 'Passagem de som' : 'Chegada'} às 17h30. Vestimenta: Preto ou azul escuro...`}
-                />
-              </div>
-            </fieldset>
+              {rehearsalLabel(currentEvent) && (
+                <SummaryCard icon={Repeat} title="Ensaio">
+                  {rehearsalLabel(currentEvent)}
+                </SummaryCard>
               )}
+              {currentEvent.location?.trim() && (
+                <SummaryCard icon={MapPin} title="Local">
+                  {currentEvent.location}
+                </SummaryCard>
+              )}
+              {currentEvent.leaderName && (
+                <SummaryCard icon={UserRound} title={leaderLabel}>
+                  {currentEvent.leaderName}
+                </SummaryCard>
+              )}
+              <SummaryCard icon={Users} title="Equipe" onClick={() => setActiveTab('members')}>
+                {progress.text}
+                {progress.declined > 0 && (
+                  <span className="font-semibold text-rose-700">
+                    {' '}· {progress.declined} {progress.declined === 1 ? 'recusa' : 'recusas'}
+                  </span>
+                )}
+                {progress.total > 0 && (
+                  <span aria-hidden className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
+                    <span className="block h-full rounded-full bg-emerald-500" style={{ width: `${(progress.confirmed / progress.total) * 100}%` }} />
+                  </span>
+                )}
+              </SummaryCard>
+              {!readOnly && memberExtras && (
+                <SummaryCard
+                  icon={absencesOpen ? UserX : Lock}
+                  title="Faltas"
+                  tone={absencesOpen ? 'bg-rose-50 text-rose-700' : 'bg-slate-100 text-slate-500'}
+                  disabled={!absencesOpen}
+                  onClick={() => setActiveTab('members')}
+                >
+                  {!absencesOpen
+                    ? currentEvent.status === 'DRAFT'
+                      ? 'Disponível depois de publicar e o culto começar.'
+                      : 'Libera quando o culto começar.'
+                    : absences
+                      ? `${absences} ${absences === 1 ? 'falta registrada' : 'faltas registradas'}`
+                      : 'Registrar quem faltou sem avisar.'}
+                </SummaryCard>
+              )}
+              {topSlot && <div className="min-w-0 sm:col-span-2">{topSlot}</div>}
             </div>
           )}
 
@@ -422,88 +351,28 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
 
         {/* Rodapé fixo: a ação principal (publicar ou responder) */}
         <div className="flex-shrink-0 space-y-2 border-t border-slate-200 bg-slate-50 px-4 py-3 sm:px-6">
-          {byPerson(myLines).map((lines) => {
-            const mine = lines[0];
-            const status = personStatus(lines);
-            const changed = lines.filter((m) => m.previousInstrument && m.status === 'PENDING');
-            const StatusIcon = status === 'CONFIRMED' ? Check : status === 'DECLINED' ? X : Clock;
-            return (
-              <div key={mine.id} className="space-y-2 text-xs">
-                <p className="flex items-start gap-1.5 font-bold text-slate-900">
-                  <StatusIcon className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                  <span className="min-w-0 break-words">
-                    Sua escala: {lines.map((m) => m.instrument).join(', ')} ·{' '}
-                    {status === 'CONFIRMED' ? 'presença confirmada' : status === 'DECLINED' ? 'você avisou que não pode' : 'aguardando sua resposta'}
-                  </span>
+          {footerAnswer && mine && (
+            <div className="space-y-2 text-xs">
+              {mine.changed && (
+                <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-2 font-semibold text-amber-800">
+                  {mine.changed}
                 </p>
-                {changed.length > 0 && (
-                  <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-2 font-semibold text-amber-800">
-                    Sua função mudou: {changed.map((m) => `${m.previousInstrument} → ${m.instrument}`).join(', ')}. Confirme de novo.
-                  </p>
-                )}
-                {started ? (
-                  <p className="text-slate-600">
-                    {isPresentation(type, currentEvent) ? 'A apresentação' : 'O culto'} já começou: a resposta não pode mais ser alterada. Se precisar, fale com a liderança.
-                  </p>
-                ) : declining === mine.id ? (
-                  <div className="space-y-2">
-                    <textarea
-                      rows={2}
-                      maxLength={500}
-                      aria-label="Justificativa"
-                      placeholder="Por que não pode?"
-                      value={reason}
-                      onChange={(e) => setReason(e.target.value)}
-                      className="w-full rounded-lg border border-slate-200 bg-white p-2 text-slate-900"
-                    />
-                    <div className="flex gap-2 justify-end">
-                      <button onClick={() => setDeclining(null)} className="px-3 py-2 font-semibold text-slate-600">
-                        Cancelar
-                      </button>
-                      <button
-                        disabled={!reason.trim()}
-                        onClick={() => {
-                          onRespond?.(mine.id, 'DECLINED', reason.trim());
-                          setDeclining(null);
-                        }}
-                        className="rounded-lg bg-rose-600 px-3 py-2 font-bold text-white disabled:opacity-40"
-                      >
-                        Enviar recusa
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="flex gap-2">
-                    <button
-                      onClick={() => onRespond?.(mine.id, 'CONFIRMED')}
-                      className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2 font-bold text-white"
-                    >
-                      <Check className="h-4 w-4" />
-                      Confirmar presença
-                    </button>
-                    <button
-                      onClick={() => {
-                        setReason('');
-                        setDeclining(mine.id);
-                      }}
-                      className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-white px-3 py-2 font-bold text-rose-700"
-                    >
-                      <X className="h-4 w-4" />
-                      Não posso
-                    </button>
-                  </div>
-                )}
-              </div>
-            );
-          })}
+              )}
+              <p className="flex items-start gap-1.5 font-bold text-slate-900">
+                <MineIcon className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                <span className="min-w-0 break-words">Sua escala: {mine.roles} · aguardando sua resposta</span>
+              </p>
+              <PresenceAnswer key={mine.id} onRespond={(status, reason) => onRespond?.(mine.id, status, reason)} />
+            </div>
+          )}
 
-          {!readOnly && past && <p className="text-xs font-semibold text-slate-500">Data passada: não dá para publicar.</p>}
+          {!readOnly && past && currentEvent.status === 'DRAFT' && <p className="text-xs font-semibold text-slate-500">Data passada: não dá para publicar.</p>}
 
-          {myLines.length === 0 && (
+          {!footerAnswer && (
             <div className="flex gap-2 sm:justify-end">
               <button
                 onClick={onClose}
-                className={`min-h-11 flex-1 rounded-xl px-5 text-xs font-bold transition touch-manipulation active:scale-95 sm:flex-none ${
+                className={`min-h-11 flex-1 rounded-xl px-3 text-xs sm:px-5 font-bold transition touch-manipulation active:scale-95 sm:flex-none ${
                   canPublish
                     ? 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
                     : 'bg-indigo-600 text-white shadow-sm hover:bg-indigo-700'
@@ -514,7 +383,7 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
               {canPublish && (
                 <button
                   onClick={() => onPublish(currentEvent)}
-                  className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-5 text-xs font-bold text-white shadow-xs transition touch-manipulation hover:bg-emerald-700 active:scale-95 sm:flex-none"
+                  className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 text-xs sm:px-5 font-bold text-white shadow-xs transition touch-manipulation hover:bg-emerald-700 active:scale-95 sm:flex-none"
                 >
                   <Send className="h-3.5 w-3.5" />
                   Publicar escala
@@ -525,6 +394,77 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
         </div>
 
       </div>
+      {dialog === 'menu' && (
+        <Sheet label="Opções da escala" title="Opções da escala" onClose={() => setDialog(null)}>
+          <div className="safe-area-pb min-h-0 overflow-y-auto p-2">
+            {(
+              [
+                [Share2, 'Compartilhar no WhatsApp', () => shareScale(type, currentEvent)],
+                !readOnly && [Pencil, 'Editar', () => setDialog('edit')],
+                !readOnly && onDuplicate && [Copy, 'Duplicar', () => onDuplicate(currentEvent)],
+                !readOnly && onUnpublish && currentEvent.status !== 'DRAFT' && [Undo2, 'Voltar para rascunho', onUnpublish],
+                !readOnly && onDelete && [Trash2, 'Excluir', () => onDelete(currentEvent.id)],
+              ] as const
+            ).map(
+              (option) =>
+                option && (
+                  <button
+                    key={option[1]}
+                    type="button"
+                    onClick={() => {
+                      setDialog(null);
+                      option[2]();
+                    }}
+                    className={`flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold hover:bg-slate-100 ${
+                      option[1] === 'Excluir' ? 'text-rose-700' : 'text-slate-800'
+                    }`}
+                  >
+                    {React.createElement(option[0], { className: 'h-4 w-4 shrink-0' })}
+                    {option[1]}
+                  </button>
+                ),
+            )}
+          </div>
+        </Sheet>
+      )}
+      {dialog === 'edit' && !readOnly && (
+        <Sheet full label="Editar escala" title="Editar escala" onClose={() => setDialog(null)}>
+          <div className="min-h-0 flex-1 overflow-y-auto p-4">
+            <EventEditForm
+              event={currentEvent}
+              users={allUsers}
+              today={today}
+              rehearsal={rehearsal}
+              onSave={onSaveEvent}
+            />
+          </div>
+          <div className="safe-area-pb shrink-0 space-y-1.5 border-t border-slate-200 bg-slate-50 px-4 pt-3 pb-3">
+            <p className="text-center text-[11px] text-slate-500">As mudanças são salvas sozinhas.</p>
+            <button
+              type="button"
+              onClick={() => setDialog(null)}
+              className="min-h-11 w-full rounded-xl bg-indigo-600 text-xs font-bold text-white hover:bg-indigo-700"
+            >
+              Concluir edição
+            </button>
+          </div>
+        </Sheet>
+      )}
+      {dialog === 'presence' && mine?.canAnswer && (
+        <Sheet label="Minha presença" title="Minha presença" onClose={() => setDialog(null)}>
+          <div className="safe-area-pb min-h-0 space-y-3 overflow-y-auto p-4">
+            <p className="text-xs text-slate-700">
+              <span className="font-bold">{mine.text}</span> · {mine.roles}
+            </p>
+            <PresenceAnswer
+              onRespond={(status, reason) => {
+                onRespond?.(mine.id, status, reason);
+                setDialog(null);
+              }}
+            />
+          </div>
+        </Sheet>
+      )}
       {suggesting && canSuggest && (
         <AutoScheduleModal
           targets={[currentEvent]}

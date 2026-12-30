@@ -1,3 +1,4 @@
+import { SummaryCard } from '../components/SummaryCard';
 import React, { useState } from 'react';
 import { ArrowLeftRight } from 'lucide-react';
 import type { Substitution, SubstitutionStatus, User, WorshipEvent } from '../types';
@@ -176,9 +177,9 @@ export const SubstitutionRequest: React.FC<{
 
   if (!open) {
     return (
-      <button onClick={() => setOpen(true)} className="w-full rounded-lg border border-indigo-200 bg-white px-3 py-2 text-xs font-bold text-indigo-700">
-        Pedir substituição
-      </button>
+      <SummaryCard icon={ArrowLeftRight} title="Pedir substituição" onClick={() => setOpen(true)}>
+        A liderança escolhe quem entra.
+      </SummaryCard>
     );
   }
   return (
