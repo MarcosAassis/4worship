@@ -47,15 +47,26 @@ const TIER_GROUPS = [
   { title: 'Igreja', hint: 'Vagas divididas entre os ministérios; a mesma conta usa uma vaga só.', tiers: CHURCH_TIERS },
 ];
 
-/** Ministérios separados x igreja: o que muda para quem assina. */
-const COMPARISON: [string, string, string][] = [
-  ['Pessoa em dois ministérios', 'Ocupa uma vaga em cada um', 'Ocupa uma vaga só*'],
-  ['Vaga de quem administra', 'O administrador ocupa uma vaga no ministério', 'Responsável pela igreja não ocupa vaga, só se participar de um ministério'],
-  ['Plano', 'Um para cada ministério', 'Um para a igreja inteira'],
-  ['Vagas que sobram', 'Ficam paradas no ministério', 'Vão para quem precisa'],
-  ['Visão geral', 'Cada grupo vê só o seu', 'Painel com todos os ministérios e suas vagas'],
-  ['Quem cuida', 'Administrador de cada ministério', 'Responsáveis da igreja, mesmo sem estar em um ministério'],
+/** O que cada tipo de plano tem: [recurso, plano individual, plano igreja]. */
+const COMPARISON: [string, boolean, boolean][] = [
+  ['Escalas, equipe e repertório', true, true],
+  ['Painel com a visão da igreja', false, true],
+  ['Dividir e mover vagas entre ministérios', false, true],
+  ['Pessoa em dois ministérios usa uma vaga só*', false, true],
+  ['Responsável não ocupa vaga, se não participar de um ministério', false, true],
+  ['Responsáveis em três níveis de acesso', false, true],
+  ['Um plano só para todos os ministérios', false, true],
 ];
+
+const Mark: React.FC<{ has: boolean }> = ({ has }) => (
+  <span
+    role="img"
+    aria-label={has ? 'Tem' : 'Não tem'}
+    className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-sm font-black ${has ? 'bg-teal-600 text-white' : 'bg-slate-100 text-slate-400'}`}
+  >
+    {has ? '✓' : '✕'}
+  </span>
+);
 
 /** null enquanto o servidor não responde: aí a página não afirma nem uma coisa nem outra. */
 function usePayments() {
@@ -117,23 +128,24 @@ export const Plans: React.FC = () => {
       ))}
       <div className="space-y-3 rounded-2xl border border-teal-200 bg-teal-50 p-4">
         <h3 className="text-sm font-bold text-teal-900">Por que assinar pela igreja?</h3>
-        <ul className="space-y-2">
-          {COMPARISON.map(([topic, apart, church]) => (
-            <li key={topic} className="rounded-xl bg-white p-3">
-              <p className="text-xs font-bold text-slate-900">{topic}</p>
-              <div className="mt-1.5 grid grid-cols-2 gap-2 text-xs">
-                <p className="text-slate-500">
-                  <span className="block text-[10px] font-bold uppercase tracking-wider">Separados</span>
-                  {apart}
-                </p>
-                <p className="font-semibold text-teal-800">
-                  <span className="block text-[10px] font-bold uppercase tracking-wider">Igreja</span>
-                  {church}
-                </p>
-              </div>
-            </li>
-          ))}
-        </ul>
+        <table className="w-full overflow-hidden rounded-xl bg-white text-xs">
+          <thead>
+            <tr className="border-b border-slate-200 text-[11px] font-bold text-slate-900">
+              <th scope="col" className="p-2.5 text-left">O que tem</th>
+              <th scope="col" className="w-20 p-2 text-center">Plano individual</th>
+              <th scope="col" className="w-20 bg-teal-100 p-2 text-center text-teal-900">Plano igreja</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {COMPARISON.map(([feature, single, church]) => (
+              <tr key={feature}>
+                <th scope="row" className="p-2.5 text-left font-semibold text-slate-700">{feature}</th>
+                <td className="p-2 text-center"><Mark has={single} /></td>
+                <td className="bg-teal-50 p-2 text-center"><Mark has={church} /></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
         <div className="rounded-xl bg-white p-3 text-xs text-slate-600">
           <p className="font-bold text-slate-900">Exemplo por mês</p>
           <p className="mt-1">Louvor com 20 pessoas, mídia com 12 e teatro com 10, sendo que 8 participam de dois grupos.</p>
