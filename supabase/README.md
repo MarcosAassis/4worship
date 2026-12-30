@@ -384,3 +384,8 @@ npx tsx --test supabase/tests/servidor.test.ts
 npx tsx --test supabase/tests/pagamento.test.ts
 npx supabase stop
 ```
+
+### Vagas sob medida (arquivo 002400)
+
+Para dar a uma igreja um número próprio de vagas: `select private.set_church_seats(id, 40) from public.churches where name = 'NOME';`.
+Para voltar ao plano ou à isenção, use `null` no lugar do número.
