@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { InstrumentType, ScheduleMember, User, WorshipEvent } from '../types';
 import { panorama, periodRange, sortPeople } from './panorama';
-import { datesBetween, groupDates, MAX_PERIOD_DAYS, changeFunction, changeWarnings, applyChoices, confirmationCount, currentChoices, heldKey, defaultInstrument, servingSummary, unavailability, byPerson, personStatus, visibleEvents } from './roster';
+import { datesBetween, groupDates, MAX_PERIOD_DAYS, changeFunction, changeWarnings, applyChoices, confirmationCount, currentChoices, heldKey, defaultInstrument, servingSummary, unavailability, byPerson, personStatus, visibleEvents, teamProgress } from './roster';
 
 const user = (id: string, extra: Partial<User> = {}): User => ({
   id, name: id, email: '', phone: '', role: 'MUSICIAN', organizationId: 'o', instruments: ['Violão'],
@@ -196,4 +196,12 @@ test('panorama: sem rascunho, uma resposta por pessoa, faltas e quem não foi es
   );
   assert.deepEqual(sortPeople(result.people, 'least').map((p) => p.user.id), ['c', 'b', 'a']);
   assert.deepEqual(sortPeople(result.people, 'declined').map((p) => p.user.id), ['b', 'a', 'c']);
+});
+
+test('progresso da equipe conta pessoas, não funções', () => {
+  const line = (userId: string, status: string) => ({ id: userId + status, userId, status, instrument: 'Violão' }) as never;
+  const members = [line('a', 'CONFIRMED'), line('a', 'CONFIRMED'), line('b', 'PENDING'), line('c', 'DECLINED')];
+  assert.deepEqual(teamProgress(members), { total: 3, confirmed: 1, declined: 1, pending: 1, text: '1 de 3 confirmados' });
+  assert.equal(teamProgress([line('a', 'CONFIRMED')]).text, '1 de 1 confirmado');
+  assert.equal(teamProgress([]).text, 'Sem equipe');
 });

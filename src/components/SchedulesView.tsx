@@ -3,12 +3,12 @@ import React, { useContext, useState } from 'react';
 import {
   Calendar,
   Clock,
-  MapPin,
   Plus,
-  CheckCircle2,
+  Check,
+  X,
+  Rows3,
   Share2,
   Trash2,
-  Music,
   Sparkles,
   Search,
   Copy,
@@ -17,10 +17,18 @@ import { WorshipEvent } from '../types';
 import { todayIso } from '../services/songUpdates';
 import { relativeDay, searchText } from '../services/songMedia';
 import { scaleShareText } from '../services/shareText';
-import { usesSongs } from '../services/ministry';
 import { MinistryKind } from './functionOptions';
-import { rehearsalLabel } from '../services/rehearsal';
-import { byPerson, personStatus } from '../services/roster';
+import { byPerson, personStatus, teamProgress } from '../services/roster';
+import { TeamProgress } from './TeamProgress';
+
+const COMPACT_KEY = '4worship_escalas_compacta';
+const savedCompact = () => {
+  try {
+    return localStorage.getItem(COMPACT_KEY) === '1';
+  } catch {
+    return false;
+  }
+};
 
 interface SchedulesViewProps {
   events: WorshipEvent[];
@@ -53,6 +61,15 @@ export const SchedulesView: React.FC<SchedulesViewProps> = ({
   const filter = readOnly && chosen === 'DRAFT' ? 'ALL' : chosen;
   const [searchQuery, setSearchQuery] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [compact, setCompact] = useState(savedCompact);
+  const toggleCompact = () => {
+    setCompact(!compact);
+    try {
+      localStorage.setItem(COMPACT_KEY, compact ? '0' : '1');
+    } catch {
+      // Sem armazenamento, a escolha vale só até fechar.
+    }
+  };
 
   const now = today ?? todayIso();
   const upcoming = events.filter((e) => e.date >= now);
@@ -170,6 +187,19 @@ export const SchedulesView: React.FC<SchedulesViewProps> = ({
           <option value="PUBLISHED">Publicadas</option>
           {!readOnly && <option value="DRAFT">Rascunhos</option>}
         </select>
+        <button
+          type="button"
+          aria-pressed={compact}
+          aria-label="Visualização compacta"
+          title="Visualização compacta"
+          onClick={toggleCompact}
+          className={`flex min-w-10 shrink-0 items-center justify-center gap-1 rounded-lg border px-2 text-xs font-semibold ${
+            compact ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-200 bg-white text-slate-700'
+          }`}
+        >
+          <Rows3 className="h-4 w-4" />
+          <span className="hidden sm:inline">Compacta</span>
+        </button>
       </div>
 
       {filteredEvents.length === 0 ? (
@@ -193,21 +223,49 @@ export const SchedulesView: React.FC<SchedulesViewProps> = ({
           )}
         </div>
       ) : (
-        <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+        <ul className={`grid grid-cols-1 lg:grid-cols-2 ${compact ? 'gap-2' : 'gap-3'}`}>
           {filteredEvents.map((evt) => {
             const date = formatDateBadge(evt.date);
             const relative = relativeDay(evt.date, now);
-            const songs = evt.setlist.length;
+            const situation = evt.status === 'PUBLISHED' ? 'Publicada' : evt.status === 'COMPLETED' ? 'Concluída' : 'Rascunho';
+            const situationTone =
+              evt.status === 'DRAFT'
+                ? 'bg-amber-50 text-amber-800 border-amber-200'
+                : 'bg-emerald-50 text-emerald-700 border-emerald-200';
+            const time = `${evt.time}${evt.endTime ? ` às ${evt.endTime}` : ''}`;
 
-            // Uma bolinha por pessoa, e a contagem também é por pessoa.
+            if (compact) {
+              return (
+                <li key={evt.id}>
+                  <button
+                    type="button"
+                    onClick={() => onSelectEvent(evt)}
+                    className="flex min-h-14 w-full items-center gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2 text-left shadow-xs hover:border-indigo-300"
+                  >
+                    <span className="flex w-10 shrink-0 flex-col items-center text-indigo-700">
+                      <span className="text-base font-black leading-none">{date.day}</span>
+                      <span className="text-[10px] font-bold">{date.monthName}</span>
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-bold text-slate-900">{evt.title}</span>
+                      <span className="block text-[11px] text-slate-500">
+                        {date.weekDay} {time} · {teamProgress(evt.members).text}
+                      </span>
+                    </span>
+                    <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-bold ${situationTone}`}>
+                      {situation}
+                    </span>
+                  </button>
+                </li>
+              );
+            }
+
+            // Uma bolinha por pessoa.
             const team = byPerson(evt.members).map((lines) => ({
               user: lines[0].user,
               roles: lines.map((l) => l.instrument).join(', '),
               status: personStatus(lines),
             }));
-            const total = team.length;
-            const confirmed = team.filter((p) => p.status === 'CONFIRMED').length;
-            const declined = team.filter((p) => p.status === 'DECLINED').length;
 
             return (
               <li
@@ -231,33 +289,13 @@ export const SchedulesView: React.FC<SchedulesViewProps> = ({
                         {evt.title}
                       </button>
                     </h3>
-                    <p className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-slate-500">
-                      <span className="flex items-center gap-1">
-                        <Clock className="h-3.5 w-3.5" />
-                        {evt.time}
-                        {evt.endTime ? ` às ${evt.endTime}` : ''}
-                      </span>
-                      {evt.location && (
-                        <span className="flex min-w-0 items-center gap-1">
-                          <MapPin className="h-3.5 w-3.5 shrink-0" />
-                          <span className="truncate">{evt.location}</span>
-                        </span>
-                      )}
+                    <p className="flex items-center gap-1 text-xs text-slate-500">
+                      <Clock className="h-3.5 w-3.5" />
+                      {time}
                     </p>
-                    {rehearsalLabel(evt) && (
-                      <p className="break-words text-xs font-semibold text-indigo-700">Ensaio: {rehearsalLabel(evt)}</p>
-                    )}
                     <p className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
                       <span className="rounded-full bg-slate-100 px-2 py-0.5 text-slate-700">{relative}</span>
-                      <span
-                        className={`rounded-full border px-2 py-0.5 ${
-                          evt.status === 'DRAFT'
-                            ? 'bg-amber-50 text-amber-800 border-amber-200'
-                            : 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                        }`}
-                      >
-                        {evt.status === 'PUBLISHED' ? 'Publicada' : evt.status === 'COMPLETED' ? 'Concluída' : 'Rascunho'}
-                      </span>
+                      <span className={`rounded-full border px-2 py-0.5 ${situationTone}`}>{situation}</span>
                       {type === 'dance' && evt.purpose === 'presentation' && (
                         <span className="rounded-full border border-purple-200 bg-purple-50 px-2 py-0.5 text-purple-700">Apresentação</span>
                       )}
@@ -265,63 +303,59 @@ export const SchedulesView: React.FC<SchedulesViewProps> = ({
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                  {/* Só a foto enviada ao próprio app (photoUrl): endereço externo rastrearia quem abre a lista.
-                      Acima do botão que cobre o cartão, para a dica de cada bolinha aparecer. */}
-                  {team.length > 0 && (
-                    <ul
-                      aria-label="Equipe"
-                      onClick={() => onSelectEvent(evt)}
-                      className="relative z-10 flex cursor-pointer -space-x-1.5"
-                    >
-                      {team.slice(0, 6).map(({ user, roles, status }) => {
-                        const label = `${user.name}, ${roles}: ${
-                          status === 'CONFIRMED' ? 'confirmado' : status === 'DECLINED' ? 'recusou' : 'pendente'
-                        }`;
-                        return (
-                          <li
-                            key={user.id}
-                            title={label}
-                            aria-label={label}
-                            className={`rounded-full border-2 ${
-                              status === 'CONFIRMED'
-                                ? 'border-emerald-500'
-                                : status === 'DECLINED'
-                                  ? 'border-rose-500'
-                                  : 'border-amber-400'
+                <TeamProgress members={evt.members} />
+
+                {/* Só a foto enviada ao próprio app (photoUrl): endereço externo rastrearia quem abre a lista.
+                    Acima do botão que cobre o cartão, para a dica de cada bolinha aparecer. */}
+                {team.length > 0 && (
+                  <ul
+                    aria-label="Equipe"
+                    onClick={() => onSelectEvent(evt)}
+                    className="relative z-10 flex cursor-pointer -space-x-1.5"
+                  >
+                    {team.slice(0, 6).map(({ user, roles, status }) => {
+                      const label = `${user.name}, ${roles}: ${
+                        status === 'CONFIRMED' ? 'confirmado' : status === 'DECLINED' ? 'recusou' : 'pendente'
+                      }`;
+                      return (
+                        <li
+                          key={user.id}
+                          title={label}
+                          aria-label={label}
+                          className={`relative rounded-full border-2 ${
+                            status === 'CONFIRMED'
+                              ? 'border-emerald-500'
+                              : status === 'DECLINED'
+                                ? 'border-rose-500'
+                                : 'border-amber-400'
+                          }`}
+                        >
+                          <Avatar user={user} className="h-7 w-7 rounded-full bg-indigo-600 text-[10px] text-white" />
+                          {/* Ícone além da cor da borda. */}
+                          <span
+                            aria-hidden
+                            className={`absolute -bottom-1 -right-0.5 flex h-3.5 w-3.5 items-center justify-center rounded-full text-white ${
+                              status === 'CONFIRMED' ? 'bg-emerald-600' : status === 'DECLINED' ? 'bg-rose-600' : 'bg-amber-600'
                             }`}
                           >
-                            <Avatar user={user} className="h-7 w-7 rounded-full bg-indigo-600 text-[10px] text-white" />
-                          </li>
-                        );
-                      })}
-                      {team.length > 6 && (
-                        <li className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-[10px] font-bold text-slate-700">
-                          +{team.length - 6}
+                            {status === 'CONFIRMED' ? (
+                              <Check className="h-2.5 w-2.5" />
+                            ) : status === 'DECLINED' ? (
+                              <X className="h-2.5 w-2.5" />
+                            ) : (
+                              <Clock className="h-2.5 w-2.5" />
+                            )}
+                          </span>
                         </li>
-                      )}
-                    </ul>
-                  )}
-                  <span
-                    className={`flex items-center gap-1 text-xs font-bold ${
-                      total && confirmed === total ? 'text-emerald-700' : 'text-slate-700'
-                    }`}
-                  >
-                    <CheckCircle2 className="h-3.5 w-3.5" />
-                    {total ? `${confirmed}/${total} confirmados` : 'Sem equipe'}
-                  </span>
-                  {declined > 0 && (
-                    <span className="text-xs font-bold text-rose-700">
-                      {declined} {declined === 1 ? 'recusa' : 'recusas'}
-                    </span>
-                  )}
-                  {usesSongs(type, evt) && (
-                    <span className="flex items-center gap-1 text-xs text-slate-500">
-                      <Music className="h-3.5 w-3.5" />
-                      {songs} {songs === 1 ? 'música' : 'músicas'}
-                    </span>
-                  )}
-                </div>
+                      );
+                    })}
+                    {team.length > 6 && (
+                      <li className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-[10px] font-bold text-slate-700">
+                        +{team.length - 6}
+                      </li>
+                    )}
+                  </ul>
+                )}
 
                 <div className="relative z-10 mt-auto flex items-center justify-end gap-1.5 border-t border-slate-100 pt-3">
                   <button

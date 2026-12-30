@@ -235,3 +235,13 @@ export function groupDates(
   }
   return ranges;
 }
+
+/** Situação da equipe contada por pessoa, com a frase "3 de 5 confirmados". */
+export function teamProgress(members: ScheduleMember[]) {
+  const statuses = byPerson(members).map(personStatus);
+  const total = statuses.length;
+  const confirmed = statuses.filter((s) => s === 'CONFIRMED').length;
+  const declined = statuses.filter((s) => s === 'DECLINED').length;
+  const text = total ? `${confirmed} de ${total} ${total === 1 ? 'confirmado' : 'confirmados'}` : 'Sem equipe';
+  return { total, confirmed, declined, pending: total - confirmed - declined, text };
+}
