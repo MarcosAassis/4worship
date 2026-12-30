@@ -117,6 +117,7 @@ export const AddMembers: React.FC<AddMembersProps> = ({
               today={today}
               chosen={chosen}
               tall
+        hideHeld
               onChange={(next) => {
                 setChosen(next);
                 setDropped([]);

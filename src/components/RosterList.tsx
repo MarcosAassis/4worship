@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
-import { ExternalLink, Trash2 } from 'lucide-react';
+import { Check, MessageCircle, Trash2, X } from 'lucide-react';
 import type { AttendanceStatus, InstrumentType, ScheduleMember, User, WorshipEvent } from '../types';
 import { initials } from '../services/songMedia';
 import { formatDate, hasStarted } from '../services/dates';
 import { applyChoices, byPerson, changeWarnings, functionChangeText, heldInstruments, heldKey, personStatus, unavailability } from '../services/roster';
 import { FunctionsButton, FunctionsDialog } from './FunctionsDialog';
+import { functionIcon } from './functionIcons';
 import { memberIds } from './AddMembers';
 
 interface RosterListProps {
@@ -23,10 +24,10 @@ interface RosterListProps {
   onFunctionChanged?: (memberId: string) => void;
 }
 
-const STATUS_STYLE: Record<AttendanceStatus, string> = {
-  CONFIRMED: 'bg-emerald-50 text-emerald-800 border-emerald-200',
-  PENDING: 'bg-amber-50 text-amber-800 border-amber-200',
-  DECLINED: 'bg-rose-50 text-rose-800 border-rose-200',
+const STATUS: Record<AttendanceStatus, { text: string; tone: string }> = {
+  CONFIRMED: { text: 'Confirmado', tone: 'text-emerald-700' },
+  PENDING: { text: 'Aguardando', tone: 'text-amber-700' },
+  DECLINED: { text: 'Não pode', tone: 'text-rose-700' },
 };
 
 /** Quem está na escala: trocar função, presença e retirar. */
@@ -68,6 +69,17 @@ export const RosterList: React.FC<RosterListProps> = ({
     if (!moved.length && next.length === members.length) return;
     onChange(next);
     moved.filter((m) => m.previousInstrument).forEach((m) => onFunctionChanged?.(m.id));
+  };
+
+  const answer = (userId: string, next: AttendanceStatus) => {
+    const respondedAt = new Date().toISOString();
+    patch(userId, (m) => ({
+      status: next,
+      previousInstrument: undefined,
+      respondedAt,
+      // Quem avisou que não vai não tem falta.
+      noShowAt: next === 'DECLINED' ? undefined : m.noShowAt,
+    }));
   };
 
   const remove = (lines: ScheduleMember[]) => {
@@ -119,14 +131,42 @@ export const RosterList: React.FC<RosterListProps> = ({
           const changed = status === 'PENDING' ? lines.filter((m) => m.previousInstrument && m.status === 'PENDING') : [];
           return (
             <li key={userId} data-testid="roster-person" className="space-y-2 rounded-xl border border-slate-200 bg-white p-3 text-xs shadow-xs">
-              <div className="flex items-start gap-2">
-                <span aria-hidden className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-[11px] font-bold text-indigo-700">
+              <div className="flex items-center gap-2">
+                <span aria-hidden className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-[11px] font-bold text-indigo-700">
                   {initials(name)}
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate font-bold text-slate-900">{name}</p>
-                  {person.email && <p className="truncate text-[11px] text-slate-500">{person.email}</p>}
+                  <p className="truncate text-sm font-bold text-slate-900">{name}</p>
+                  <p className={`text-[11px] font-bold ${STATUS[status].tone}`}>{STATUS[status].text}</p>
                 </div>
+                {!readOnly && (
+                  <div className="flex shrink-0 gap-1.5">
+                    <button
+                      type="button"
+                      aria-pressed={status === 'CONFIRMED'}
+                      aria-label={`Confirmar presença de ${name}`}
+                      title="Confirmar"
+                      onClick={() => answer(userId, status === 'CONFIRMED' ? 'PENDING' : 'CONFIRMED')}
+                      className={`flex h-11 w-11 items-center justify-center rounded-xl border ${
+                        status === 'CONFIRMED' ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                      }`}
+                    >
+                      <Check className="h-5 w-5" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={status === 'DECLINED'}
+                      aria-label={`Marcar que ${name} não pode`}
+                      title="Não pode"
+                      onClick={() => answer(userId, status === 'DECLINED' ? 'PENDING' : 'DECLINED')}
+                      className={`flex h-11 w-11 items-center justify-center rounded-xl border ${
+                        status === 'DECLINED' ? 'border-rose-600 bg-rose-600 text-white' : 'border-rose-200 bg-rose-50 text-rose-700'
+                      }`}
+                    >
+                      <X className="h-5 w-5" />
+                    </button>
+                  </div>
+                )}
               </div>
 
               {editable ? (
@@ -135,9 +175,17 @@ export const RosterList: React.FC<RosterListProps> = ({
                   setEditing({ id: userId, name });
                 }} />
               ) : (
-                <span className="inline-block rounded-md border border-slate-200 bg-slate-100 px-2 py-1 font-semibold text-slate-800">
-                  {held.join(', ')}
-                </span>
+                <div className="flex flex-wrap gap-1">
+                  {held.map((i) => {
+                    const Icon = functionIcon(i);
+                    return (
+                      <span key={i} className="inline-flex items-center gap-1 rounded-md bg-indigo-50 px-2 py-0.5 font-bold text-indigo-700">
+                        <Icon className="h-3.5 w-3.5" />
+                        {i}
+                      </span>
+                    );
+                  })}
+                </div>
               )}
               {blocked && (
                 <p className="rounded-md border border-amber-200 bg-amber-50 px-2 py-1 text-[11px] text-amber-800">
@@ -146,40 +194,6 @@ export const RosterList: React.FC<RosterListProps> = ({
                 </p>
               )}
 
-              <div className="flex items-center gap-2">
-                <select
-                  aria-label={`Presença de ${name}`}
-                  disabled={readOnly}
-                  value={status}
-                  onChange={(e) => {
-                    const next = e.target.value as AttendanceStatus;
-                    const respondedAt = new Date().toISOString();
-                    patch(userId, (m) => ({
-                      status: next,
-                      previousInstrument: undefined,
-                      respondedAt,
-                      // Quem avisou que não vai não tem falta.
-                      noShowAt: next === 'DECLINED' ? undefined : m.noShowAt,
-                    }));
-                  }}
-                  className={`min-w-0 flex-1 rounded-lg border px-2 py-1.5 font-bold focus:outline-none sm:max-w-48 ${STATUS_STYLE[status]}`}
-                >
-                  <option value="CONFIRMED">✅ Confirmado</option>
-                  <option value="PENDING">⏳ Pendente</option>
-                  <option value="DECLINED">❌ Não Pode Ir</option>
-                </select>
-                {!readOnly && (
-                  <button
-                    type="button"
-                    onClick={() => remove(lines)}
-                    aria-label={`Retirar ${name}`}
-                    title="Remover da escala"
-                    className="ml-auto shrink-0 rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                )}
-              </div>
               {status === 'DECLINED' && reason && (!readOnly || userId === currentUserId) && (
                 <p className="break-words text-[11px] font-medium text-rose-700">Motivo: {reason}</p>
               )}
@@ -196,24 +210,40 @@ export const RosterList: React.FC<RosterListProps> = ({
                   )}
                 </div>
               )}
-              {memberExtras?.(lines)}
-
-              {phone && (
-                <a
-                  href={`https://wa.me/${phone}${
-                    !readOnly && changed.length
-                      ? `?text=${encodeURIComponent(
-                          `Olá, ${name}! Sua função em "${event.title}" (${formatDate(event.date)}) mudou de ${changed.map((m) => m.previousInstrument).join(', ')} para ${changed.map((m) => m.instrument).join(', ')}. Pode confirmar de novo?`,
-                        )}`
-                      : ''
-                  }`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-1 font-semibold text-emerald-700"
-                >
-                  WhatsApp <ExternalLink className="h-3 w-3" />
-                </a>
-              )}
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0 flex-1">{memberExtras?.(lines)}</div>
+                <div className="flex shrink-0 items-center gap-1">
+                  {phone && (
+                    <a
+                      href={`https://wa.me/${phone}${
+                        !readOnly && changed.length
+                          ? `?text=${encodeURIComponent(
+                              `Olá, ${name}! Sua função em "${event.title}" (${formatDate(event.date)}) mudou de ${changed.map((m) => m.previousInstrument).join(', ')} para ${changed.map((m) => m.instrument).join(', ')}. Pode confirmar de novo?`,
+                            )}`
+                          : ''
+                      }`}
+                      target="_blank"
+                      rel="noreferrer"
+                      aria-label={`WhatsApp de ${name}`}
+                      title="WhatsApp"
+                      className="rounded-lg p-2 text-emerald-700 hover:bg-emerald-50"
+                    >
+                      <MessageCircle className="h-4 w-4" />
+                    </a>
+                  )}
+                  {!readOnly && (
+                    <button
+                      type="button"
+                      onClick={() => remove(lines)}
+                      aria-label={`Retirar ${name}`}
+                      title="Remover da escala"
+                      className="rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  )}
+                </div>
+              </div>
             </li>
           );
         })}

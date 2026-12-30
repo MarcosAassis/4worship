@@ -27,6 +27,8 @@ interface MemberPickerProps {
   onChange: (chosen: Choice[]) => void;
   /** Dentro de uma janela própria: a lista não ganha rolagem separada. */
   tall?: boolean;
+  /** Numa escala já criada: quem já está sai da lista (a função se troca em “Alterar”). */
+  hideHeld?: boolean;
 }
 
 const VOICES: InstrumentType[] = ['Vocal Líder', 'Backing Vocal'];
@@ -46,7 +48,7 @@ function servingText({ count, last, next }: Serving, today: string): string {
  * Busca por nome, filtra por função, marca várias pessoas e já define a função de cada uma.
  * Só para a liderança: mostra o motivo da indisponibilidade.
  */
-export const MemberPicker: React.FC<MemberPickerProps> = ({ users, event, events, today, chosen, onChange, tall = false }) => {
+export const MemberPicker: React.FC<MemberPickerProps> = ({ users, event, events, today, chosen, onChange, tall = false, hideHeld = false }) => {
   const type = useContext(MinistryKind);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('');
@@ -73,6 +75,7 @@ export const MemberPicker: React.FC<MemberPickerProps> = ({ users, event, events
       const serving = servingSummary(user.id, events, today, event.id);
       return { user, held, blocked, serving, group: blocked ? 2 : held.length ? 1 : 0 };
     })
+    .filter((row) => !hideHeld || !row.held.length)
     // Disponíveis primeiro; entre eles, quem serviu menos e há mais tempo.
     .sort(
       (a, b) =>
@@ -189,7 +192,11 @@ export const MemberPicker: React.FC<MemberPickerProps> = ({ users, event, events
         })}
         {!rows.length && (
           <li className="p-3 text-center text-xs text-slate-500">
-            {team.length ? 'Ninguém com esse nome ou função.' : 'A equipe ainda está vazia.'}
+            {!team.length
+              ? 'A equipe ainda está vazia.'
+              : hideHeld && !query && !filter
+                ? 'Todos da equipe já estão nesta escala.'
+                : 'Ninguém com esse nome ou função.'}
           </li>
         )}
       </ul>

@@ -1,5 +1,5 @@
 import React, { useContext, useState } from 'react';
-import { 
+import { Check, 
   X, 
   Send, 
   Music, 
@@ -104,12 +104,10 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
       <div className="bg-white border border-slate-200 rounded-2xl w-full max-w-4xl max-h-[92vh] sm:max-h-[88vh] shadow-2xl overflow-hidden my-auto flex flex-col">
         
         {/* Modal Header */}
-        <div className="bg-slate-50/80 px-4 sm:px-6 py-3.5 border-b border-slate-200 flex items-start justify-between flex-shrink-0">
-          <div className="space-y-1">
-            <div className="flex items-center space-x-2">
-              <span className="text-[11px] font-extrabold uppercase tracking-wider text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-md border border-indigo-200">
-                {readOnly ? 'Escala' : 'Gerenciador de Escala'}
-              </span>
+        <div className="bg-slate-50/80 px-4 sm:px-6 py-2.5 border-b border-slate-200 flex items-start justify-between flex-shrink-0">
+          <div className="min-w-0 space-y-0.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">{currentEvent.title}</h2>
               <span className={`text-[11px] font-bold px-2 py-0.5 rounded-md border ${
                 currentEvent.status !== 'DRAFT'
                   ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
@@ -123,10 +121,7 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
                 </span>
               )}
             </div>
-            <h2 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">
-              {currentEvent.title}
-            </h2>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-slate-500">
               <span className="flex items-center space-x-1">
                 <Calendar className="w-3.5 h-3.5 text-slate-400" />
                 <span>{formatDate(currentEvent.date)}</span>
@@ -284,17 +279,19 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
                     <div className="flex gap-2">
                       <button
                         onClick={() => onRespond?.(mine.id, 'CONFIRMED')}
-                        className="flex-1 rounded-lg bg-emerald-600 px-3 py-2 font-bold text-white"
+                        className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2 font-bold text-white"
                       >
-                        Confirmar presença
+                        <Check className="h-4 w-4" />
+                        Confirmar
                       </button>
                       <button
                         onClick={() => {
                           setReason('');
                           setDeclining(mine.id);
                         }}
-                        className="flex-1 rounded-lg border border-rose-200 bg-white px-3 py-2 font-bold text-rose-700"
+                        className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-white px-3 py-2 font-bold text-rose-700"
                       >
+                        <X className="h-4 w-4" />
                         Não posso
                       </button>
                     </div>

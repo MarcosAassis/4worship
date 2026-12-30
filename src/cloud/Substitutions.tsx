@@ -120,23 +120,28 @@ export const SubstitutionCard: React.FC<ListProps> = (props) =>
   );
 
 export const SubstitutionRequest: React.FC<{
-  candidates: User[];
-  instrument: string;
-  onSend: (substituteId: string, reason: string) => Promise<boolean>;
-}> = ({ candidates, instrument, onSend }) => {
+  /** Uma por função da pessoa nesta escala. */
+  options: { lineId: string; instrument: string; candidates: User[] }[];
+  onSend: (lineId: string, substituteId: string, reason: string) => Promise<boolean>;
+}> = ({ options, onSend }) => {
   const [open, setOpen] = useState(false);
   const [substitute, setSubstitute] = useState('');
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
+  const [lineId, setLineId] = useState('');
+  // A função escolhida pode ter saído (pedido enviado): volta para a primeira que resta.
+  const option = options.find((o) => o.lineId === lineId) ?? options[0];
+  const { instrument, candidates } = option;
+  const several = options.length > 1;
 
   if (!open) {
     return (
       <button onClick={() => setOpen(true)} className="w-full rounded-lg border border-indigo-200 bg-white px-3 py-2 text-xs font-bold text-indigo-700">
-        Pedir substituição ({instrument})
+        Pedir substituição
       </button>
     );
   }
-  if (candidates.length === 0) {
+  if (candidates.length === 0 && !several) {
     return <p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-800">Ninguém disponível para indicar: o substituto precisa ter conta no app.</p>;
   }
   return (
@@ -145,11 +150,33 @@ export const SubstitutionRequest: React.FC<{
       onSubmit={async (e) => {
         e.preventDefault();
         setBusy(true);
-        const ok = await onSend(substitute, reason.trim());
+        const ok = await onSend(option.lineId, substitute, reason.trim());
         setBusy(false);
         if (ok) setOpen(false);
       }}
     >
+      {several && (
+        <label className="block font-bold text-slate-700">
+          Para qual função
+          <select
+            value={option.lineId}
+            onChange={(e) => {
+              setLineId(e.target.value);
+              setSubstitute('');
+            }}
+            className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2 py-2 text-slate-900"
+          >
+            {options.map((o) => (
+              <option key={o.lineId} value={o.lineId}>
+                {o.instrument}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {candidates.length === 0 && (
+        <p className="rounded-lg bg-amber-50 p-3 text-amber-800">Ninguém disponível para esta função.</p>
+      )}
       <label className="block font-bold text-slate-700">
         Quem entra no seu lugar ({instrument})
         <select

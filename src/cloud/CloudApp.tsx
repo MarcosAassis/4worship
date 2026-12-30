@@ -758,19 +758,21 @@ function Cloud() {
     return (
       <div className="space-y-2">
         {requests.length > 0 && <SubstitutionList items={requests} {...substitutionProps} />}
-        {mine.map((line) => (
+        {mine.length > 0 && (
           <SubstitutionRequest
-            key={line.id}
-            instrument={line.instrument}
-            candidates={team.filter(
-              (u) =>
-                u.hasAccount &&
-                u.id !== me.id &&
-                !event.members.some((m) => m.userId === u.id && m.instrument === line.instrument),
-            )}
-            onSend={(substituteId, reason) => requestSubstitution(line.id, substituteId, reason)}
+            options={mine.map((line) => ({
+              lineId: line.id,
+              instrument: line.instrument,
+              candidates: team.filter(
+                (u) =>
+                  u.hasAccount &&
+                  u.id !== me.id &&
+                  !event.members.some((m) => m.userId === u.id && m.instrument === line.instrument),
+              ),
+            }))}
+            onSend={requestSubstitution}
           />
-        ))}
+        )}
       </div>
     );
   };

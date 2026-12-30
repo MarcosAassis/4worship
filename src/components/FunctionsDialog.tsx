@@ -4,6 +4,7 @@ import type { InstrumentType } from '../types';
 import { functionGroups, functionsOf } from '../services/ministry';
 import { FunctionOptions, MinistryKind } from './functionOptions';
 import { Sheet } from './Sheet';
+import { functionIcon } from './functionIcons';
 
 /** As funções da pessoa como etiquetas; tocar abre a janela de escolha. */
 export const FunctionsButton = ({ name, instruments, onClick }: { name: string; instruments: InstrumentType[]; onClick: () => void }) => (
@@ -16,15 +17,17 @@ export const FunctionsButton = ({ name, instruments, onClick }: { name: string; 
   >
     <span className="flex min-w-0 flex-wrap gap-1">
       {!instruments.length && <span className="font-semibold text-amber-800">Sem função definida</span>}
-      {instruments.map((i) => (
-        <span key={i} className="rounded-md bg-indigo-50 px-2 py-0.5 font-bold text-indigo-700">
-          {i}
-        </span>
-      ))}
+      {instruments.map((i) => {
+        const Icon = functionIcon(i);
+        return (
+          <span key={i} className="inline-flex items-center gap-1 rounded-md bg-indigo-50 px-2 py-0.5 font-bold text-indigo-700">
+            <Icon className="h-3.5 w-3.5" />
+            {i}
+          </span>
+        );
+      })}
     </span>
-    <span className="flex shrink-0 items-center gap-1 text-[11px] font-bold text-indigo-700">
-      <Pencil className="h-3 w-3" /> Alterar
-    </span>
+    <Pencil aria-hidden className="h-3.5 w-3.5 shrink-0 text-indigo-700" />
   </button>
 );
 
