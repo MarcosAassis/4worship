@@ -667,7 +667,7 @@ export interface Church {
   /** "seats": número fixo de vagas, ou null para dividir as livres. "used": vagas que o ministério ocupa. */
   organizations: { id: string; name: string; people: number; seats?: number | null; used?: number }[];
   // Os campos abaixo só existem com a migração 002300.
-  plan?: 'free' | 'up_to_25' | 'unlimited';
+  plan?: 'free' | 'up_to_25' | 'up_to_40' | 'up_to_50' | 'up_to_60' | 'unlimited';
   exempt?: boolean;
   /** null = sem limite. */
   capacity?: number | null;

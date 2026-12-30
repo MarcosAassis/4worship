@@ -389,3 +389,8 @@ npx supabase stop
 
 Para dar a uma igreja um número próprio de vagas: `select private.set_church_seats(id, 40) from public.churches where name = 'NOME';`.
 Para voltar ao plano ou à isenção, use `null` no lugar do número.
+
+### Planos da igreja (arquivo 002500)
+
+`free` (10), `up_to_25`, `up_to_40`, `up_to_50`, `up_to_60` e `unlimited`. Rode depois do 002400:
+`select private.set_church_plan(id, 'up_to_40') from public.churches where name = 'NOME';`

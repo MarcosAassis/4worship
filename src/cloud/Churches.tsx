@@ -28,7 +28,14 @@ const roleHints = (seats: boolean): Record<api.ChurchRole, string> => ({
     ? 'só acompanha ministérios, vagas e responsáveis, sem o código.'
     : 'só acompanha ministérios, quantidades e responsáveis, sem o código.',
 });
-export const PLAN_NAMES = { free: 'Grátis', up_to_25: 'Até 25', unlimited: 'Ilimitado' };
+export const PLAN_NAMES = {
+  free: 'Grátis',
+  up_to_25: 'Até 25',
+  up_to_40: 'Até 40',
+  up_to_50: 'Até 50',
+  up_to_60: 'Até 60',
+  unlimited: 'Ilimitado',
+};
 export const seatsText = (count: number) => `${count} ${count === 1 ? 'vaga' : 'vagas'}`;
 
 export const people = (count: number) => `${count} ${count === 1 ? 'pessoa' : 'pessoas'}`;
