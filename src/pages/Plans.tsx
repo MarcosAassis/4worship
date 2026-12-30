@@ -47,6 +47,15 @@ const TIER_GROUPS = [
   { title: 'Igreja', hint: 'Vagas divididas entre os ministérios; a mesma conta usa uma vaga só.', tiers: CHURCH_TIERS },
 ];
 
+/** Ministérios separados x igreja: o que muda para quem assina. */
+const COMPARISON: [string, string, string][] = [
+  ['Pessoa em dois ministérios', 'Ocupa uma vaga em cada um', 'Ocupa uma vaga só*'],
+  ['Plano', 'Um para cada ministério', 'Um para a igreja inteira'],
+  ['Vagas que sobram', 'Ficam paradas no ministério', 'Vão para quem precisa'],
+  ['Visão geral', 'Cada grupo vê só o seu', 'Painel com todos os ministérios e suas vagas'],
+  ['Quem cuida', 'Administrador de cada ministério', 'Responsáveis da igreja, mesmo sem estar em um ministério'],
+];
+
 /** null enquanto o servidor não responde: aí a página não afirma nem uma coisa nem outra. */
 function usePayments() {
   const [payments, setPayments] = useState<boolean | null>(null);
@@ -105,6 +114,35 @@ export const Plans: React.FC = () => {
           </ul>
         </div>
       ))}
+      <div className="space-y-3 rounded-2xl border border-teal-200 bg-teal-50 p-4">
+        <h3 className="text-sm font-bold text-teal-900">Por que assinar pela igreja?</h3>
+        <ul className="space-y-2">
+          {COMPARISON.map(([topic, apart, church]) => (
+            <li key={topic} className="rounded-xl bg-white p-3">
+              <p className="text-xs font-bold text-slate-900">{topic}</p>
+              <div className="mt-1.5 grid grid-cols-2 gap-2 text-xs">
+                <p className="text-slate-500">
+                  <span className="block text-[10px] font-bold uppercase tracking-wider">Separados</span>
+                  {apart}
+                </p>
+                <p className="font-semibold text-teal-800">
+                  <span className="block text-[10px] font-bold uppercase tracking-wider">Igreja</span>
+                  {church}
+                </p>
+              </div>
+            </li>
+          ))}
+        </ul>
+        <div className="rounded-xl bg-white p-3 text-xs text-slate-600">
+          <p className="font-bold text-slate-900">Exemplo por mês</p>
+          <p className="mt-1">Louvor com 20 pessoas, mídia com 12 e teatro com 10, sendo que 8 participam de dois grupos.</p>
+          <p className="mt-2">Separados: R$ 22,90 + R$ 14,90 + grátis = <strong>R$ 37,80</strong></p>
+          <p className="text-teal-800">Igreja: 34 pessoas no plano até 40 = <strong>R$ 34,90</strong></p>
+        </div>
+        <p className="text-[11px] text-slate-500">
+          * Vale para quem entra com a própria conta. Os responsáveis pela igreja não veem as escalas nem os dados dos ministérios.
+        </p>
+      </div>
       <p className="text-xs text-slate-500">
         Planos pagos terão {TRIAL_DAYS} dias de teste grátis.
       </p>
