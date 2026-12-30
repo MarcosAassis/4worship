@@ -163,12 +163,12 @@ interface ApiError {
 }
 
 /** Recusa por limite de pessoas do plano, com os números que o banco manda. */
-export function planLimit(error: unknown): { limit: number; people: number } | null {
+export function planLimit(error: unknown): { limit: number; people: number; church?: boolean } | null {
   const { message, details } = (error ?? {}) as ApiError;
   if (message !== 'plan_limit_reached') return null;
   try {
-    const { limit, people } = JSON.parse(details ?? '');
-    return { limit, people };
+    const { limit, people, church } = JSON.parse(details ?? '');
+    return { limit, people, church };
   } catch {
     return null;
   }
@@ -208,7 +208,10 @@ export function errorMessage(error: unknown): string {
   if (known[code]) return known[code];
   if (message === 'plan_limit_reached') {
     const full = planLimit(error);
-    const count = full ? ` (${full.people} de ${full.limit} pessoas)` : '';
+    const count = full ? ` (${full.people} de ${full.limit} ${full.limit === 1 ? 'pessoa' : 'pessoas'})` : '';
+    if (full?.church) {
+      return `As vagas da igreja para este ministério acabaram${count}. Fale com quem responde pela igreja.`;
+    }
     return `Limite do plano atingido${count}. O administrador pode mudar de plano em Configurações → Plano.`;
   }
   // Recusas das funções do banco (supabase/migrations).
@@ -232,6 +235,10 @@ export function errorMessage(error: unknown): string {
     too_many_attempts: 'Muitas tentativas erradas. Espere uma hora e tente de novo.',
     already_in_church: 'Este ministério já faz parte de uma igreja.',
     church_limit: 'Você atingiu o limite de 5 igrejas por conta.',
+    request_not_found: 'Esse pedido não existe mais. Atualize a tela.',
+    invalid_seats: 'Informe um número de vagas, de zero para cima.',
+    seats_below_people: 'O número é menor que as vagas que o ministério já usa.',
+    seats_exceed_capacity: 'A soma das vagas fixas passa da capacidade da igreja.',
     invalid_role: 'Papel inválido. Atualize a tela e tente de novo.',
     last_church_admin: 'A igreja precisa de pelo menos um administrador.',
     setlist_changed:

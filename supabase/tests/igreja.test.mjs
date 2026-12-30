@@ -1,4 +1,5 @@
 // Igreja acima dos ministérios (migração 002200). Só o Supabase local.
+// Com a 002300, entrar em uma igreja passa por aprovação (veja também igreja_vagas.test.mjs).
 // Uso: node --test supabase/tests/igreja.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,7 +10,8 @@ import { buildChurch, client, day, denied, fails, nothing, ok, run, signUp, sql 
 const psql = (input) => execFileSync('docker', ['exec', '-i', 'supabase_db_4worship', 'psql', '-U', 'postgres', '-d', 'postgres', '-tAq', '-v', 'ON_ERROR_STOP=1'],
   { input, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] });
 const file = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
-const migrate = () => psql(file('../migrations/20261228002200_igreja.sql'));
+const migrate = () => ['20261228002200_igreja', '20261228002300_igreja_vagas']
+  .forEach((name) => psql(file(`../migrations/${name}.sql`)));
 migrate();
 
 // "buildChurch" é o ministério de teste (administrador, líder e três músicos).
@@ -23,6 +25,11 @@ const myChurches = async (person) => ok(await person.rpc('my_churches'));
 const churchOf = async (person, id) => ok(await person.rpc('organization_church', { p_organization_id: id }));
 const forget = (person) => sql(`delete from private.invite_attempts where user_id = '${person.userId}'`);
 const churchId = (id) => sql(`select church_id from public.organizations where id = '${id}'`);
+// Pedido do ministério e aprovação por um ADMIN da igreja.
+const link = async (person, id, p_code, boss) => {
+  const target = ok(await person.rpc('join_church', { p_organization_id: id, p_code }));
+  ok(await boss.rpc('approve_church_request', { p_church_id: target, p_organization_id: id }));
+};
 
 let church;
 let code;
@@ -88,6 +95,8 @@ test('entrar: conferir o nome, só o administrador, e o total sem repetir pessoa
     fails(await person.rpc('join_church', { p_organization_id: b.id, p_code: code }), /not_allowed/);
   }
   assert.equal(ok(await other.rpc('join_church', { p_organization_id: b.id, p_code: code })), church);
+  assert.equal(churchId(b.id), '');
+  ok(await admin.rpc('approve_church_request', { p_church_id: church, p_organization_id: b.id }));
   fails(await other.rpc('join_church', { p_organization_id: b.id, p_code: code }), /already_in_church/);
 
   // Músico do primeiro também no segundo (conta uma vez); cadastro sem conta em cada um conta nos dois.
@@ -127,7 +136,7 @@ test('sair: administrador do ministério ou responsável; mais ninguém', async 
   assert.equal(churchId(b.id), '');
   // Depois de desligado, o responsável não manda mais nele.
   fails(await admin.rpc('leave_church', { p_organization_id: b.id }), /not_allowed/);
-  ok(await b.who.admin.rpc('join_church', { p_organization_id: b.id, p_code: code }));
+  await link(b.who.admin, b.id, code, admin);
   ok(await b.who.admin.rpc('leave_church', { p_organization_id: b.id }));
   assert.equal(churchId(b.id), '');
   ok(await b.who.admin.rpc('leave_church', { p_organization_id: b.id }));
@@ -159,6 +168,7 @@ test('códigos errados: 10 por hora, contando convite de ministério e igreja', 
   assert.equal(churchId(b.id), '');
   sql(`update private.invite_attempts set attempted_at = now() - interval '2 hours' where user_id = '${other.userId}'`);
   assert.equal(ok(await other.rpc('join_church', { p_organization_id: b.id, p_code: code })), church);
+  ok(await admin.rpc('approve_church_request', { p_church_id: church, p_organization_id: b.id }));
 });
 
 const invite = async (person, p_role = 'ADMIN', id = church) => ok(await person.rpc('create_church_admin_invite', { p_church_id: id, p_role }));
@@ -219,7 +229,7 @@ test('convite de responsável: secretária sem ministério, uso único e sem dad
   ok(await secretary.rpc('leave_church', { p_organization_id: b.id }));
   assert.equal(churchId(b.id), '');
   forget(b.who.admin);
-  ok(await b.who.admin.rpc('join_church', { p_organization_id: b.id, p_code: code }));
+  await link(b.who.admin, b.id, code, admin);
 
   // Exclui a própria conta mesmo sem ministério; a igreja continua.
   const pending = await invite(secretary);
@@ -377,7 +387,7 @@ test('excluir a conta: com outro ADMIN a igreja continua; sem ADMIN ela é desfe
       assert.equal(await accept(person, await invite(boss, role, id)), id);
     }
     const churchCode = (await myChurches(boss))[0].code;
-    ok(await ministry.rpc('join_church', { p_organization_id: org, p_code: churchCode }));
+    await link(ministry, org, churchCode, boss);
     const pending = await invite(other, 'ADMIN', id);
 
     const erase = async (person) => (panel
@@ -439,7 +449,7 @@ test('apagar a igreja: só ADMIN dela; os ministérios ficam inteiros e soltos',
     assert.equal(await accept(person, await invite(boss, role, id)), id);
   }
   const churchCode = (await myChurches(boss))[0].code;
-  ok(await ministry.rpc('join_church', { p_organization_id: org, p_code: churchCode }));
+  await link(ministry, org, churchCode, boss);
   const pending = await invite(boss, 'ADMIN', id);
   const counts = () => sql(`select (select count(*) from public.members where organization_id = '${org}')
     || '/' || (select count(*) from public.songs where organization_id = '${org}')`);
@@ -494,7 +504,7 @@ test('excluir a conta do último responsável desfaz a igreja', async () => {
   const theirCode = (await myChurches(boss))[0].code;
   ok(await b.who.admin.rpc('leave_church', { p_organization_id: b.id }));
   forget(b.who.admin);
-  ok(await b.who.admin.rpc('join_church', { p_organization_id: b.id, p_code: theirCode }));
+  await link(b.who.admin, b.id, theirCode, boss);
 
   ok(await boss.rpc('delete_my_account', { p_confirm_email: boss.email }));
   assert.equal(sql(`select count(*) from public.churches where id = '${theirs}'`), '0');

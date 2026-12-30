@@ -39,6 +39,9 @@ No menu **SQL Editor**, abra uma consulta nova. Faça isto com cada arquivo, **n
 21. `supabase/migrations/20261228002000_sem_periodo_de_restricoes.sql`
 22. `supabase/migrations/20261228002100_substituicao_sem_indicar.sql`
 23. `supabase/migrations/20261228002200_igreja.sql`
+24. `supabase/migrations/20261228002300_igreja_vagas.sql`
+
+**Já rodou até o 23 (002200)?** Rode só o 24 (002300) e depois o `conferir.sql` (linha 35). Ele não apaga registros e pode ser rodado de novo. Com ele a igreja passa a ter vagas, e o ministério que pede para entrar espera a aprovação. Os limites continuam valendo só com a cobrança ligada. Se algum dia rodar de novo o 8 (000700), o 9 (000800) ou o 23 (002200), rode o 24 em seguida.
 
 **Já rodou até o 22 (002100)?** Rode só o 23 (002200) e depois o `conferir.sql` (linha 34). Ele não apaga registros e pode ser rodado de novo. Ele cria a igreja, uma camada opcional acima dos ministérios, sem preço nem limite de pessoas. Enquanto não rodar, o app funciona como antes, sem o que é de igreja.
 
@@ -80,7 +83,7 @@ Abra o arquivo, copie **todo** o conteúdo, cole no editor e clique em **Run**. 
 
 ### Conferir
 
-Cole o conteúdo de `supabase/conferir.sql` em uma consulta nova e clique em **Run**. Ele só lê. O esperado são **34 linhas, todas com `ok = true`**. Se alguma vier `false`, não convide ninguém e peça ajuda.
+Cole o conteúdo de `supabase/conferir.sql` em uma consulta nova e clique em **Run**. Ele só lê. O esperado são **35 linhas, todas com `ok = true`**. Se alguma vier `false`, não convide ninguém e peça ajuda.
 
 ## 3. Ajustar o login
 
@@ -180,7 +183,9 @@ Não há passo extra além de rodar o arquivo: ele usa o mesmo `PUSH_SERVER_SECR
 
 ### Igreja
 
-- A igreja é opcional. Cada ministério está em no máximo uma; entrar e sair é com o administrador do ministério, e o responsável pela igreja também pode desligá-lo. Nada é apagado.
+- A igreja é opcional. Cada ministério está em no máximo uma. O administrador do ministério pede para entrar, e um administrador da igreja aprova ou recusa (se for a mesma pessoa, entra direto). Sair é com o administrador do ministério, e o da igreja também pode desligá-lo. Nada é apagado.
+- **Vagas:** 10 no plano grátis, 25 ou sem limite. Dentro da igreja, a mesma conta em vários ministérios usa uma vaga só (a do ministério em que entrou primeiro); cadastro sem conta conta um cada. Administradores e membros da igreja podem fixar quantas vagas cada ministério tem; os sem número dividem as livres. Fixar ou aumentar só vale se couber junto com o que os outros já fixaram ou usam, e o total da igreja não cresce além da capacidade, com ou sem número fixo. Só barra gente nova, e só com a cobrança ligada. Ministério com plano pago ou isenção própria nunca fica com menos do que já tinha.
+- **Fim da igreja:** se ela era paga ou isenta e é apagada (ou fica sem administrador), cada ministério fica 30 dias sem limite. Sair ou ser desligado não dá prazo.
 - O responsável pela igreja vê só o nome dela, o código, os nomes dos ministérios, quantas pessoas há e os nomes dos outros responsáveis. Não vê membros, escalas nem músicas, e não precisa ser de nenhum ministério.
 - Há três papéis. **Administrador** da igreja: tudo. **Membro**: acompanha, vê o código e pode sair; não convida nem remove ninguém, não muda papéis, não gera código novo e não desliga ministério. **Visualizador**: só vê, sem o código, e pode sair. Quem já viu o código continua sabendo dele: ao rebaixar para visualizador ou remover alguém, gere um código novo.
 - Outra pessoa entra por um convite de uso único, válido por 7 dias, já com o papel escolhido. Sempre fica ao menos um administrador; se o último excluir a conta, a igreja é desfeita: cada ministério volta a ser independente, sem perder nada, e os membros e visualizadores da igreja perdem o vínculo. Ninguém é promovido sozinho.
@@ -188,6 +193,21 @@ Não há passo extra além de rodar o arquivo: ele usa o mesmo `PUSH_SERVER_SECR
 - Um administrador da igreja pode cancelar de uma vez os convites de responsável ainda não usados.
 - Um administrador da igreja pode apagá-la: cada ministério volta a ser independente, sem perder nada, e o código e os convites deixam de valer.
 - Cada conta pode criar até 5 igrejas.
+
+### Plano e isenção da igreja (só o dono do projeto)
+
+Rode no **SQL Editor**. Primeiro, para achar o identificador da igreja:
+
+```sql
+select id, name, created_at from public.churches order by name;
+```
+
+Depois, um destes comandos (troque o identificador):
+
+```sql
+select private.set_church_plan('00000000-0000-0000-0000-000000000000', 'up_to_25'); -- 'free', 'up_to_25' ou 'unlimited'
+select private.set_church_exemption('00000000-0000-0000-0000-000000000000', true);  -- isenta, sem prazo e sem limite
+```
 
 ## 7. Conta, termos e erros
 

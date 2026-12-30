@@ -151,6 +151,8 @@ function Cloud() {
   const [showChurch, setShowChurch] = useState(false);
   const [showInvite, setShowInvite] = useState(false);
   const churchRequest = useRef(0);
+  /** Sobe a cada mudança feita na igreja, para a seção Plano consultar de novo. */
+  const [churchVersion, setChurchVersion] = useState(0);
   const loadChurches = useCallback(async () => {
     const request = (churchRequest.current += 1);
     if (!userId) return setChurches(undefined);
@@ -424,6 +426,7 @@ function Cloud() {
 
   // Entrou, saiu ou criou uma igreja: o nome muda na troca de ministérios.
   const churchChanged = () => {
+    setChurchVersion((version) => version + 1);
     void loadChurches();
     void loadMemberships(shownOrg.current ?? undefined);
   };
@@ -544,8 +547,11 @@ function Cloud() {
         return null;
       } catch (error) {
         const full = planLimit(error);
+        if (full?.church) {
+          return `As vagas da igreja para esta equipe acabaram (${full.people} de ${full.limit} ${full.limit === 1 ? 'pessoa' : 'pessoas'}). Peça a quem lidera a equipe para falar com o responsável pela igreja.`;
+        }
         if (full) {
-          return `Esta equipe está completa: ${full.people} de ${full.limit} pessoas do plano do ministério. Peça ao administrador para mudar de plano e tente de novo.`;
+          return `Esta equipe está completa: ${full.people} de ${full.limit} ${full.limit === 1 ? 'pessoa' : 'pessoas'} do plano do ministério. Peça ao administrador para mudar de plano e tente de novo.`;
         }
         return errorMessage(error);
       }
@@ -1334,6 +1340,7 @@ function Cloud() {
             key={org.id}
             organizationId={org.id}
             teamSize={team.length}
+            churchVersion={churchVersion}
             returned={billingReturn}
             flush={store.flushAll}
           />

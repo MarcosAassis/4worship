@@ -60,7 +60,8 @@ export const Privacy: React.FC = () => (
       <p>
         Igreja (opcional): um ministério pode fazer parte de uma igreja. Quem é responsável pela igreja vê o nome dela,
         os nomes dos ministérios, as quantidades de pessoas e o nome e o papel de cada responsável. Esse papel não dá
-        acesso às escalas, ao repertório nem aos dados dos membros. O convite para ser responsável vale uma vez, por 7
+        acesso às escalas, ao repertório nem aos dados dos membros. Quando um ministério pede para entrar, quem
+        administra a igreja vê o nome dele, quantas pessoas tem e o nome de quem pediu. O convite para ser responsável vale uma vez, por 7
         dias, e guardamos só um resumo (hash) do código, com o papel, a validade e a conta de quem o criou.
       </p>
     </Section>

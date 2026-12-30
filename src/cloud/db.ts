@@ -664,7 +664,17 @@ export interface Church {
   /** null para o visualizador. */
   code: string | null;
   total_people: number;
-  organizations: { id: string; name: string; people: number }[];
+  /** "seats": número fixo de vagas, ou null para dividir as livres. "used": vagas que o ministério ocupa. */
+  organizations: { id: string; name: string; people: number; seats?: number | null; used?: number }[];
+  // Os campos abaixo só existem com a migração 002300.
+  plan?: 'free' | 'up_to_25' | 'unlimited';
+  exempt?: boolean;
+  /** null = sem limite. */
+  capacity?: number | null;
+  used?: number;
+  reserved?: number;
+  available?: number | null;
+  enforced?: boolean;
 }
 
 /** Igrejas pelas quais a conta responde. null: o banco ainda não recebeu a migração. */
@@ -727,6 +737,49 @@ export const previewChurchAdminInvite = (code: string) =>
 
 export const acceptChurchAdminInvite = (code: string) =>
   run<string | null>(db().rpc('accept_church_admin_invite', { p_code: code }));
+
+// ---------------------------------------------------------------- vagas e pedidos (migração 002300)
+
+export interface ChurchRequest {
+  organization_id: string;
+  name: string;
+  people: number;
+  /** Vagas que a entrada passa a usar (quem já está na igreja não conta de novo). */
+  new_seats?: number;
+  requested_by: string;
+  created_at: string;
+}
+
+/** Sem a migração as funções não existem (PGRST202): devolve undefined. */
+async function optional<T>(query: PromiseLike<{ data: unknown; error: { code?: string } | null }>): Promise<T | undefined> {
+  const { data, error } = await query;
+  if (error?.code === 'PGRST202') return undefined;
+  if (error) throw error;
+  return data as T;
+}
+
+/** Pedido de entrada pendente do ministério (só o administrador dele recebe). */
+export const organizationChurchRequest = (orgId: string) =>
+  optional<{ church_id: string; name: string; created_at: string } | null>(
+    db().rpc('organization_church_request', { p_organization_id: orgId }),
+  );
+
+export const cancelChurchRequest = (orgId: string) =>
+  run(db().rpc('cancel_church_request', { p_organization_id: orgId }));
+
+export const churchRequests = (churchId: string) =>
+  optional<ChurchRequest[]>(db().rpc('church_requests', { p_church_id: churchId }));
+
+export const answerChurchRequest = (churchId: string, orgId: string, approve: boolean) =>
+  run(
+    db().rpc(approve ? 'approve_church_request' : 'reject_church_request', {
+      p_church_id: churchId,
+      p_organization_id: orgId,
+    }),
+  );
+
+export const setMinistrySeats = (orgId: string, seats: number | null) =>
+  run(db().rpc('set_ministry_seats', { p_organization_id: orgId, p_seats: seats }));
 
 // ---------------------------------------------------------------- avisos, aniversários e fotos
 

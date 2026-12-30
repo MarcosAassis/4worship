@@ -245,12 +245,8 @@ Cuidados:
 - O que a IA consulta vai para a empresa dela: avisar, atualizar a política de privacidade, deixar desligado por padrão e não expor telefone, e-mail nem motivo de ausência.
 - Conferir antes de construir as regras e os planos de cada IA. O servidor gratuito "dorme" e atrasa a primeira resposta.
 
-## Igreja: etapa 2 (decidido, ainda não aplicado)
+## Igreja: o que falta depois das vagas (arquivo 002300)
 
-A etapa 1 criou a igreja acima dos ministérios (arquivo 002200). Falta:
-
-- Limite de pessoas valendo pela igreja, com vagas distribuídas e remanejadas entre ministérios por Administrador e Membro.
-- Igreja sem administrador é desfeita; cada ministério fica no plano do seu tamanho (até 10, até 25 ou ilimitado), com 30 dias de prazo para assinar. Nada é apagado.
-- Isenção por igreja, sem prazo, concedida só pelo SQL Editor (valendo para os ministérios que entrarem).
-- Antes de a igreja pagar por um ministério, pedir aprovação do responsável para a entrada por código.
-- Preços do plano de igreja: decidir depois.
+- Preços e pagamento do plano de igreja (hoje só o dono do projeto define o plano, pelo SQL Editor).
+- Avisar quem pediu para entrar quando o pedido for recusado.
+- Unificar o campo antigo "Igreja / congregação" com o nome da igreja.

@@ -31,6 +31,12 @@ export interface BillingStatus {
   payer_left?: boolean;
   payer_name?: string | null;
   subscription?: Subscription | null;
+  // Os três abaixo só existem com a migração 002300.
+  /** Igreja do ministério. "seats" é o número fixo dele; null = divide as vagas livres. */
+  church?: { id: string; name: string; seats: number | null; capacity: number | null; used?: number } | null;
+  /** De onde vem o limite: do próprio ministério, da igreja, ou do prazo depois de a igreja ser desfeita. */
+  limit_source?: 'own' | 'church' | 'grace';
+  grace_until?: string | null;
 }
 
 /** Situações em que a assinatura ainda cobra ou pode voltar a cobrar. */
@@ -41,6 +47,13 @@ export const renews = (status: BillingStatus | null) => isAlive(status) && !stat
 
 export const RENEWAL_WARNING =
   'A renovação da assinatura será cancelada: o plano vale só até o fim do período já pago.';
+
+/** Dentro de uma igreja a assinatura própria segue cobrando. null quando não há renovação marcada. */
+export function churchSubscriptionNotice(status: BillingStatus | null): string | null {
+  if (!renews(status)) return null;
+  const who = status!.is_payer ? 'você pode cancelar' : `${status!.payer_name || 'quem paga'} pode cancelar`;
+  return `A assinatura deste ministério continua sendo cobrada: ${who} em Plano → Gerenciar assinatura.`;
+}
 
 /** null enquanto o banco não tiver os planos (migração não rodada) ou se a leitura falhar. */
 export async function loadBilling(organizationId: string): Promise<BillingStatus | null> {

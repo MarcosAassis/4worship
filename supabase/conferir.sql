@@ -262,5 +262,37 @@ union all select '34. igreja acima dos ministérios (arquivo 002200)',
     from pg_proc p where p.pronamespace = to_regnamespace('private')
     and p.proname in ('new_church_code', 'is_church_admin', 'in_church', 'code_attempt_user', 'clean_code',
       'church_by_code', 'keep_church_admin'))
+union all select '35. vagas da igreja e entrada com aprovação (arquivo 002300)',
+  (select count(*) = 3 from pg_class c where c.oid in
+      (to_regclass('private.church_plans'), to_regclass('private.church_requests'), to_regclass('private.church_grace'))
+    and c.relrowsecurity
+    and not has_table_privilege('anon', c.oid, 'select, insert, update, delete')
+    and not has_table_privilege('authenticated', c.oid, 'select, insert, update, delete'))
+  and exists (select 1 from pg_attribute a where a.attrelid = to_regclass('public.organizations')
+    and a.attname = 'church_seats' and not a.attisdropped
+    and not has_column_privilege('authenticated', a.attrelid, a.attnum, 'insert')
+    and not has_column_privilege('authenticated', a.attrelid, a.attnum, 'update'))
+  and (select count(*) = 2 from pg_trigger where tgenabled = 'O'
+    and tgname in ('organizations_mudou_de_igreja', 'churches_prazo'))
+  and (select count(*) = 8 and bool_and(p.prosecdef
+      and coalesce(p.proconfig, '{}') @> array['search_path=""']
+      and has_function_privilege('authenticated', p.oid, 'execute')
+      and not has_function_privilege('anon', p.oid, 'execute'))
+    from pg_proc p where p.pronamespace = 'public'::regnamespace
+    and p.proname in ('join_church', 'organization_church_request', 'cancel_church_request', 'church_requests',
+      'approve_church_request', 'reject_church_request', 'set_ministry_seats', 'my_churches'))
+  and (select count(*) = 10 and bool_and(not has_function_privilege('anon', p.oid, 'execute')
+      and not has_function_privilege('authenticated', p.oid, 'execute')
+      and (not p.prosecdef or coalesce(p.proconfig, '{}') @> array['search_path=""']))
+      and count(*) filter (where p.prosecdef) = 8
+    from pg_proc p where p.pronamespace = to_regnamespace('private')
+    and p.proname in ('church_changed', 'grant_church_grace', 'church_capacity', 'seats_used', 'own_floor',
+      'church_room', 'people_limit', 'check_people_limit', 'set_church_plan', 'set_church_exemption'))
+  and exists (select 1 from pg_proc where oid = to_regprocedure('public.join_church(uuid,text)')
+    and prosrc like '%church_requests%')
+  and exists (select 1 from pg_proc where oid = to_regprocedure('private.check_people_limit()')
+    and prosrc like '%limite-igreja%')
+  and exists (select 1 from pg_proc where oid = to_regprocedure('public.billing_status(uuid)')
+    and prosrc like '%limit_source%')
 ) as itens
 order by split_part(item, '.', 1)::int;

@@ -3,7 +3,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { money, PERIODS, PLANS, priceText, savingPercent, TRIAL_DAYS, type PeriodId } from '../config/legal';
 import { fetchApiHealth } from '../services/musicSearchApi';
 import { PeriodPicker } from './PeriodPicker';
-import { isAlive, loadBilling, openBilling, type BillingReturn, type BillingStatus, type PlanId } from './billing';
+import { titled } from './Churches';
+import { churchSubscriptionNotice, isAlive, loadBilling, openBilling, type BillingReturn, type BillingStatus, type PlanId } from './billing';
 
 const PLAN_INFO: Record<PlanId, (typeof PLANS)[number]> = { free: PLANS[0], up_to_25: PLANS[1], unlimited: PLANS[2] };
 const CONFIRMED = ['trialing', 'active'];
@@ -43,10 +44,12 @@ export const PlanSection: React.FC<{
   organizationId: string;
   /** Muda quando a equipe muda, para recontar. */
   teamSize: number;
+  /** Muda quando algo muda na igreja (vagas, entrada, saída). */
+  churchVersion: number;
   returned: BillingReturn | null;
   /** Grava o que estiver pendente antes de sair para o Stripe. */
   flush: () => Promise<unknown>;
-}> = ({ organizationId, teamSize, returned, flush }) => {
+}> = ({ organizationId, teamSize, churchVersion, returned, flush }) => {
   const [status, setStatus] = useState<BillingStatus | null>(null);
   const [payments, setPayments] = useState(false);
   const [periods, setPeriods] = useState<Partial<Record<PlanId, string[]>>>({});
@@ -63,7 +66,7 @@ export const PlanSection: React.FC<{
     return () => {
       alive = false;
     };
-  }, [organizationId, teamSize]);
+  }, [organizationId, teamSize, churchVersion]);
 
   useEffect(() => {
     void fetchApiHealth().then((health) => {
@@ -130,7 +133,11 @@ export const PlanSection: React.FC<{
   const otherPays = admin && alive && !status.is_payer && !status.payer_left;
   // Assinatura de outro administrador que não vai renovar também pode ser substituída.
   const ending = otherPays && Boolean(sub?.cancel_at);
-  const offers = admin && payments && status.enforced && !exempt && (!alive || left || ending);
+  // Dentro de uma igreja as vagas vêm dela: aqui não se assina.
+  const church = status.church;
+  const fromChurch = status.limit_source === 'church' && Boolean(church);
+  const stillCharged = church ? churchSubscriptionNotice(status) : null;
+  const offers = admin && payments && status.enforced && !exempt && !church && (!alive || left || ending);
   const manage = admin && payments && Boolean(status.is_payer) && Boolean(sub);
   const until = sub?.cancel_at ?? sub?.current_period_end;
   const plan = PLAN_INFO[status.plan] ?? PLAN_INFO.free;
@@ -160,12 +167,34 @@ export const PlanSection: React.FC<{
         </p>
       )}
       <div className="space-y-1 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
-        <p className="text-sm font-bold text-slate-900">{status.enforced || status.plan !== 'free' ? plan.name : 'Sem limite no momento'}</p>
+        <p className="break-words text-sm font-bold text-slate-900">
+          {fromChurch
+            ? `Vagas da ${titled(church!.name)}`
+            : status.enforced || status.plan !== 'free'
+              ? plan.name
+              : 'Sem limite no momento'}
+        </p>
         <p>
           {status.limit === null
             ? `${status.people} ${status.people === 1 ? 'pessoa' : 'pessoas'} na equipe, sem limite.`
-            : `${status.people} de ${status.limit} pessoas na equipe.`}
+            : `${status.people} de ${status.limit} ${status.limit === 1 ? 'pessoa' : 'pessoas'} na equipe.`}
         </p>
+        {church && (
+          <p>
+            {church.seats === null
+              ? 'Este ministério divide as vagas livres da igreja.'
+              : `Vagas fixas para este ministério: ${church.seats}.`}{' '}
+            {church.used !== undefined && church.used < status.people &&
+              `Vagas em uso aqui: ${church.used}; quem já usa vaga em outro ministério da igreja não conta de novo. `}
+            Para ter mais vagas, fale com quem responde pela igreja.
+          </p>
+        )}
+        {stillCharged && <p className="font-bold text-amber-700">{stillCharged}</p>}
+        {status.limit_source === 'grace' && status.grace_until && (
+          <p className="font-bold text-amber-700">
+            A igreja foi desfeita: sem limite até {date(status.grace_until)}. Escolha um plano até lá.
+          </p>
+        )}
         {exempt && (
           <p className="font-bold text-emerald-700">
             {status.enforced
@@ -175,7 +204,9 @@ export const PlanSection: React.FC<{
         )}
         {!status.enforced && !exempt && <p>Os limites dos planos ainda não estão valendo.</p>}
         {status.limit !== null && status.people >= status.limit && (
-          <p className="font-bold text-amber-700">Limite atingido: não entra gente nova neste plano.</p>
+          <p className="font-bold text-amber-700">
+            {fromChurch ? 'Sem vagas: não entra gente nova.' : 'Limite atingido: não entra gente nova neste plano.'}
+          </p>
         )}
         {sub && !left && <p>{subscriptionText(sub)}</p>}
         {otherPays && <p>Assinatura paga por {status.payer_name || 'outro administrador'}.</p>}
@@ -244,7 +275,7 @@ export const PlanSection: React.FC<{
           {busy === 'portal' ? 'Abrindo…' : 'Gerenciar assinatura'}
         </button>
       )}
-      {!admin && status.enforced && !exempt && (
+      {!admin && status.enforced && !exempt && !church && (
         <p className="text-[11px] text-slate-500">
           Só o administrador do ministério assina e paga. Quem entra por convite não paga nada.
         </p>
