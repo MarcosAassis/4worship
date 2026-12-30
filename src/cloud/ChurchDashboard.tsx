@@ -2,6 +2,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
+  Check,
   ChevronDown,
   Church as ChurchIcon,
   Drama,
@@ -48,7 +49,17 @@ import {
 import * as api from './db';
 import { MinistryView } from './MinistryView';
 import { ChurchSeatRequests } from './SeatRequests';
-import { POOL, planMove, runChanges, undoChanges, type SeatChange } from './churchSeats';
+import {
+  POOL,
+  allSeats,
+  keepSeats,
+  planMove,
+  runChanges,
+  toggleSeat,
+  undoChanges,
+  type SeatChange,
+  type SeatSelection,
+} from './churchSeats';
 
 type Ministry = api.Church['organizations'][number];
 type Tab = 'inicio' | 'pedidos' | 'codigo' | 'responsaveis' | 'mais';
@@ -94,6 +105,81 @@ const Seats: React.FC<{ used: number; held?: number; free?: number }> = ({ used,
     </div>
   );
 };
+
+/** Vagas à mostra antes do "+N". Nas livres é uma linha só: a faixa fica presa no topo. */
+const COLLAPSED = 15;
+const POOL_COLLAPSED = 6;
+
+type SeatDrag = ReturnType<typeof useSeatDrag>['handle'];
+
+/** Vagas que se pode marcar (vazias ou livres), seguidas das que estão em uso, que não saem. */
+const PickSeats: React.FC<{
+  from: string;
+  /** Nome do lado, para leitores de tela. */
+  name: string;
+  count: number;
+  used?: number;
+  picked: number[];
+  busy: boolean;
+  expanded: boolean;
+  onExpand: () => void;
+  onToggle: (index: number) => void;
+  handle: SeatDrag;
+}> = ({ from, name, count, used = 0, picked, busy, expanded, onExpand, onToggle, handle }) => {
+  const total = count + used;
+  if (!total) return null;
+  const limit = from === POOL ? POOL_COLLAPSED : COLLAPSED;
+  const shown = expanded || total <= limit + 1 ? total : limit;
+  const cell = 'flex h-10 w-10 items-center justify-center';
+  const box = 'flex h-8 w-8 items-center justify-center rounded-lg';
+  return (
+    <div className="flex flex-wrap items-center gap-0.5">
+      {Array.from({ length: Math.min(shown, count) }, (_, index) => {
+        const on = picked.includes(index);
+        // Só a marcada prende o toque (para arrastar): nas outras a tela rola normal.
+        const drag = on ? handle(from, () => onToggle(index)) : { onClick: () => onToggle(index) };
+        return (
+          <button
+            key={index}
+            type="button"
+            aria-pressed={on}
+            aria-label={`Vaga ${index + 1} de ${name}`}
+            disabled={busy}
+            {...drag}
+            className={`${cell} select-none ${on ? 'cursor-grab' : ''}`}
+          >
+            <span
+              className={`${box} ${on ? 'bg-indigo-600 text-white ring-2 ring-indigo-300' : SEAT[from === POOL ? 'free' : 'held']}`}
+            >
+              {on ? <Check className="h-4 w-4" /> : <User className="h-4 w-4" />}
+            </span>
+          </button>
+        );
+      })}
+      {Array.from({ length: Math.max(shown - count, 0) }, (_, index) => (
+        <span key={`used-${index}`} aria-hidden="true" className={cell}>
+          <span className={`${box} ${SEAT.used}`}>
+            <User className="h-4 w-4" />
+          </span>
+        </span>
+      ))}
+      {total > limit + 1 && (
+        <button
+          type="button"
+          aria-expanded={expanded}
+          onClick={onExpand}
+          className="min-h-10 min-w-10 rounded-lg px-2 text-xs font-extrabold text-teal-700 underline dark:text-teal-300"
+        >
+          {expanded ? 'Mostrar menos' : `+${total - shown}`}
+        </button>
+      )}
+    </div>
+  );
+};
+
+/** Toque fora de botão ou campo: vale como toque no cartão inteiro. */
+const onBlank = (e: React.MouseEvent) =>
+  !(e.target as HTMLElement).closest('button, a, input, select, label, form, summary');
 
 /** Medidor em anel: o total da igreja repartido em em uso, separadas e livres. */
 const Gauge: React.FC<{ church: api.Church }> = ({ church }) => {
@@ -248,13 +334,14 @@ const MoveSheet: React.FC<{
   church: api.Church;
   from: string;
   initialTo: string;
+  initialCount?: number;
   busy: boolean;
   error: string | null;
   onMove: (to: string, count: number) => void;
   onClose: () => void;
-}> = ({ church, from, initialTo, busy, error, onMove, onClose }) => {
+}> = ({ church, from, initialTo, initialCount = 1, busy, error, onMove, onClose }) => {
   const [to, setTo] = useState(initialTo);
-  const [count, setCount] = useState(1);
+  const [count, setCount] = useState(initialCount);
   const source = church.organizations.find((m) => m.id === from);
   const max = source ? sharedSpare(source) : (church.available ?? 100000);
   const name = (id: string) => (id === POOL ? 'Vagas livres' : church.organizations.find((m) => m.id === id)?.name);
@@ -309,13 +396,21 @@ const MinistryCard: React.FC<{
   drag: Drag | null;
   handleProps: React.ButtonHTMLAttributes<HTMLButtonElement>;
   onStep: (from: string, to: string) => void;
+  /** Vagas vazias deste ministério já marcadas. */
+  picked: number[];
+  onToggle: (index: number) => void;
+  onPickAll: () => void;
+  handle: SeatDrag;
+  /** Há vagas de outro lado marcadas: quantas, e o que fazer ao tocar aqui. */
+  receive?: { count: number; run: () => void };
   onSet: (value: number | null) => void;
   onUnlink: () => void;
   /** Só para quem pode ver o ministério por dentro. */
   onView?: () => void;
-}> = ({ church, ministry, type, busy, drag, handleProps, onStep, onSet, onUnlink, onView }) => {
+}> = ({ church, ministry, type, busy, drag, handleProps, onStep, picked, onToggle, onPickAll, handle, receive, onSet, onUnlink, onView }) => {
   const [open, setOpen] = useState(false);
   const [value, setValue] = useState('');
+  const [expanded, setExpanded] = useState(false);
   const [invalid, setInvalid] = useState(false);
   const seats = church.capacity !== undefined;
   const distributes = seats && church.role !== 'VIEWER';
@@ -329,7 +424,10 @@ const MinistryCard: React.FC<{
   return (
     <li
       data-drop={distributes ? ministry.id : undefined}
-      className={`${card} space-y-3 ${over ? 'ring-4 ring-teal-500' : ''} ${drag && !over && drag.from !== ministry.id ? 'border-dashed !border-teal-500' : ''}`}
+      onClick={receive && !busy ? (e) => onBlank(e) && receive.run() : undefined}
+      className={`${card} space-y-3 ${over ? 'ring-4 ring-teal-500' : ''} ${receive ? 'cursor-pointer' : ''} ${
+        receive || (drag && !over && drag.from !== ministry.id) ? 'border-dashed !border-teal-500' : ''
+      }`}
     >
       <div className="flex items-center gap-3">
         <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-teal-50 text-teal-700 dark:bg-teal-500/15 dark:text-teal-300">
@@ -349,7 +447,38 @@ const MinistryCard: React.FC<{
         )}
       </div>
 
-      <Seats used={seats ? used : ministry.people} held={spare} />
+      {receive && (
+        <div className="space-y-1">
+          <button type="button" disabled={busy} onClick={receive.run} className={`${primary} w-full`}>
+            Mover {seatsText(receive.count)} para cá
+          </button>
+          {fixed === null && <p className="text-[11px] text-slate-500">Passa a ter um número fixo de vagas.</p>}
+        </div>
+      )}
+
+      {distributes ? (
+        <>
+          <PickSeats
+            from={ministry.id}
+            name={ministry.name}
+            count={spare}
+            used={used}
+            picked={picked}
+            busy={busy}
+            expanded={expanded}
+            onExpand={() => setExpanded(!expanded)}
+            onToggle={onToggle}
+            handle={handle}
+          />
+          {spare > 1 && picked.length < spare && (
+            <button type="button" disabled={busy} onClick={onPickAll} className="min-h-10 text-xs font-bold text-teal-700 underline dark:text-teal-300">
+              Selecionar as {spare} vazias
+            </button>
+          )}
+        </>
+      ) : (
+        <Seats used={seats ? used : ministry.people} held={spare} />
+      )}
 
       {onView && (
         <button type="button" onClick={onView} className={`${secondary} w-full`}>
@@ -501,14 +630,18 @@ const ChurchView: React.FC<ChurchDashboardProps & { church: api.Church; onSelect
     );
   const [code, setCode] = useState(church.code);
   const [unlinked, setUnlinked] = useState(false);
-  const [move, setMove] = useState<{ from: string; to: string } | null>(null);
+  const [move, setMove] = useState<{ from: string; to: string; count?: number } | null>(null);
+  const [selection, setSelection] = useState<SeatSelection | null>(null);
+  const [allFree, setAllFree] = useState(false);
   /** Última mudança de vagas, para desfazer. */
   const [done, setDone] = useState<{ message: string; changes: SeatChange[] } | null>(null);
   const seatAction = useAction();
   const other = useAction();
   const { drag, handle } = useSeatDrag((from, to) => {
     seatAction.setError(null);
-    setMove({ from, to });
+    // Com vagas marcadas, o arraste leva todas; sem marcar, a janela pergunta quantas.
+    if (selected?.from === from) moveSeats(from, to, selected.picked.length);
+    else setMove({ from, to });
   });
 
   const seats = church.capacity !== undefined;
@@ -536,6 +669,26 @@ const ChurchView: React.FC<ChurchDashboardProps & { church: api.Church; onSelect
     setUnlinked(false);
   }, [church.code]);
 
+  const selected = distributes
+    ? keepSeats(selection, (from) => {
+        if (from === POOL) return church.available ?? 0;
+        const ministry = church.organizations.find((m) => m.id === from);
+        return ministry ? sharedSpare(ministry) : 0;
+      })
+    : null;
+  const pickedIn = (from: string) => (selected?.from === from ? selected.picked : []);
+  const toggle = (from: string, index: number) => setSelection(toggleSeat(selected, from, index));
+  const openMove = (from: string) => () => {
+    seatAction.setError(null);
+    setMove({ from, to: '', count: pickedIn(from).length || 1 });
+  };
+  useEffect(() => {
+    if (!selected) return;
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && !move && setSelection(null);
+    window.addEventListener('keydown', esc);
+    return () => window.removeEventListener('keydown', esc);
+  }, [Boolean(selected), Boolean(move)]);
+
   const fresh = async () => {
     const found = (await api.myChurches())?.find((c) => c.id === church.id);
     if (!found) throw { message: 'not_allowed' };
@@ -550,6 +703,7 @@ const ChurchView: React.FC<ChurchDashboardProps & { church: api.Church; onSelect
         const changes = work(await fresh());
         await runChanges(changes, api.setMinistrySeats);
         setMove(null);
+        setSelection(null);
         if (message) setDone({ message, changes });
       } finally {
         await onChanged();
@@ -612,7 +766,10 @@ const ChurchView: React.FC<ChurchDashboardProps & { church: api.Church; onSelect
       key={id}
       type="button"
       aria-current={current === id ? 'page' : undefined}
-      onClick={() => setTab(id)}
+      onClick={() => {
+        setTab(id);
+        setSelection(null);
+      }}
       className={`relative flex min-h-12 items-center justify-center gap-1 font-bold ${
         bottom ? 'min-w-0 flex-1 flex-col text-[10px]' : 'rounded-xl px-4 text-sm'
       } ${current === id ? 'text-teal-700 dark:text-teal-300' : 'text-slate-500'} ${
@@ -765,7 +922,9 @@ const ChurchView: React.FC<ChurchDashboardProps & { church: api.Church; onSelect
               <section
                 data-drop={distributes ? POOL : undefined}
                 aria-label="Vagas livres"
-                className={`sticky top-2 z-20 space-y-2 rounded-2xl border-2 border-teal-600 bg-white p-3 shadow-lg ${
+                onClick={selected && selected.from !== POOL ? (e) => onBlank(e) && moveSeats(selected.from, POOL, selected.picked.length) : undefined}
+                // Com todas à mostra, deixa de ficar presa no topo para não cobrir a tela.
+                className={`${allFree ? '' : 'sticky top-2 z-20'} space-y-2 rounded-2xl border-2 border-teal-600 bg-white p-3 shadow-lg ${
                   drag?.over === POOL ? 'ring-4 ring-teal-500' : ''
                 }`}
               >
@@ -774,16 +933,56 @@ const ChurchView: React.FC<ChurchDashboardProps & { church: api.Church; onSelect
                     Vagas livres: <span className="text-2xl font-black">{free ?? '∞'}</span>
                   </p>
                   {distributes && free !== 0 && church.organizations.length > 0 && (
-                    <DragHandle label="Arrastar vaga" aria-label="Mover vaga livre" {...handle(POOL, () => { seatAction.setError(null); setMove({ from: POOL, to: '' }); })} />
+                    <DragHandle
+                      label={pickedIn(POOL).length > 1 ? `Arrastar ${pickedIn(POOL).length}` : 'Arrastar vaga'}
+                      aria-label="Mover vaga livre"
+                      {...handle(POOL, openMove(POOL))}
+                    />
                   )}
                 </div>
-                {free !== null && free > 0 && (
+                {selected && selected.from !== POOL && (
+                  <button
+                    type="button"
+                    disabled={seatAction.busy}
+                    onClick={() => moveSeats(selected.from, POOL, selected.picked.length)}
+                    className={`${primary} w-full`}
+                  >
+                    Devolver {seatsText(selected.picked.length)} para as livres
+                  </button>
+                )}
+                {free !== null && free > 0 && !distributes && (
                   <div className="max-h-14 overflow-hidden">
                     <Seats used={0} free={free} />
                   </div>
                 )}
-                {distributes && church.organizations.length > 0 && (
-                  <p className="text-[11px] text-slate-500">Arraste para um ministério, ou use − e +.</p>
+                {distributes && free !== null && free > 0 && (
+                  <>
+                    <PickSeats
+                      from={POOL}
+                      name="vagas livres"
+                      count={free}
+                      picked={pickedIn(POOL)}
+                      busy={seatAction.busy || other.busy}
+                      expanded={allFree}
+                      onExpand={() => setAllFree(!allFree)}
+                      onToggle={(index) => toggle(POOL, index)}
+                      handle={handle}
+                    />
+                    {free > 1 && pickedIn(POOL).length < free && church.organizations.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setSelection(allSeats(POOL, free))}
+                        className="min-h-10 text-xs font-bold text-teal-700 underline dark:text-teal-300"
+                      >
+                        Selecionar todas as {free}
+                      </button>
+                    )}
+                  </>
+                )}
+                {distributes && church.organizations.length > 0 && !selected && (
+                  <p className="text-[11px] text-slate-500">
+                    Toque nas vagas e depois no ministério. Também dá para arrastar, ou usar − e +.
+                  </p>
                 )}
               </section>
             )}
@@ -798,7 +997,16 @@ const ChurchView: React.FC<ChurchDashboardProps & { church: api.Church; onSelect
                   type={types[ministry.id]}
                   busy={seatAction.busy || other.busy}
                   drag={drag}
-                  handleProps={handle(ministry.id, () => { seatAction.setError(null); setMove({ from: ministry.id, to: '' }); })}
+                  handleProps={handle(ministry.id, openMove(ministry.id))}
+                  picked={pickedIn(ministry.id)}
+                  onToggle={(index) => toggle(ministry.id, index)}
+                  onPickAll={() => setSelection(allSeats(ministry.id, sharedSpare(ministry)))}
+                  handle={handle}
+                  receive={
+                    selected && selected.from !== ministry.id
+                      ? { count: selected.picked.length, run: () => moveSeats(selected.from, ministry.id, selected.picked.length) }
+                      : undefined
+                  }
                   onStep={(from, to) => moveSeats(from, to, 1)}
                   onSet={(value) =>
                     void applySeats(
@@ -898,7 +1106,7 @@ const ChurchView: React.FC<ChurchDashboardProps & { church: api.Church; onSelect
       {seatAction.error && !move && (
         <div
           role="alert"
-          className="fixed bottom-[4.75rem] left-3 right-3 z-30 mx-auto flex max-w-md items-center gap-2 rounded-2xl bg-rose-700 py-2 pl-4 pr-2 text-xs font-semibold text-white shadow-xl md:bottom-6"
+          className={`fixed left-3 right-3 z-30 ${selected ? 'bottom-[9rem] md:bottom-24' : 'bottom-[4.75rem] md:bottom-6'} mx-auto flex max-w-md items-center gap-2 rounded-2xl bg-rose-700 py-2 pl-4 pr-2 text-xs font-semibold text-white shadow-xl`}
         >
           <span className="min-w-0 flex-1 break-words">{seatAction.error}</span>
           <button type="button" aria-label="Fechar erro" onClick={() => seatAction.setError(null)} className="flex h-11 w-9 items-center justify-center">
@@ -907,7 +1115,27 @@ const ChurchView: React.FC<ChurchDashboardProps & { church: api.Church; onSelect
         </div>
       )}
 
-      {done && distributes && (
+      {selected && current === 'inicio' && (
+        <div
+          aria-label="Vagas selecionadas"
+          role="group"
+          className="fixed bottom-[4.75rem] left-3 right-3 z-30 mx-auto flex max-w-md items-center gap-2 rounded-2xl bg-indigo-700 py-2 pl-4 pr-2 text-white shadow-xl md:bottom-6"
+        >
+          <p role="status" className="min-w-0 flex-1">
+            <span className="block text-sm font-extrabold">
+              {selected.picked.length === 1 ? '1 vaga selecionada' : `${selected.picked.length} vagas selecionadas`}
+            </span>
+            <span className="block text-[11px] text-indigo-100">
+              {seatAction.busy ? 'Movendo…' : 'Toque no destino ou arraste.'}
+            </span>
+          </p>
+          <button type="button" disabled={seatAction.busy} onClick={() => setSelection(null)} className="min-h-11 rounded-xl bg-white/15 px-4 text-xs font-extrabold">
+            Cancelar
+          </button>
+        </div>
+      )}
+
+      {done && distributes && !selected && (
         <div
           role="status"
           className="fixed bottom-[4.75rem] left-3 right-3 z-30 mx-auto flex max-w-md items-center gap-2 rounded-2xl bg-slate-900 py-2 pl-4 pr-2 text-xs font-semibold text-white shadow-xl md:bottom-6"
@@ -935,7 +1163,7 @@ const ChurchView: React.FC<ChurchDashboardProps & { church: api.Church; onSelect
           style={{ left: drag.x, top: drag.y }}
           className="pointer-events-none fixed z-50 flex -translate-x-1/2 -translate-y-[130%] items-center gap-1.5 whitespace-nowrap rounded-full bg-teal-700 px-4 py-2 text-sm font-extrabold text-white shadow-2xl"
         >
-          <User className="h-4 w-4" /> 1 vaga
+          <User className="h-4 w-4" /> {seatsText(selected?.from === drag.from ? selected.picked.length : 1)}
         </div>
       )}
 
@@ -944,6 +1172,7 @@ const ChurchView: React.FC<ChurchDashboardProps & { church: api.Church; onSelect
           church={church}
           from={move.from}
           initialTo={move.to}
+          initialCount={move.count}
           busy={seatAction.busy}
           error={seatAction.error}
           onMove={(to, count) => moveSeats(move.from, to, count)}

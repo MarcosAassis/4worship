@@ -94,3 +94,27 @@ export function approvalText(
 /** Quanto dá para aprovar de um pedido: o que foi pedido, limitado às vagas livres (null: sem limite). */
 export const maxGrant = (amount: number, available: number | null) =>
   Math.max(0, available === null ? amount : Math.min(amount, available));
+
+/** Vagas marcadas na tela: sempre de um lado só (as livres ou um ministério). */
+export interface SeatSelection {
+  from: string;
+  picked: number[];
+}
+
+/** Marca ou desmarca uma vaga; tocar em outro lado começa uma seleção nova. */
+export function toggleSeat(selection: SeatSelection | null, from: string, index: number): SeatSelection | null {
+  const before = selection?.from === from ? selection.picked : [];
+  const picked = before.includes(index) ? before.filter((i) => i !== index) : [...before, index];
+  return picked.length ? { from, picked } : null;
+}
+
+export const allSeats = (from: string, count: number): SeatSelection | null =>
+  count > 0 ? { from, picked: Array.from({ length: count }, (_, i) => i) } : null;
+
+/** Depois de reler a igreja, some o que já não existe. */
+export function keepSeats(selection: SeatSelection | null, max: (from: string) => number): SeatSelection | null {
+  if (!selection) return null;
+  const limit = max(selection.from);
+  const picked = selection.picked.filter((i) => i < limit);
+  return picked.length ? { from: selection.from, picked } : null;
+}

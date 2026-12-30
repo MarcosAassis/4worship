@@ -6,7 +6,7 @@ import { diffEvent, rehearsalChanged, setlistOrderChange } from './diff';
 import { planImport } from './importData';
 import type { User, WorshipEvent } from '../types';
 import { churchInviteLink, takeChurchInvite } from '../services/inviteCode';
-import { POOL, approvalText, maxGrant, planMove, runChanges, undoChanges, type SeatChange } from './churchSeats';
+import { POOL, allSeats, keepSeats, toggleSeat, approvalText, maxGrant, planMove, runChanges, undoChanges, type SeatChange } from './churchSeats';
 
 const seed = JSON.parse(readFileSync(new URL('../../data/dados-iniciais.json', import.meta.url), 'utf8'));
 let n = 0;
@@ -162,4 +162,16 @@ test('aprovação diz com quantas vagas o ministério fica e avisa quando passa 
   assert.match(approvalText('Teatro', { seats: 5, used: 2 }, 3, 6), /passa a ter 8 vagas fixas\.$/);
   assert.match(approvalText('Teatro', { seats: null, used: 4 }, 1, 6), /passa a ter 5 vagas fixas[\s\S]*pode chegar a 10/);
   assert.doesNotMatch(approvalText('Teatro', { seats: null, used: 4 }, 6, 6), /Atenção/);
+});
+
+test('seleção de vagas: um lado por vez, todas de uma vez e sem sobras', () => {
+  const one = toggleSeat(null, POOL, 2);
+  assert.deepEqual(one, { from: POOL, picked: [2] });
+  assert.deepEqual(toggleSeat(one, POOL, 0), { from: POOL, picked: [2, 0] });
+  assert.equal(toggleSeat(one, POOL, 2), null);
+  assert.deepEqual(toggleSeat(one, 'a', 1), { from: 'a', picked: [1] });
+  assert.equal(allSeats(POOL, 37)?.picked.length, 37);
+  assert.equal(allSeats(POOL, 0), null);
+  assert.deepEqual(keepSeats({ from: 'a', picked: [0, 5] }, () => 2), { from: 'a', picked: [0] });
+  assert.equal(keepSeats({ from: 'a', picked: [3] }, () => 2), null);
 });
