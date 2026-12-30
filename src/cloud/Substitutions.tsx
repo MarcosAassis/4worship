@@ -6,6 +6,8 @@ import { formatDate, hasStarted, todayIn } from '../services/dates';
 export interface SubstitutionActions {
   respond: (item: Substitution, accept: boolean) => Promise<unknown>;
   decide: (item: Substitution, approve: boolean) => Promise<unknown>;
+  /** Pedido sem pessoa indicada: a liderança escolhe quem entra. */
+  assign: (item: Substitution, memberId: string) => Promise<unknown>;
   cancel: (item: Substitution) => Promise<unknown>;
 }
 
@@ -37,8 +39,10 @@ interface ListProps extends SubstitutionActions {
   timeZone?: string;
 }
 
-export function SubstitutionList({ items, events, users, me, canManage, timeZone, respond, decide, cancel }: ListProps) {
+export function SubstitutionList({ items, events, users, me, canManage, timeZone, respond, decide, assign, cancel }: ListProps) {
   const [busy, setBusy] = useState<string | null>(null);
+  /** Quem a liderança marcou para entrar, por pedido. */
+  const [picked, setPicked] = useState<Record<string, string>>({});
   const act = async (id: string, task: () => Promise<unknown>) => {
     setBusy(id);
     await task();
@@ -62,12 +66,16 @@ export function SubstitutionList({ items, events, users, me, canManage, timeZone
                 {event?.title} · {event && formatDate(event.date)}
               </p>
               <span className={`rounded-md px-2 py-0.5 text-[11px] font-bold ${LABELS[item.status].style}`}>
-                {LABELS[item.status].text}
+                {item.status === 'PENDING' && !item.substituteId ? 'Aguardando a liderança' : LABELS[item.status].text}
               </span>
             </div>
             <p className="text-slate-600">
-              {item.instrument}: sai <strong>{name(item.requesterId)}</strong>, entra{' '}
-              <strong>{name(item.substituteId)}</strong>
+              {item.instrument}: sai <strong>{name(item.requesterId)}</strong>
+              {item.substituteId && (
+                <>
+                  , entra <strong>{name(item.substituteId)}</strong>
+                </>
+              )}
             </p>
             {item.reason && <p className="break-words text-slate-600">Motivo: {item.reason}</p>}
             {open && started && <p className="text-slate-500">O culto já começou.</p>}
@@ -80,6 +88,41 @@ export function SubstitutionList({ items, events, users, me, canManage, timeZone
                     </button>
                     <button disabled={disabled} onClick={() => act(item.id, () => respond(item, false))} className={secondary}>
                       Não posso
+                    </button>
+                  </>
+                )}
+                {canManage && item.status === 'PENDING' && !item.substituteId && (
+                  <>
+                    {!started && (
+                      <div className="flex w-full gap-2">
+                        <select
+                          aria-label="Quem entra"
+                          value={picked[item.id] ?? ''}
+                          onChange={(e) => setPicked({ ...picked, [item.id]: e.target.value })}
+                          className="min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-2 py-2 text-slate-900"
+                        >
+                          <option value="">Quem entra…</option>
+                          {users
+                            .filter(
+                              (u) =>
+                                !u.removedAt &&
+                                u.id !== item.requesterId &&
+                                !event?.members.some((m) => m.userId === u.id && m.instrument === item.instrument),
+                            )
+                            .map((u) => (
+                              <option key={u.id} value={u.id}>
+                                {u.name}
+                                {u.instruments.length ? ` (${u.instruments.join(', ')})` : ''}
+                              </option>
+                            ))}
+                        </select>
+                        <button disabled={disabled || !picked[item.id]} onClick={() => act(item.id, () => assign(item, picked[item.id]))} className={primary}>
+                          Trocar
+                        </button>
+                      </div>
+                    )}
+                    <button disabled={disabled} onClick={() => act(item.id, () => decide(item, false))} className={secondary}>
+                      Recusar
                     </button>
                   </>
                 )}
@@ -121,18 +164,15 @@ export const SubstitutionCard: React.FC<ListProps> = (props) =>
 
 export const SubstitutionRequest: React.FC<{
   /** Uma por função da pessoa nesta escala. */
-  options: { lineId: string; instrument: string; candidates: User[] }[];
-  onSend: (lineId: string, substituteId: string, reason: string) => Promise<boolean>;
+  options: { lineId: string; instrument: string }[];
+  onSend: (lineId: string, reason: string) => Promise<boolean>;
 }> = ({ options, onSend }) => {
   const [open, setOpen] = useState(false);
-  const [substitute, setSubstitute] = useState('');
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [lineId, setLineId] = useState('');
   // A função escolhida pode ter saído (pedido enviado): volta para a primeira que resta.
   const option = options.find((o) => o.lineId === lineId) ?? options[0];
-  const { instrument, candidates } = option;
-  const several = options.length > 1;
 
   if (!open) {
     return (
@@ -141,29 +181,26 @@ export const SubstitutionRequest: React.FC<{
       </button>
     );
   }
-  if (candidates.length === 0 && !several) {
-    return <p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-800">Ninguém disponível para indicar: o substituto precisa ter conta no app.</p>;
-  }
   return (
     <form
       className="space-y-2 rounded-xl border border-indigo-200 bg-white p-3 text-xs"
       onSubmit={async (e) => {
         e.preventDefault();
         setBusy(true);
-        const ok = await onSend(option.lineId, substitute, reason.trim());
+        const ok = await onSend(option.lineId, reason.trim());
         setBusy(false);
-        if (ok) setOpen(false);
+        if (ok) {
+          setOpen(false);
+          setReason('');
+        }
       }}
     >
-      {several && (
+      {options.length > 1 && (
         <label className="block font-bold text-slate-700">
           Para qual função
           <select
             value={option.lineId}
-            onChange={(e) => {
-              setLineId(e.target.value);
-              setSubstitute('');
-            }}
+            onChange={(e) => setLineId(e.target.value)}
             className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2 py-2 text-slate-900"
           >
             {options.map((o) => (
@@ -174,25 +211,7 @@ export const SubstitutionRequest: React.FC<{
           </select>
         </label>
       )}
-      {candidates.length === 0 && (
-        <p className="rounded-lg bg-amber-50 p-3 text-amber-800">Ninguém disponível para esta função.</p>
-      )}
-      <label className="block font-bold text-slate-700">
-        Quem entra no seu lugar ({instrument})
-        <select
-          required
-          value={substitute}
-          onChange={(e) => setSubstitute(e.target.value)}
-          className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2 py-2 text-slate-900"
-        >
-          <option value="">Escolha…</option>
-          {candidates.map((user) => (
-            <option key={user.id} value={user.id}>
-              {user.name}{user.instruments.length ? ` (${user.instruments.join(', ')})` : ''}
-            </option>
-          ))}
-        </select>
-      </label>
+      <p className="text-slate-600">A liderança recebe o pedido e escolhe quem entra.</p>
       <label className="block font-bold text-slate-700">
         Motivo (opcional; só a liderança e você veem)
         <textarea
@@ -207,8 +226,8 @@ export const SubstitutionRequest: React.FC<{
         <button type="button" onClick={() => setOpen(false)} className="px-3 py-2 font-semibold text-slate-600">
           Voltar
         </button>
-        <button disabled={busy || !substitute} className="rounded-lg bg-indigo-600 px-3 py-2 font-bold text-white disabled:opacity-40">
-          Enviar pedido
+        <button disabled={busy} className="rounded-lg bg-indigo-600 px-3 py-2 font-bold text-white disabled:opacity-40">
+          Solicitar substituição
         </button>
       </div>
     </form>

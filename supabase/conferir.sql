@@ -221,5 +221,12 @@ union all select '31. músico não vê escala em rascunho (arquivo 001900)',
     and prosrc like '%v_draft%')
 union all select '32. sem período de restrições (arquivo 002000)',
   exists (select 1 from pg_proc where oid = to_regprocedure('private.date_locked(uuid,date)') and prolang = (select oid from pg_language where lanname = 'sql') and provolatile = 'i')
+union all select '33. substituição sem indicar quem entra (arquivo 002100)',
+  exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'substitutions'
+      and column_name = 'substitute_member_id' and is_nullable = 'YES')
+  and has_function_privilege('authenticated', 'public.assign_substitution(uuid,uuid)', 'execute')
+  and not has_function_privilege('anon', 'public.assign_substitution(uuid,uuid)', 'execute')
+  and exists (select 1 from pg_proc where oid = to_regprocedure('public.push_targets(text,text,uuid,text)')
+    and prosrc like '%substitute_member_id is null%')
 ) as itens
 order by split_part(item, '.', 1)::int;

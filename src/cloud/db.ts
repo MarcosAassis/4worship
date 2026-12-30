@@ -329,7 +329,7 @@ export async function loadOrg(orgId: string): Promise<OrgData | null> {
       eventId: s.event_id,
       eventMemberId: s.event_member_id,
       requesterId: s.requester_member_id,
-      substituteId: s.substitute_member_id,
+      substituteId: s.substitute_member_id ?? undefined,
       instrument: s.instrument,
       status: s.status,
       reason: reasonBySubstitution.get(s.id),
@@ -610,14 +610,17 @@ export const revokeRsvpLinks = (eventMemberId: string) =>
 export const setNoShow = (eventMemberId: string, noShow: boolean) =>
   run(db().rpc('set_no_show', { p_event_member_id: eventMemberId, p_no_show: noShow }));
 
-export const requestSubstitution = (eventMemberId: string, substituteId: string, reason: string) =>
+export const requestSubstitution = (eventMemberId: string, reason: string) =>
   run<string>(
     db().rpc('request_substitution', {
       p_event_member_id: eventMemberId,
-      p_substitute_member_id: substituteId,
+      p_substitute_member_id: null,
       p_reason: reason || null,
     }),
   );
+
+export const assignSubstitution = (id: string, memberId: string) =>
+  run(db().rpc('assign_substitution', { p_substitution_id: id, p_member_id: memberId }));
 
 export const respondSubstitution = (id: string, accept: boolean) =>
   run(db().rpc('respond_substitution', { p_substitution_id: id, p_accept: accept }));

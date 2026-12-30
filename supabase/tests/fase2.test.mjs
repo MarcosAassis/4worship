@@ -190,6 +190,31 @@ test('substituição: pedido, aceite e aprovação', async () => {
   ok(await musico.rpc('cancel_substitution', { p_substitution_id: third }));
 });
 
+test('substituição sem indicar: a liderança escolhe quem entra', async () => {
+  const { admin, lider, musico, musico2, musico3 } = A.who;
+  const event = await A.event({ date: day(11), status: 'PUBLISHED' });
+  const [mine] = event.lines;
+  const id = ok(await musico.rpc('request_substitution', { p_event_member_id: mine, p_substitute_member_id: null, p_reason: null }));
+  const assign = (who, member) => who.rpc('assign_substitution', { p_substitution_id: id, p_member_id: member });
+
+  nothing(await musico2.select('substitutions', `&id=eq.${id}`));
+  denied(await assign(musico, musico2.memberId));
+  denied(await assign(B.who.admin, musico2.memberId));
+  fails(await assign(lider, musico.memberId), /invalid_substitute/);
+  fails(await assign(lider, B.who.musico.memberId), /invalid_substitute/);
+  fails(await lider.rpc('decide_substitution', { p_substitution_id: id, p_approve: true }), /invalid_status/);
+  ok(await assign(lider, musico2.memberId));
+  const after = await line(admin, mine);
+  assert.equal(after.member_id, musico2.memberId);
+  assert.equal(after.status, 'PENDING');
+  assert.equal(ok(await admin.select('substitutions', `&id=eq.${id}`))[0].status, 'APPROVED');
+  fails(await assign(lider, musico3.memberId), /invalid_status/);
+
+  const other = ok(await musico2.rpc('request_substitution', { p_event_member_id: mine, p_substitute_member_id: null }));
+  ok(await lider.rpc('decide_substitution', { p_substitution_id: other, p_approve: false }));
+  assert.equal((await line(admin, mine)).member_id, musico2.memberId);
+});
+
 test('datas, fuso e publicação', async () => {
   const { admin, lider, musico } = A.who;
   const past = await A.event({ date: day(-2) });

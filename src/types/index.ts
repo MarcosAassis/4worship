@@ -165,7 +165,8 @@ export interface Substitution {
   eventId: string;
   eventMemberId: string;
   requesterId: string;
-  substituteId: string;
+  /** Vazio: a liderança ainda vai escolher quem entra. */
+  substituteId?: string;
   instrument: string;
   status: SubstitutionStatus;
   /** Só chega para a liderança e para quem pediu. */

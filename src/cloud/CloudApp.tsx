@@ -717,6 +717,12 @@ function Cloud() {
       void notify('substitution_decided', item.id);
       showToast(approve ? 'Substituição aprovada. A escala foi atualizada.' : 'Substituição recusada.');
     },
+    assign: async (item, memberId) => {
+      await store.flushEvent(item.eventId);
+      if (!(await store.commit(() => api.assignSubstitution(item.id, memberId)))) return;
+      void notify('substitution_decided', item.id);
+      showToast('Substituição feita. Quem entrou ainda precisa confirmar.');
+    },
     cancel: async (item) => {
       if (!confirm('Cancelar este pedido de substituição?')) return;
       if (await store.commit(() => api.cancelSubstitution(item.id))) showToast('Pedido cancelado.');
@@ -732,14 +738,14 @@ function Cloud() {
   };
   const relevant = relevantSubstitutions(data.substitutions, events, org.timeZone);
 
-  const requestSubstitution = async (eventMemberId: string, substituteId: string, reason: string) => {
+  const requestSubstitution = async (eventMemberId: string, reason: string) => {
     let id = '';
     const ok = await store.commit(async () => {
-      id = await api.requestSubstitution(eventMemberId, substituteId, reason);
+      id = await api.requestSubstitution(eventMemberId, reason);
     });
     if (ok) {
       void notify('substitution_requested', id);
-      showToast('Pedido enviado. Agora o substituto precisa aceitar.');
+      showToast('Pedido enviado à liderança.');
     }
     return ok;
   };
@@ -760,16 +766,7 @@ function Cloud() {
         {requests.length > 0 && <SubstitutionList items={requests} {...substitutionProps} />}
         {mine.length > 0 && (
           <SubstitutionRequest
-            options={mine.map((line) => ({
-              lineId: line.id,
-              instrument: line.instrument,
-              candidates: team.filter(
-                (u) =>
-                  u.hasAccount &&
-                  u.id !== me.id &&
-                  !event.members.some((m) => m.userId === u.id && m.instrument === line.instrument),
-              ),
-            }))}
+            options={mine.map((line) => ({ lineId: line.id, instrument: line.instrument }))}
             onSend={requestSubstitution}
           />
         )}
