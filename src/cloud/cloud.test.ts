@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { diffEvent, rehearsalChanged, setlistOrderChange } from './diff';
 import { planImport } from './importData';
 import type { User, WorshipEvent } from '../types';
+import { POOL, planMove, runChanges, undoChanges, type SeatChange } from './churchSeats';
 
 const seed = JSON.parse(readFileSync(new URL('../../data/dados-iniciais.json', import.meta.url), 'utf8'));
 let n = 0;
@@ -89,4 +90,54 @@ test('aviso de ensaio: só quando muda numa escala já publicada', () => {
   assert.ok(!rehearsalChanged(base, { ...base, rehearsalTime: '20:00' }));
   assert.ok(!rehearsalChanged({ ...base, status: 'DRAFT' }, added));
   assert.ok(!rehearsalChanged(base, { ...added, status: 'DRAFT' }));
+});
+
+const seatsChurch = {
+  available: 2,
+  organizations: [
+    { id: 'a', seats: 5, used: 3 },
+    { id: 'b', seats: null, used: 4 },
+    { id: 'c', seats: 1, used: 2 },
+  ],
+};
+
+test('mover vagas respeita o que está em uso', () => {
+  assert.deepEqual(planMove(seatsChurch, 'a', 'b', 2), [
+    { id: 'a', from: 5, to: 3 },
+    { id: 'b', from: null, to: 6 },
+  ]);
+  // Acima do número fixo: a vaga nova conta a partir do que está em uso.
+  assert.deepEqual(planMove(seatsChurch, POOL, 'c', 1), [{ id: 'c', from: 1, to: 3 }]);
+  assert.deepEqual(planMove(seatsChurch, 'a', POOL, 1), [{ id: 'a', from: 5, to: 4 }]);
+  assert.throws(() => planMove(seatsChurch, 'a', POOL, 3), /seats_changed/);
+  assert.throws(() => planMove(seatsChurch, 'b', POOL, 1), /seats_changed/);
+  assert.throws(() => planMove(seatsChurch, POOL, 'a', 3), /seats_changed/);
+});
+
+test('desfazer só quando ninguém mexeu depois', () => {
+  assert.deepEqual(undoChanges(seatsChurch, [{ id: 'a', from: 6, to: 5 }]), [{ id: 'a', from: 5, to: 6 }]);
+  assert.throws(() => undoChanges(seatsChurch, [{ id: 'a', from: 6, to: 4 }]), /seats_changed/);
+});
+
+test('reduz antes de aumentar e restaura se a segunda falhar', async () => {
+  const changes: SeatChange[] = [
+    { id: 'b', from: null, to: 6 },
+    { id: 'a', from: 5, to: 3 },
+  ];
+  const calls: [string, number | null][] = [];
+  await assert.rejects(
+    runChanges(changes, async (id, seats) => {
+      calls.push([id, seats]);
+      if (id === 'b') throw new Error('seats_exceed_capacity');
+    }),
+    /seats_exceed_capacity/,
+  );
+  assert.deepEqual(calls, [['a', 3], ['b', 6], ['a', 5]]);
+  let count = 0;
+  await assert.rejects(
+    runChanges(changes, async () => {
+      if ((count += 1) > 1) throw new Error('x');
+    }),
+    /seats_half_moved/,
+  );
 });

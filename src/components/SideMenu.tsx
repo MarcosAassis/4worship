@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, DoorOpen, LogOut, Plus, Settings, X } from 'lucide-react';
+import { Check, Church, DoorOpen, LogOut, Plus, Settings, X } from 'lucide-react';
 import { MinistryType, Organization, User } from '../types';
 import { roleLabels, say, typeInfo } from '../services/ministry';
 import { MinistryLogo } from './MinistryLogo';
@@ -21,6 +21,8 @@ interface SideMenuProps {
   onSelect: (id: string) => void;
   /** Entrar em outro ou criar. */
   onOther: () => void;
+  /** Só para quem responde por uma igreja. */
+  onOpenChurch?: () => void;
   onSettings: () => void;
   /** Sair deste ministério de vez (só na nuvem). */
   onQuit?: () => void;
@@ -38,6 +40,7 @@ export const SideMenu: React.FC<SideMenuProps> = ({
   ministries,
   onSelect,
   onOther,
+  onOpenChurch,
   onSettings,
   onQuit,
   onLogout,
@@ -102,6 +105,11 @@ export const SideMenu: React.FC<SideMenuProps> = ({
       </div>
 
       <div className="min-h-0 flex-1 space-y-1 overflow-y-auto p-2">
+        {onOpenChurch && (
+          <button type="button" onClick={run(onOpenChurch)} className={`${item} bg-teal-700 text-white`}>
+            <Church className="h-4 w-4" /> Visão da igreja
+          </button>
+        )}
         <p className="px-3 pt-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">
           {say(type, 'Seus ministérios')}
         </p>

@@ -36,7 +36,8 @@ import { AppTheme, applyTheme } from '../theme';
 import * as api from './db';
 import { loadBilling, renews, RENEWAL_WARNING, syncBilling, takeBillingReturn } from './billing';
 import { PlanSection } from './PlanSection';
-import { ChurchInviteSheet, ChurchSection, MyChurchScreen, MyChurchSheet, titled } from './Churches';
+import { ChurchDashboard } from './ChurchDashboard';
+import { ChurchInviteSheet, ChurchSection, titled } from './Churches';
 import { TERMS_VERSION } from '../config/legal';
 import { setErrorReportToken } from '../services/errorReport';
 import { DeleteAccountDialog } from './DeleteAccount';
@@ -427,13 +428,16 @@ function Cloud() {
   // Entrou, saiu ou criou uma igreja: o nome muda na troca de ministérios.
   const churchChanged = () => {
     setChurchVersion((version) => version + 1);
-    void loadChurches();
-    void loadMemberships(shownOrg.current ?? undefined);
+    return Promise.all([loadChurches(), loadMemberships(shownOrg.current ?? undefined)]);
   };
 
   const current = memberships?.find((m) => m.organizationId === orgId);
-  // Sem ministério, "Minha igreja" é uma tela; com ministério, uma janela por cima.
-  const openMyChurch = () => (memberships?.length ? setShowChurch(true) : setChoosing(false));
+  // Sem ministério, a visão da igreja já é a tela inicial: basta sair da escolha de ministério.
+  const openMyChurch = () => {
+    setIsSettingsOpen(false);
+    if (memberships?.length) setShowChurch(true);
+    else setChoosing(false);
+  };
 
   const remote: RemoteAuth = {
     recovering: recovering && Boolean(session),
@@ -614,9 +618,6 @@ function Cloud() {
   return (
     <>
       {renderPage()}
-      {showChurch && session && !recovering && Boolean(churches?.length) && (
-        <MyChurchSheet churches={churches!} onChanged={churchChanged} onClose={() => setShowChurch(false)} />
-      )}
       {showInvite && session && !recovering && (
         <ChurchInviteSheet
           onClose={() => setShowInvite(false)}
@@ -674,17 +675,27 @@ function Cloud() {
 
   if (switching) return <Screen>Trocando de ministério…</Screen>;
 
-  // Responsável por igreja sem nenhum ministério: entra direto na tela da igreja.
-  if (session && !recovering && !choosing && memberships && !memberships.length) {
+  // Visão da igreja: aberta a partir do ministério, ou direto para quem não tem ministério nenhum.
+  if (session && !recovering && memberships && (showChurch || (!memberships.length && !choosing))) {
     if (churches === undefined) return <Screen>Carregando…</Screen>;
     if (churches?.length) {
+      const solo = !memberships.length;
+      const shown = memberships.find((m) => m.organizationId === orgId);
       return (
         <>
           {toastView}
-          <MyChurchScreen
+          <ChurchDashboard
             churches={churches}
+            types={Object.fromEntries(memberships.map((m) => [m.organizationId, ministryType(m.type)]))}
+            theme={theme}
+            onToggleTheme={() => handleChangeTheme(theme === 'dark' ? 'light' : 'dark')}
             onChanged={churchChanged}
-            onMinistry={() => setChoosing(true)}
+            onBack={
+              solo
+                ? undefined
+                : { label: choosing || !shown ? 'Voltar' : `Voltar para ${shown.organizationName}`, run: () => setShowChurch(false) }
+            }
+            onMinistry={solo ? () => setChoosing(true) : undefined}
             onInvite={() => setShowInvite(true)}
             onLogout={logout}
             onDeleteAccount={() => setDeletingAccount(true)}
@@ -1058,6 +1069,7 @@ function Cloud() {
         ministries={ministryOptions}
         onSelectMinistry={(id) => void openMinistry(id)}
         onOtherMinistry={() => setChoosing(true)}
+        onOpenChurch={churches?.length ? openMyChurch : undefined}
       >
         {tab === 'home' && (
           <DashboardOverview
@@ -1331,7 +1343,7 @@ function Cloud() {
               isAdmin={me.role === 'ADMIN'}
               churches={churches}
               onChanged={churchChanged}
-              onOpenMyChurch={() => setShowChurch(true)}
+              onOpenMyChurch={openMyChurch}
               onOpenInvite={() => setShowInvite(true)}
               showToast={showToast}
             />

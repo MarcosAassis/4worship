@@ -11,6 +11,7 @@ import {
   ChevronsUpDown,
   ChevronRight,
   CircleUser,
+  Church,
 } from 'lucide-react';
 import { AppTab, Organization, User } from '../types';
 import { hasRepertoire, ministryType, roleLabels, say } from '../services/ministry';
@@ -44,6 +45,8 @@ interface AppShellProps {
   ministries?: MinistryOption[];
   onSelectMinistry?: (id: string) => void;
   onOtherMinistry?: () => void;
+  /** Só para quem responde por uma igreja. */
+  onOpenChurch?: () => void;
   children: React.ReactNode;
 }
 
@@ -84,6 +87,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   ministries = [],
   onSelectMinistry,
   onOtherMinistry,
+  onOpenChurch,
   children,
 }) => {
   const [userMenuOpen, setUserMenuOpen] = useState(false);
@@ -267,6 +271,16 @@ export const AppShell: React.FC<AppShellProps> = ({
           ) : null}
         </div>
 
+        {onOpenChurch && (
+          <button
+            type="button"
+            onClick={onOpenChurch}
+            className="mx-3 mt-3 flex min-h-11 items-center gap-2 rounded-xl bg-teal-700 px-3 text-sm font-extrabold text-white hover:bg-teal-800"
+          >
+            <Church className="h-4 w-4" /> Visão da igreja
+          </button>
+        )}
+
         <nav className="sidebar-scroll flex-1 overflow-y-auto px-3 py-2">
           <NavButtons />
         </nav>
@@ -383,7 +397,7 @@ export const AppShell: React.FC<AppShellProps> = ({
             className="flex min-w-0 items-center gap-2.5"
           >
             <MinistryLogo org={activeOrg} size="sm" className="rounded-xl" />
-            <div className="text-left">
+            <div className="min-w-0 text-left">
               <p className="max-w-[180px] truncate text-sm font-extrabold leading-none">{activeOrg.name}</p>
               {activeOrg.churchName?.trim() ? (
                 <p className="mt-0.5 max-w-[180px] truncate text-[10px] text-slate-500">{activeOrg.churchName}</p>
@@ -392,6 +406,16 @@ export const AppShell: React.FC<AppShellProps> = ({
             <ChevronRight className="h-4 w-4 shrink-0 text-indigo-600" />
           </button>
           <div className="flex shrink-0 items-center gap-1.5">
+            {onOpenChurch && (
+              <button
+                type="button"
+                onClick={onOpenChurch}
+                aria-label="Visão da igreja"
+                className="flex items-center gap-1 rounded-xl bg-teal-700 p-2 text-[11px] font-extrabold text-white shadow-xs"
+              >
+                <Church className="h-4 w-4" /> Igreja
+              </button>
+            )}
             <button
               onClick={onToggleTheme}
               aria-label={isDark ? 'Usar tema claro' : 'Usar tema escuro'}
@@ -460,6 +484,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           ministries={ministries}
           onSelect={(id) => onSelectMinistry?.(id)}
           onOther={() => (onOtherMinistry ?? onLeaveMinistry)()}
+          onOpenChurch={onOpenChurch}
           onSettings={onOpenSettings}
           onQuit={onQuitMinistry}
           onLogout={onLogout}

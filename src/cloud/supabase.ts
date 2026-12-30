@@ -239,6 +239,8 @@ export function errorMessage(error: unknown): string {
     invalid_seats: 'Informe um número de vagas, de zero para cima.',
     seats_below_people: 'O número é menor que as vagas que o ministério já usa.',
     seats_exceed_capacity: 'A soma das vagas fixas passa da capacidade da igreja.',
+    seats_changed: 'As vagas mudaram enquanto isso. Confira os números e tente de novo.',
+    seats_half_moved: 'Não deu para terminar nem para voltar atrás. Confira as vagas de cada ministério.',
     invalid_role: 'Papel inválido. Atualize a tela e tente de novo.',
     last_church_admin: 'A igreja precisa de pelo menos um administrador.',
     setlist_changed:

@@ -582,7 +582,7 @@ export const AuthOnboarding: React.FC<AuthOnboardingProps> = ({
                   onClick={remote.openMyChurch}
                   className="flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl border border-white/10 text-xs font-bold text-white/80 hover:bg-white/10"
                 >
-                  <Church className="h-4 w-4" /> Minha igreja
+                  <Church className="h-4 w-4" /> Visão da igreja
                 </button>
               )}
 

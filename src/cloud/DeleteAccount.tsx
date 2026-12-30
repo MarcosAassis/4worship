@@ -297,7 +297,7 @@ export function DeleteAccountDialog({
               <p role="alert" className="break-words rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800">
                 Você é a única pessoa administradora {orphaned!.length > 1 ? 'das igrejas' : 'da igreja'}: {orphaned!.join(', ')}.
                 Ao excluir a conta, {orphaned!.length > 1 ? 'elas serão desfeitas' : 'ela será desfeita'} e os ministérios voltam
-                a ser independentes, sem perder os dados. Para evitar, torne outra pessoa administradora em “Minha igreja”.
+                a ser independentes, sem perder os dados. Para evitar, torne outra pessoa administradora na visão da igreja.
               </p>
             )}
             {unchecked && (

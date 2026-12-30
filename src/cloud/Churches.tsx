@@ -8,16 +8,16 @@ import { churchSubscriptionNotice, loadBilling } from './billing';
 import * as api from './db';
 import { errorMessage } from './supabase';
 
-const field =
+export const field =
   'mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20';
-const primary = 'min-h-11 rounded-xl bg-indigo-600 px-4 text-xs font-bold text-white hover:bg-indigo-700 disabled:opacity-50';
-const secondary =
+export const primary = 'min-h-11 rounded-xl bg-indigo-600 px-4 text-xs font-bold text-white hover:bg-indigo-700 disabled:opacity-50';
+export const secondary =
   'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50';
-const danger = 'min-h-11 rounded-xl border border-rose-200 px-4 text-xs font-bold text-rose-700 hover:bg-rose-50 disabled:opacity-50';
+export const danger = 'min-h-11 rounded-xl border border-rose-200 px-4 text-xs font-bold text-rose-700 hover:bg-rose-50 disabled:opacity-50';
 
-const link = 'block min-h-11 text-left text-xs font-bold text-indigo-700 underline';
+export const link = 'block min-h-11 text-left text-xs font-bold text-indigo-700 underline';
 
-const ROLES: Record<api.ChurchRole, string> = { ADMIN: 'Administrador', MEMBER: 'Membro', VIEWER: 'Visualizador' };
+export const ROLES: Record<api.ChurchRole, string> = { ADMIN: 'Administrador', MEMBER: 'Membro', VIEWER: 'Visualizador' };
 /** "seats": o banco já tem as vagas e os pedidos (migração 002300). */
 const roleHints = (seats: boolean): Record<api.ChurchRole, string> => ({
   ADMIN: seats
@@ -28,14 +28,14 @@ const roleHints = (seats: boolean): Record<api.ChurchRole, string> => ({
     ? 'só acompanha ministérios, vagas e responsáveis, sem o código.'
     : 'só acompanha ministérios, quantidades e responsáveis, sem o código.',
 });
-const PLAN_NAMES = { free: 'Grátis', up_to_25: 'Até 25', unlimited: 'Ilimitado' };
-const seatsText = (count: number) => `${count} ${count === 1 ? 'vaga' : 'vagas'}`;
+export const PLAN_NAMES = { free: 'Grátis', up_to_25: 'Até 25', unlimited: 'Ilimitado' };
+export const seatsText = (count: number) => `${count} ${count === 1 ? 'vaga' : 'vagas'}`;
 
-const people = (count: number) => `${count} ${count === 1 ? 'pessoa' : 'pessoas'}`;
+export const people = (count: number) => `${count} ${count === 1 ? 'pessoa' : 'pessoas'}`;
 /** "Igreja X", sem repetir a palavra quando o nome já começa com ela. */
 export const titled = (name: string) => (/^igreja\b/i.test(name) ? name : `Igreja ${name}`);
 
-const CodeBox: React.FC<{ label: string; code: string; hint: string; children?: React.ReactNode }> = ({
+export const CodeBox: React.FC<{ label: string; code: string; hint: string; children?: React.ReactNode }> = ({
   label,
   code,
   hint,
@@ -71,7 +71,7 @@ const CodeBox: React.FC<{ label: string; code: string; hint: string; children?: 
 };
 
 /** Uma ação por vez, com o erro mostrado junto dos botões. */
-function useAction() {
+export function useAction() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const run = async (task: () => Promise<void>) => {
@@ -89,7 +89,7 @@ function useAction() {
   return { busy, error, setError, run };
 }
 
-const Failure: React.FC<{ message: string | null }> = ({ message }) =>
+export const Failure: React.FC<{ message: string | null }> = ({ message }) =>
   message ? <p role="alert" className="text-xs font-semibold text-rose-700">{message}</p> : null;
 
 interface ChurchSectionProps {
@@ -129,7 +129,7 @@ export const ChurchSection: React.FC<ChurchSectionProps> = ({
   const [stillCharged, setStillCharged] = useState<string | null>(null);
   const { busy, error, setError, run } = useAction();
 
-  // Também quando a ligação é desfeita em "Minha igreja", por cima desta tela.
+  // Também quando a ligação é desfeita na visão da igreja.
   const linked = churches.some((c) => c.organizations.some((o) => o.id === organizationId));
   const load = async () => {
     const next = await api.organizationChurch(organizationId);
@@ -304,7 +304,7 @@ export const ChurchSection: React.FC<ChurchSectionProps> = ({
             </p>
           ) : (
             <p className="text-xs text-slate-500">
-              {churches.some((c) => c.code) ? 'O código está em “Minha igreja”.' : 'Peça o código a quem responde pela igreja.'}
+              {churches.some((c) => c.code) ? 'O código está na visão da igreja.' : 'Peça o código a quem responde pela igreja.'}
             </p>
           )}
           <div className="flex flex-wrap gap-2">
@@ -322,7 +322,7 @@ export const ChurchSection: React.FC<ChurchSectionProps> = ({
 
       {responsible && (
         <button type="button" onClick={onOpenMyChurch} className={secondary}>
-          Minha igreja
+          Abrir a visão da igreja
         </button>
       )}
       <button type="button" onClick={onOpenInvite} className={link}>
@@ -332,10 +332,10 @@ export const ChurchSection: React.FC<ChurchSectionProps> = ({
   );
 };
 
-const CODE_STAYS = 'O código atual da igreja continua valendo: depois, você pode gerar um novo.';
+export const CODE_STAYS = 'O código atual da igreja continua valendo: depois, você pode gerar um novo.';
 
 /** Depois de tirar o acesso de alguém que pode ter visto o código. */
-const CodeSuggestion: React.FC<{ onNewCode: () => void }> = ({ onNewCode }) => (
+export const CodeSuggestion: React.FC<{ onNewCode: () => void }> = ({ onNewCode }) => (
   <div role="status" className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2">
     <p className="text-xs font-semibold text-amber-800">
       O código antigo da igreja continua valendo para quem já o viu.
@@ -367,7 +367,7 @@ const RoleSelect: React.FC<{
 );
 
 /** Quem responde pela igreja. Só o administrador convida, muda papel e remove. */
-const ChurchAdminsList: React.FC<{ church: api.Church; onChanged: () => void; onNewCode: () => void }> = ({
+export const ChurchAdminsList: React.FC<{ church: api.Church; onChanged: () => void; onNewCode: () => void }> = ({
   church,
   onChanged,
   onNewCode,
@@ -532,42 +532,17 @@ const ChurchAdminsList: React.FC<{ church: api.Church; onChanged: () => void; on
   );
 };
 
-const Capacity: React.FC<{ church: api.Church }> = ({ church }) => {
-  if (church.capacity === undefined) return null;
-  const used = church.used ?? church.total_people;
-  return (
-    <div className="space-y-1 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
-      <p className="text-sm font-bold text-slate-900">
-        {church.exempt ? 'Igreja isenta' : church.plan && `Plano ${PLAN_NAMES[church.plan]}`}
-      </p>
-      {church.capacity === null ? (
-        <p>{seatsText(used)} em uso, sem limite.</p>
-      ) : (
-        <>
-          <p className="font-bold text-slate-900">
-            {used} de {seatsText(church.capacity)} em uso
-          </p>
-          <p>
-            {seatsText(church.available ?? 0)} {church.available === 1 ? 'livre' : 'livres'} para dividir
-            {church.reserved ? `. Vagas fixas nos ministérios: ${church.reserved}.` : '.'}
-          </p>
-          {used > church.capacity && (
-            <p className="font-bold text-amber-700">Acima da capacidade: ninguém sai, mas não entra gente nova.</p>
-          )}
-        </>
-      )}
-      {church.enforced === false && <p>Os limites ainda não estão valendo.</p>}
-      <p>Na igreja, quem tem conta usa uma vaga só, contada no ministério em que entrou primeiro.</p>
-    </div>
-  );
-};
-
 /** Ministérios pedindo para entrar. Só o administrador da igreja responde. */
-const Requests: React.FC<{ church: api.Church; onChanged: () => void }> = ({ church, onChanged }) => {
+export const Requests: React.FC<{ church: api.Church; onChanged: () => void; onCount: (count: number) => void }> = ({
+  church,
+  onChanged,
+  onCount,
+}) => {
   const [requests, setRequests] = useState<api.ChurchRequest[]>([]);
   const { busy, error, setError, run } = useAction();
 
   const load = () => api.churchRequests(church.id).then((list) => setRequests(list ?? []));
+  useEffect(() => onCount(requests.length), [requests.length]);
   useEffect(() => {
     void load().catch((failure) => setError(errorMessage(failure)));
   }, [church.id]);
@@ -588,7 +563,7 @@ const Requests: React.FC<{ church: api.Church; onChanged: () => void }> = ({ chu
     });
   };
 
-  if (!requests.length && !error) return null;
+  if (!requests.length && !error) return <p className="text-sm text-slate-500">Nenhum pedido esperando resposta.</p>;
   return (
     <div className="space-y-2">
       <p className="text-xs font-bold text-slate-700">Pedidos para entrar</p>
@@ -616,269 +591,6 @@ const Requests: React.FC<{ church: api.Church; onChanged: () => void }> = ({ chu
     </div>
   );
 };
-
-type Ministry = api.Church['organizations'][number];
-
-/** Um ministério da igreja: pessoas, vagas e, para quem pode, o número fixo e o desligamento. */
-const MinistryRow: React.FC<{
-  church: api.Church;
-  ministry: Ministry;
-  onChanged: () => void;
-  onUnlinked: () => void;
-}> = ({ church, ministry, onChanged, onUnlinked }) => {
-  const [editing, setEditing] = useState(false);
-  const [value, setValue] = useState('');
-  const { busy, error, setError, run } = useAction();
-  const seats = church.capacity !== undefined;
-  const distributes = seats && church.role !== 'VIEWER';
-  const fixed = ministry.seats ?? null;
-
-  const save = (next: number | null) =>
-    void run(async () => {
-      await api.setMinistrySeats(ministry.id, next);
-      setEditing(false);
-      onChanged();
-    });
-
-  return (
-    <li className="space-y-2 rounded-xl border border-slate-200 px-3 py-2">
-      <div>
-        <p className="break-words text-sm font-bold text-slate-900">{ministry.name}</p>
-        <p className="text-[11px] text-slate-500">
-          {people(ministry.people)}
-          {ministry.used !== undefined && ` · ${seatsText(ministry.used)} em uso`}
-        </p>
-        {ministry.used !== undefined && ministry.people > ministry.used && (
-          <p className="text-[11px] text-slate-500">
-            {ministry.people - ministry.used === 1 ? '1 pessoa usa' : `${ministry.people - ministry.used} pessoas usam`} vaga de
-            outro ministério.
-          </p>
-        )}
-        {seats && (
-          <p className="text-[11px] text-slate-500">
-            {fixed === null ? 'Divide as vagas livres' : `Vagas fixas: ${fixed}`}
-          </p>
-        )}
-      </div>
-
-      {editing ? (
-        <form
-          className="space-y-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (!/^\d{1,6}$/.test(value.trim())) return setError('Informe um número de vagas, de zero para cima.');
-            save(Number(value));
-          }}
-        >
-          <label className="block text-xs font-bold text-slate-700">
-            Vagas fixas para {ministry.name}
-            <input autoFocus type="number" inputMode="numeric" min={0} value={value} onChange={(e) => setValue(e.target.value)} className={field} />
-          </label>
-          <div className="flex flex-wrap gap-2">
-            <button type="submit" disabled={busy} className={primary}>
-              Salvar
-            </button>
-            {fixed !== null && (
-              <button type="button" disabled={busy} onClick={() => save(null)} className={secondary}>
-                Tirar o número
-              </button>
-            )}
-            <button type="button" disabled={busy} onClick={() => setEditing(false)} className={secondary}>
-              Cancelar
-            </button>
-          </div>
-        </form>
-      ) : (
-        (distributes || church.role === 'ADMIN') && (
-          <div className="flex flex-wrap gap-2">
-            {distributes && (
-              <button
-                type="button"
-                disabled={busy}
-                aria-label={`Vagas de ${ministry.name}`}
-                onClick={() => {
-                  setValue(fixed === null ? '' : String(fixed));
-                  setError(null);
-                  setEditing(true);
-                }}
-                className={secondary}
-              >
-                {fixed === null ? 'Definir vagas' : 'Mudar vagas'}
-              </button>
-            )}
-            {church.role === 'ADMIN' && (
-              <button
-                type="button"
-                disabled={busy}
-                aria-label={`Desligar ${ministry.name}`}
-                onClick={() => {
-                  if (!confirm(`Desligar ${ministry.name} da igreja? Ele volta a ser independente. Nada é apagado.\n\n${CODE_STAYS}`)) return;
-                  void run(async () => {
-                    await api.leaveChurch(ministry.id);
-                    onUnlinked();
-                    onChanged();
-                  });
-                }}
-                className={danger}
-              >
-                Desligar
-              </button>
-            )}
-          </div>
-        )
-      )}
-      <Failure message={error} />
-    </li>
-  );
-};
-
-const ChurchPanel: React.FC<{ church: api.Church; onChanged: () => void }> = ({ church, onChanged }) => {
-  const [code, setCode] = useState(church.code);
-  const { busy, error, run } = useAction();
-  const removal = useAction();
-  const [unlinked, setUnlinked] = useState(false);
-  useEffect(() => setUnlinked(false), [church.code]);
-  // Quem virou visualizador não continua vendo o código que já estava na tela.
-  const shown = church.role === 'VIEWER' ? null : code;
-  const newCode = () => {
-    if (!confirm('O código atual deixa de funcionar. Gerar um novo?')) return;
-    void run(async () => {
-      setCode(await api.resetChurchCode(church.id));
-      onChanged();
-    });
-  };
-
-  useEffect(() => setCode(church.code), [church.code]);
-
-  return (
-    <section className="space-y-3">
-      <h4 className="break-words text-base font-extrabold text-slate-900">{church.name}</h4>
-
-      {shown && <CodeBox
-        label="Código da igreja"
-        code={shown}
-        hint="Quem administra um ministério usa este código em Configurações para entrar na igreja."
-      >
-        {church.role === 'ADMIN' && <button
-          type="button"
-          disabled={busy}
-          onClick={newCode}
-          className={secondary}
-        >
-          <RefreshCw className="h-3.5 w-3.5" /> Gerar novo código
-        </button>}
-      </CodeBox>}
-
-      <Capacity church={church} />
-      {church.role === 'ADMIN' && church.capacity !== undefined && <Requests church={church} onChanged={onChanged} />}
-
-      <div className="space-y-2">
-        <p className="text-xs font-bold text-slate-700">Ministérios</p>
-        {!church.organizations.length && <p className="text-xs text-slate-500">Nenhum ministério na igreja.</p>}
-        <ul className="space-y-2">
-          {church.organizations.map((ministry) => (
-            <MinistryRow
-              key={ministry.id}
-              church={church}
-              ministry={ministry}
-              onChanged={onChanged}
-              onUnlinked={() => setUnlinked(true)}
-            />
-          ))}
-        </ul>
-        <p className="text-sm font-bold text-slate-900">Total: {people(church.total_people)}</p>
-        <p className="text-xs text-slate-500">Quem tem conta e participa de mais de um ministério conta uma vez.</p>
-      </div>
-      {church.role === 'ADMIN' && unlinked && <CodeSuggestion onNewCode={newCode} />}
-      <Failure message={error} />
-      <ChurchAdminsList church={church} onChanged={onChanged} onNewCode={newCode} />
-
-      {church.role === 'ADMIN' && (
-        <div className="border-t border-slate-200 pt-3">
-          <button
-            type="button"
-            disabled={busy || removal.busy}
-            onClick={() => {
-              // Só quem tinha plano pago ou isenção ganha o prazo.
-              const grace =
-                church.exempt || (church.plan && church.plan !== 'free')
-                  ? ' Cada um fica 30 dias sem limite para escolher um plano.'
-                  : '';
-              const question = `Apagar a ${titled(church.name)}?\n\nA igreja será apagada. Os ministérios continuam existindo, independentes, com escalas, músicas e membros.${grace}\n\nNão dá para desfazer.`;
-              if (!confirm(question)) return;
-              void removal.run(async () => {
-                await api.deleteChurch(church.id);
-                onChanged();
-              });
-            }}
-            className={`${danger} w-full`}
-          >
-            Apagar igreja
-          </button>
-          <Failure message={removal.error} />
-        </div>
-      )}
-    </section>
-  );
-};
-
-const Panels: React.FC<{ churches: api.Church[]; onChanged: () => void }> = ({ churches, onChanged }) => (
-  <>
-    {churches.map((church) => (
-      <ChurchPanel key={church.id} church={church} onChanged={onChanged} />
-    ))}
-  </>
-);
-
-/** "Minha igreja": só para responsáveis. */
-export const MyChurchSheet: React.FC<{ churches: api.Church[]; onChanged: () => void; onClose: () => void }> = ({
-  churches,
-  onChanged,
-  onClose,
-}) => (
-  <Sheet label="Minha igreja" title="Minha igreja" onClose={onClose}>
-    <div className="safe-area-pb min-h-0 space-y-6 overflow-y-auto p-4">
-      <Panels churches={churches} onChanged={onChanged} />
-    </div>
-  </Sheet>
-);
-
-/** Tela inicial de quem responde por uma igreja e não está em nenhum ministério. */
-export const MyChurchScreen: React.FC<{
-  churches: api.Church[];
-  onChanged: () => void;
-  onMinistry: () => void;
-  onInvite: () => void;
-  onLogout: () => void;
-  onDeleteAccount: () => void;
-}> = ({ churches, onChanged, onMinistry, onInvite, onLogout, onDeleteAccount }) => (
-  <main className="min-h-screen bg-[#f6f5f2] px-4 py-6 text-slate-900">
-    <div className="mx-auto max-w-md space-y-4">
-      <h1 className="text-xl font-extrabold tracking-tight">Minha igreja</h1>
-      <div className="space-y-6 rounded-2xl border border-slate-200 bg-white p-4">
-        <Panels churches={churches} onChanged={onChanged} />
-      </div>
-      <button type="button" onClick={onMinistry} className={`${primary} w-full`}>
-        Criar ou entrar em um ministério
-      </button>
-      <button type="button" onClick={onInvite} className={`${secondary} w-full`}>
-        Tenho um convite de responsável por igreja
-      </button>
-      <div className="flex flex-wrap justify-center gap-x-6">
-        <button type="button" onClick={onLogout} className="min-h-11 text-xs font-bold text-slate-600">
-          Sair da conta
-        </button>
-        <button type="button" onClick={onDeleteAccount} className="min-h-11 text-xs font-bold text-rose-700">
-          Excluir minha conta
-        </button>
-      </div>
-      <nav className="flex flex-wrap justify-center gap-x-4 gap-y-2 text-xs font-semibold text-slate-600">
-        <a className="underline" href="/termos">Termos de uso</a>
-        <a className="underline" href="/privacidade">Privacidade</a>
-      </nav>
-    </div>
-  </main>
-);
 
 /** Quem recebeu um convite passa a responder pela igreja. */
 export const ChurchInviteSheet: React.FC<{ onAccepted: (churchName: string) => Promise<void>; onClose: () => void }> = ({
