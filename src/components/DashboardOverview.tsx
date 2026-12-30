@@ -12,6 +12,7 @@ import {
   CalendarOff,
   Sparkles,
   BellRing,
+  Repeat,
 } from 'lucide-react';
 import { WorshipEvent, Song, User, Organization, AppTab } from '../types';
 import { UnavailabilityEditor } from './UnavailabilityEditor';
@@ -128,6 +129,13 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
   const waiting = awaitingMe.length ? awaitingMe : teamPending;
   const scales = waiting.length === 1 ? '1 escala' : `${waiting.length} escalas`;
 
+  // O ensaio mais perto, de qualquer escala publicada que ainda não passou.
+  const rehearsal = events
+    .filter((e) => e.status === 'PUBLISHED' && e.rehearsalDate && e.rehearsalDate >= today)
+    .sort((a, b) =>
+      `${a.rehearsalDate} ${a.rehearsalTime ?? ''}`.localeCompare(`${b.rehearsalDate} ${b.rehearsalTime ?? ''}`),
+    )[0];
+
   const stats = [
     { tab: 'schedules' as const, icon: Calendar, value: events.length, label: events.length === 1 ? 'escala' : 'escalas', tone: 'text-indigo-600' },
     ...(repertoire
@@ -207,6 +215,22 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
         </button>
       )}
 
+      {rehearsal && (
+        <button
+          type="button"
+          onClick={() => onSelectEvent(rehearsal)}
+          className="flex min-h-11 w-full items-center gap-3 rounded-2xl border border-slate-200/80 bg-white px-4 py-3 text-left shadow-xs transition hover:border-indigo-200"
+        >
+          <Repeat className="h-4 w-4 shrink-0 text-indigo-600" />
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-bold text-slate-900">Próximo ensaio</span>
+            <span className="block break-words text-xs font-semibold text-indigo-700">{rehearsalLabel(rehearsal)}</span>
+            <span className="block truncate text-[11px] text-slate-500">{rehearsal.title}</span>
+          </span>
+          <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
+        </button>
+      )}
+
       <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
         <div className="mb-4 flex items-center justify-between">
           <h3 className="text-sm font-bold text-slate-900">Próximas escalas</h3>
@@ -245,9 +269,6 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
                     <span className="truncate">{evt.location}</span>
                   </p>
                   <p className={`mt-0.5 text-xs font-semibold ${note.tone}`}>{note.text}</p>
-                  {rehearsalLabel(evt) && (
-                    <p className="mt-0.5 break-words text-xs font-semibold text-indigo-700">Ensaio: {rehearsalLabel(evt)}</p>
-                  )}
                 </div>
                 <div className="shrink-0 text-right">
                   <span
