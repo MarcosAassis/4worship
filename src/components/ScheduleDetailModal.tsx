@@ -210,12 +210,12 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
             )}
             {past && <span className="text-xs font-semibold text-slate-500">Data passada: não dá para publicar.</span>}
             <button
-              hidden={past}
+              hidden={past || currentEvent.status !== 'DRAFT'}
               onClick={() => onPublish(currentEvent)}
               className="flex items-center space-x-1.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-3.5 py-1.5 rounded-xl shadow-xs transition touch-manipulation active:scale-95"
             >
               <Send className="w-3.5 h-3.5" />
-              <span>{currentEvent.status === 'DRAFT' ? 'Publicar escala' : 'Avisar de novo'}</span>
+              <span>Publicar escala</span>
             </button>
           </div>
         </div>

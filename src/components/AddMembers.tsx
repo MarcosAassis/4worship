@@ -97,7 +97,6 @@ export const AddMembers: React.FC<AddMembersProps> = ({
       {added > 0 && (
         <p role="status" className="text-[11px] font-semibold text-emerald-700">
           {added === 1 ? '1 pessoa adicionada à escala.' : `${added} pessoas adicionadas à escala.`}
-          {event.status === 'PUBLISHED' && event.date >= today && ' Use “Avisar de novo” para avisar no celular.'}
         </p>
       )}
 

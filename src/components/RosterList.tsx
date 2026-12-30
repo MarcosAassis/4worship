@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
-import { Check, MessageCircle, Trash2, X } from 'lucide-react';
+import { Check, Trash2, X } from 'lucide-react';
 import type { AttendanceStatus, InstrumentType, ScheduleMember, User, WorshipEvent } from '../types';
 import { initials } from '../services/songMedia';
-import { formatDate, hasStarted } from '../services/dates';
+import { hasStarted } from '../services/dates';
 import { applyChoices, byPerson, changeWarnings, functionChangeText, heldInstruments, heldKey, personStatus, unavailability } from '../services/roster';
 import { FunctionsButton, FunctionsDialog } from './FunctionsDialog';
 import { FunctionMark } from './functionIcons';
@@ -122,7 +122,6 @@ export const RosterList: React.FC<RosterListProps> = ({
           const { userId, user: person } = lines[0];
           const user = users.find((u) => u.id === userId);
           const blocked = user && unavailability(user, event, events);
-          const phone = person.phone?.replace(/\D/g, '');
           const name = person.name;
           const held = heldInstruments(event, userId);
           const editable = !readOnly && user && !user.removedAt && !person.removedAt;
@@ -207,24 +206,6 @@ export const RosterList: React.FC<RosterListProps> = ({
               <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0 flex-1">{memberExtras?.(lines)}</div>
                 <div className="flex shrink-0 items-center gap-1">
-                  {phone && (
-                    <a
-                      href={`https://wa.me/${phone}${
-                        !readOnly && changed.length
-                          ? `?text=${encodeURIComponent(
-                              `Olá, ${name}! Sua função em "${event.title}" (${formatDate(event.date)}) mudou de ${changed.map((m) => m.previousInstrument).join(', ')} para ${changed.map((m) => m.instrument).join(', ')}. Pode confirmar de novo?`,
-                            )}`
-                          : ''
-                      }`}
-                      target="_blank"
-                      rel="noreferrer"
-                      aria-label={`WhatsApp de ${name}`}
-                      title="WhatsApp"
-                      className="rounded-lg p-2 text-emerald-700 hover:bg-emerald-50"
-                    >
-                      <MessageCircle className="h-4 w-4" />
-                    </a>
-                  )}
                   {!readOnly && (
                     <button
                       type="button"
