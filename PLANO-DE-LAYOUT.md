@@ -35,6 +35,8 @@ Feito a partir do briefing de layout. Nada foi alterado no app ainda.
 3. Próximas escalas com data, horário, situação escrita e quantas confirmações faltam.
 4. Números e conteúdo secundário vão para baixo.
 
+5. Pedido junto com a fase: **Duplicar escala** para outro dia, já editável. A cópia nasce como rascunho.
+
 **Pronto quando:** abrindo o app no celular, o líder vê a próxima ação sem rolar a tela.
 
 ### Fase 2: Lista e detalhe da escala

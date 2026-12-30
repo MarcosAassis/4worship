@@ -97,6 +97,7 @@ export default function App() {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [openOwn, setOpenOwn] = useState(false);
   const [suggesting, setSuggesting] = useState(false);
+  const [copyFrom, setCopyFrom] = useState<WorshipEvent | null>(null);
   const [theme, setTheme] = useState<AppTheme>(() => SessionStore.getTheme());
 
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -465,6 +466,7 @@ export default function App() {
             canManage={canManage}
             onOpenNewEvent={() => setIsNewEventOpen(true)}
             onOpenNewSong={() => setIsNewSongOpen(true)}
+            onSuggest={canManage && upcomingDrafts.length ? () => setSuggesting(true) : undefined}
             onOpenSettings={() => setIsSettingsOpen(true)}
             onSelectEvent={(evt) => setSelectedDetailEvent(evt)}
             onNavigateToTab={setCurrentTab}
@@ -474,6 +476,7 @@ export default function App() {
 
         {tab === 'schedules' && (
           <SchedulesView
+            onDuplicate={canManage ? setCopyFrom : undefined}
             events={orgEvents}
             readOnly={!canManage}
             onSelectEvent={(evt) => setSelectedDetailEvent(evt)}
@@ -518,6 +521,14 @@ export default function App() {
 
       {selectedDetailEvent && orgEvents.some((e) => e.id === selectedDetailEvent.id) && (
         <ScheduleDetailModal
+          onDuplicate={
+            canManage
+              ? (source) => {
+                  setSelectedDetailEvent(null);
+                  setCopyFrom(source);
+                }
+              : undefined
+          }
           event={selectedDetailEvent}
           allEvents={orgEvents}
           allUsers={orgUsers}
@@ -549,9 +560,13 @@ export default function App() {
         />
       )}
 
-      {isNewEventOpen && (
+      {(isNewEventOpen || copyFrom) && (
         <NewEventModal
-          onClose={() => setIsNewEventOpen(false)}
+          source={copyFrom ?? undefined}
+          onClose={() => {
+            setIsNewEventOpen(false);
+            setCopyFrom(null);
+          }}
           onSave={handleCreateEvent}
           currentUser={currentUser}
           allUsers={orgUsers}

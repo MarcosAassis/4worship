@@ -5,7 +5,9 @@ import { X, Calendar, Plus, Users } from 'lucide-react';
 import { WorshipEvent, User, EventPurpose } from '../types';
 import { PurposeField } from './PurposeField';
 import { MinistryKind } from './functionOptions';
-import { applyChoices, type Choice } from '../services/roster';
+import { applyChoices, unavailability, type Choice } from '../services/roster';
+import { addDays, copyChoices, daysBetween, nextCopyDate } from '../services/duplicate';
+import { usesSongs } from '../services/ministry';
 import { MemberPicker } from './MemberPicker';
 import { memberIds } from './AddMembers';
 import { RehearsalFields } from './RehearsalFields';
@@ -22,6 +24,8 @@ interface NewEventModalProps {
   today?: string;
   /** Falso na nuvem sem a migração 001600. */
   rehearsal?: boolean;
+  /** Duplicar: a escala de onde vêm os dados. A cópia nasce em rascunho. */
+  source?: WorshipEvent;
 }
 
 /** Próximo domingo depois de hoje, no fuso do aparelho. */
@@ -40,25 +44,40 @@ export const NewEventModal: React.FC<NewEventModalProps> = ({
   allEvents,
   today,
   rehearsal = true,
+  source,
 }) => {
   const type = useContext(MinistryKind);
-  const [purpose, setPurpose] = useState<EventPurpose>('service');
-  const [title, setTitle] = useState('Culto de Domingo - Noite');
-  const [date, setDate] = useState(nextSunday);
-  const [time, setTime] = useState('19:00');
-  const [endTime, setEndTime] = useState('21:00');
-  const [location, setLocation] = useState('Nave Principal - Altar Central');
+  const [purpose, setPurpose] = useState<EventPurpose>(source?.purpose ?? 'service');
+  const [title, setTitle] = useState(source?.title ?? 'Culto de Domingo - Noite');
+  const [date, setDate] = useState(() => (source ? nextCopyDate(source.date, today ?? todayIso()) : nextSunday()));
+  const [time, setTime] = useState(source?.time ?? '19:00');
+  const [endTime, setEndTime] = useState(source ? source.endTime ?? '' : '21:00');
+  const [location, setLocation] = useState(source?.location ?? 'Nave Principal - Altar Central');
   // Quem cria a escala não vira líder dela: líder é uma escolha.
-  const [leaderId, setLeaderId] = useState('');
+  const [leaderId, setLeaderId] = useState(
+    () => allUsers.find((u) => u.id === source?.leaderId && !u.removedAt)?.id ?? '',
+  );
   const [generalNotes, setGeneralNotes] = useState(
-    `${type === 'music' ? 'Passagem de som' : 'Chegada'} às 17h30. Vestimenta preto e azul.`,
+    source
+      ? source.generalNotes ?? ''
+      : `${type === 'music' ? 'Passagem de som' : 'Chegada'} às 17h30. Vestimenta preto e azul.`,
   );
 
-  const [practice, setPractice] = useState<Rehearsal>({});
+  // O ensaio da original acompanha o dia escolhido; depois de editado, fica como a pessoa deixou.
+  const [edited, setPractice] = useState<Rehearsal | null>(null);
+  const practice: Rehearsal =
+    edited ??
+    (source?.rehearsalDate && date
+      ? {
+          rehearsalDate: addDays(source.rehearsalDate, daysBetween(source.date, date)),
+          rehearsalTime: source.rehearsalTime,
+          rehearsalLocation: source.rehearsalLocation,
+        }
+      : {});
 
   const [saving, setSaving] = useState(false);
   const [picking, setPicking] = useState(false);
-  const [chosen, setChosen] = useState<Choice[]>([]);
+  const [chosen, setChosen] = useState<Choice[]>(() => (source ? copyChoices(source, allUsers) : []));
   // O mesmo id em uma nova tentativa não cria um segundo culto.
   const [eventId] = useState(() => newId('evt'));
 
@@ -79,6 +98,16 @@ export const NewEventModal: React.FC<NewEventModalProps> = ({
     ...(type === 'dance' && { purpose }),
     createdAt: '',
   };
+
+  const songs = source && usesSongs(type, draft) ? source.setlist : [];
+  // Na cópia a equipe já vem marcada: quem não pode no dia novo precisa aparecer sem abrir a lista.
+  const blocked = source && date
+    ? chosen.flatMap(({ userId }) => {
+        const user = allUsers.find((u) => u.id === userId);
+        const reason = user && unavailability(user, draft, allEvents);
+        return user && reason ? [`${user.name}: ${reason.text}`] : [];
+      })
+    : [];
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -106,7 +135,11 @@ export const NewEventModal: React.FC<NewEventModalProps> = ({
       status: 'DRAFT',
       generalNotes,
       members: applyChoices(chosen, allUsers, draft, memberIds),
-      setlist: [],
+      setlist: songs.map((item) => ({
+        ...item,
+        id: newId('set'),
+        leadSingerId: allUsers.find((u) => u.id === item.leadSingerId && !u.removedAt)?.id,
+      })),
       ...(type === 'dance' && { purpose }),
       ...(rehearsal && practice.rehearsalDate ? practice : {}),
       createdAt: new Date().toISOString(),
@@ -128,7 +161,7 @@ export const NewEventModal: React.FC<NewEventModalProps> = ({
             <div className="w-7 h-7 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center">
               <Calendar className="w-4 h-4" />
             </div>
-            <span>Criar Nova Escala / Culto</span>
+            <span>{source ? 'Duplicar escala' : 'Criar Nova Escala / Culto'}</span>
           </h3>
           <button 
             onClick={onClose} 
@@ -219,7 +252,7 @@ export const NewEventModal: React.FC<NewEventModalProps> = ({
           </div>
 
           {rehearsal && (
-            <RehearsalFields value={practice} eventDate={date} onChange={(patch) => setPractice((p) => ({ ...p, ...patch }))} />
+            <RehearsalFields value={practice} eventDate={date} onChange={(patch) => setPractice({ ...practice, ...patch })} />
           )}
 
           <div>
@@ -258,6 +291,21 @@ export const NewEventModal: React.FC<NewEventModalProps> = ({
             )}
           </section>
 
+          {source && (
+            <p className="rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-slate-700">
+              A cópia nasce como rascunho, sem confirmações. Ninguém é avisado antes de você publicar.
+              {songs.length > 0 && ` ${songs.length} ${songs.length === 1 ? 'música vai junto' : 'músicas vão junto'}.`}
+            </p>
+          )}
+          {blocked.length > 0 && (
+            <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-amber-800">
+              <p className="font-bold">Atenção neste dia:</p>
+              {blocked.map((line) => (
+                <p key={line}>{line}</p>
+              ))}
+            </div>
+          )}
+
           {/* Footer */}
           <div className="pt-3 border-t border-slate-200 flex items-center justify-end space-x-2.5">
             <button
@@ -273,7 +321,7 @@ export const NewEventModal: React.FC<NewEventModalProps> = ({
               className="flex items-center space-x-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-4 py-2 rounded-xl shadow-xs transition touch-manipulation active:scale-95"
             >
               <Plus className="w-4 h-4" />
-              <span>{chosen.length ? `Criar com ${chosen.length} ${chosen.length === 1 ? 'pessoa' : 'pessoas'}` : 'Criar Escala'}</span>
+              <span>{source ? 'Criar cópia' : chosen.length ? `Criar com ${chosen.length} ${chosen.length === 1 ? 'pessoa' : 'pessoas'}` : 'Criar Escala'}</span>
             </button>
           </div>
 

@@ -253,6 +253,7 @@ function Cloud() {
   const linkShown = useRef(false);
   const [billingReturn, setBillingReturn] = useState(urlBilling);
   const [suggesting, setSuggesting] = useState(false);
+  const [copyFrom, setCopyFrom] = useState<WorshipEvent | null>(null);
   const [theme, setTheme] = useState<AppTheme>(() => SessionStore.getTheme());
 
   useEffect(() => applyTheme(theme), [theme]);
@@ -985,6 +986,7 @@ function Cloud() {
             canManage={canManage}
             onOpenNewEvent={() => setIsNewEventOpen(true)}
             onOpenNewSong={() => setIsNewSongOpen(true)}
+            onSuggest={canManage && upcomingDrafts.length ? () => setSuggesting(true) : undefined}
             onOpenSettings={() => setIsSettingsOpen(true)}
             onSelectEvent={(evt) => setDetailId(evt.id)}
             onNavigateToTab={setCurrentTab}
@@ -997,6 +999,7 @@ function Cloud() {
 
         {tab === 'schedules' && (
           <SchedulesView
+            onDuplicate={canManage ? setCopyFrom : undefined}
             events={events}
             readOnly={!canManage}
             today={today}
@@ -1104,6 +1107,14 @@ function Cloud() {
 
       {detail && (
         <ScheduleDetailModal
+          onDuplicate={
+            canManage
+              ? (source) => {
+                  setDetailId(null);
+                  setCopyFrom(source);
+                }
+              : undefined
+          }
           key={detail.id}
           event={detail}
           allEvents={events}
@@ -1147,9 +1158,13 @@ function Cloud() {
       )}
 
 
-      {isNewEventOpen && (
+      {(isNewEventOpen || copyFrom) && (
         <NewEventModal
-          onClose={() => setIsNewEventOpen(false)}
+          source={copyFrom ?? undefined}
+          onClose={() => {
+            setIsNewEventOpen(false);
+            setCopyFrom(null);
+          }}
           onSave={async (event) => {
             const ok = await store.commit(() => api.insertEvent(event));
             if (ok) showToast(`Escala "${event.title}" criada.`);

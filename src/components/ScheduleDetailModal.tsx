@@ -43,6 +43,8 @@ interface ScheduleDetailModalProps {
   /** Na nuvem: link e falta em cada pessoa. */
   memberExtras?: (lines: ScheduleMember[]) => React.ReactNode;
   onUnpublish?: () => void;
+  /** Abre o formulário de nova escala preenchido com esta. */
+  onDuplicate?: (event: WorshipEvent) => void;
   /** Data de hoje no fuso da igreja: publicar antes dela não é possível. */
   today?: string;
   /** Culto já começado: o músico não responde mais. */
@@ -73,6 +75,7 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
   topSlot,
   memberExtras,
   onUnpublish,
+  onDuplicate,
   today,
   started = false,
   periods,
@@ -202,6 +205,15 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
             {onUnpublish && currentEvent.status !== 'DRAFT' && (
               <button onClick={onUnpublish} className="text-xs font-semibold text-slate-600 underline">
                 Voltar para rascunho
+              </button>
+            )}
+            {onDuplicate && (
+              <button
+                type="button"
+                onClick={() => onDuplicate(currentEvent)}
+                className="rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+              >
+                Duplicar
               </button>
             )}
             {past && <span className="text-xs font-semibold text-slate-500">Data passada: não dá para publicar.</span>}

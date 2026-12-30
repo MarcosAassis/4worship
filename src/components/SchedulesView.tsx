@@ -10,6 +10,7 @@ import {
   Music,
   Sparkles,
   Search,
+  Copy,
 } from 'lucide-react';
 import { WorshipEvent } from '../types';
 import { todayIso } from '../services/songUpdates';
@@ -31,6 +32,7 @@ interface SchedulesViewProps {
   today?: string;
   /** Liderança: sugerir equipe para vários rascunhos de uma vez. */
   onSuggest?: () => void;
+  onDuplicate?: (event: WorshipEvent) => void;
 }
 
 export const SchedulesView: React.FC<SchedulesViewProps> = ({
@@ -41,6 +43,7 @@ export const SchedulesView: React.FC<SchedulesViewProps> = ({
   readOnly = false,
   today,
   onSuggest,
+  onDuplicate,
 }) => {
   const type = useContext(MinistryKind);
   const [tab, setTab] = useState<'next' | 'past'>('next');
@@ -328,6 +331,16 @@ export const SchedulesView: React.FC<SchedulesViewProps> = ({
                     <Share2 className="h-3.5 w-3.5" />
                     {copiedId === evt.id ? 'Copiado!' : 'WhatsApp'}
                   </button>
+                  {!readOnly && onDuplicate && (
+                    <button
+                      type="button"
+                      onClick={() => onDuplicate(evt)}
+                      className="flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                    >
+                      <Copy className="h-3.5 w-3.5" />
+                      Duplicar
+                    </button>
+                  )}
                   {!readOnly && (
                     <button
                       onClick={() => onDeleteEvent(evt.id)}

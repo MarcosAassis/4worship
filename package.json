@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "start": "tsx server/index.ts",
     "server": "tsx server/index.ts",
-    "test": "tsx --test server/src/services/musicMatching.test.ts server/src/services/providers.test.ts server/src/security.test.ts server/src/dataStore.test.ts server/src/authApi.test.ts server/src/billingApi.test.ts src/services/musicKeys.test.ts src/services/songUpdates.test.ts src/cloud/cloud.test.ts src/services/dates.test.ts src/services/autoSchedule.test.ts src/services/songMedia.test.ts src/services/roster.test.ts src/services/ministry.test.ts src/services/swipe.test.ts src/services/extras.test.ts src/services/rehearsal.test.ts",
+    "test": "tsx --test server/src/services/musicMatching.test.ts server/src/services/providers.test.ts server/src/security.test.ts server/src/dataStore.test.ts server/src/authApi.test.ts server/src/billingApi.test.ts src/services/musicKeys.test.ts src/services/songUpdates.test.ts src/cloud/cloud.test.ts src/services/dates.test.ts src/services/autoSchedule.test.ts src/services/songMedia.test.ts src/services/roster.test.ts src/services/ministry.test.ts src/services/swipe.test.ts src/services/extras.test.ts src/services/rehearsal.test.ts src/services/duplicate.test.ts",
     "clean": "rm -rf dist",
     "lint": "tsc --noEmit"
   },
