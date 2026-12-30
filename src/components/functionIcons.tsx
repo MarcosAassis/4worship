@@ -1,18 +1,19 @@
 // Um desenho para cada função.
 import React from 'react';
 import {
-  Camera, Crown, Drum, Drumstick, Guitar, Lightbulb, Mic, MicVocal, Piano, Projector, Radio,
+  Camera, Crown, Drum, Drumstick, Lightbulb, Mic, MicVocal, Piano, Projector, Radio,
   SlidersVertical, Star, Video, Wind,
 } from 'lucide-react';
 import type { InstrumentType } from '../types';
+import { AcousticGuitar, BassGuitar, ElectricGuitar } from './instrumentIcons';
 
 /** A segunda parte distingue as funções que usam o mesmo desenho. */
 const ICONS: Partial<Record<InstrumentType, [React.ComponentType<{ className?: string }>, string?]>> = {
   'Vocal Líder': [MicVocal],
   'Backing Vocal': [Mic],
-  Violão: [Guitar, 'Vi'],
-  Guitarra: [Guitar, 'Gt'],
-  Baixo: [Guitar, 'Bx'],
+  Violão: [AcousticGuitar],
+  Guitarra: [ElectricGuitar],
+  Baixo: [BassGuitar],
   'Teclado / Piano': [Piano],
   Bateria: [Drum],
   Percussão: [Drumstick],
