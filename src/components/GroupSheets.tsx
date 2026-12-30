@@ -1,6 +1,6 @@
 // Janelas abertas pelo menu lateral: avisos, aniversariantes, metrônomo e indisponibilidades.
 // "Meu perfil" não é janela: abre a ficha da própria pessoa.
-import React, { useContext, useState } from 'react';
+import React, { useContext, useEffect, useState } from 'react';
 import { Cake, CalendarOff, ChevronLeft, ChevronRight, CircleUser, Megaphone, Timer, Trash2 } from 'lucide-react';
 import { MinistryType, Notice } from '../types';
 import { birthdayLabel, birthdaysIn, MONTHS } from '../services/birthdays';
@@ -37,8 +37,28 @@ const authorOf = (group: GroupData, notice: Notice) =>
   group.team.find((u) => u.id === notice.authorId)?.name.replace(' (Você)', '') ?? 'Ex-integrante';
 const dateOf = (notice: Notice) => new Date(notice.createdAt).toLocaleDateString('pt-BR');
 
+// Aviso já aberto sai do Início. Fica só neste aparelho; um aviso mais novo volta a aparecer.
+const seenKey = (memberId: string) => `4worship_aviso_lido_${memberId}`;
+function seenUntil(memberId: string): string {
+  try {
+    return localStorage.getItem(seenKey(memberId)) ?? '';
+  } catch {
+    return '';
+  }
+}
+
 function Notices({ group }: { group: GroupData }) {
   const kind = useContext(MinistryKind);
+  const newest = group.notices[0]?.createdAt;
+  const memberId = group.me.id;
+  useEffect(() => {
+    if (!newest) return;
+    try {
+      localStorage.setItem(seenKey(memberId), newest);
+    } catch {
+      // Sem armazenamento, o aviso só continua no Início.
+    }
+  }, [newest, memberId]);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -169,6 +189,7 @@ export const LatestNotice: React.FC<{ onOpen: () => void }> = ({ onOpen }) => {
   const group = useContext(Group);
   const notice = group?.extras ? group.notices[0] : undefined;
   if (!group || !notice || Date.now() - Date.parse(notice.createdAt) > 30 * 86_400_000) return null;
+  if (notice.createdAt <= seenUntil(group.me.id)) return null;
   return (
     <button
       type="button"
