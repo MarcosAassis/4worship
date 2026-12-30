@@ -8,6 +8,8 @@ interface SheetProps {
   onClose: () => void;
   /** Seletor do que recebe o foco ao abrir; sem ele, o navegador escolhe. */
   initialFocus?: string;
+  /** Tela inteira no celular e mais larga no computador. */
+  full?: boolean;
   children: React.ReactNode;
 }
 
@@ -16,7 +18,7 @@ interface SheetProps {
  * outras janelas, prende o foco e fecha com Esc. Vai para o <body> para Enter não enviar o
  * formulário de onde foi aberta.
  */
-export const Sheet: React.FC<SheetProps> = ({ label, title, onClose, initialFocus, children }) => {
+export const Sheet: React.FC<SheetProps> = ({ label, title, onClose, initialFocus, full, children }) => {
   const ref = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -45,7 +47,9 @@ export const Sheet: React.FC<SheetProps> = ({ label, title, onClose, initialFocu
       // O navegador pode fechar mesmo assim (Esc repetido).
       onClose={(e) => own(e) && !ref.current?.open && onClose()}
       onClick={(e) => own(e) && onClose()}
-      className="fixed inset-0 m-0 mt-auto max-h-[85dvh] w-full max-w-full flex-col overflow-hidden rounded-t-2xl border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-900/60 open:flex sm:m-auto sm:max-w-sm sm:rounded-2xl"
+      className={`fixed inset-0 m-0 w-full max-w-full flex-col overflow-hidden border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-900/60 open:flex sm:m-auto sm:rounded-2xl ${
+        full ? 'h-dvh max-h-dvh sm:h-[80dvh] sm:max-w-lg' : 'mt-auto max-h-[85dvh] rounded-t-2xl sm:max-w-sm'
+      }`}
     >
       <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-4 py-3">
         <h3 className="min-w-0 break-words text-sm font-bold text-slate-900">{title}</h3>

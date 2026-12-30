@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Check, Plus, Search } from 'lucide-react';
+import { Check, Search } from 'lucide-react';
 import { Song } from '../types';
 import { formatKey } from '../services/musicKeys';
 import { searchText } from '../services/songMedia';
@@ -13,7 +13,7 @@ interface SongPickerProps {
   onAdd: (chosen: { song: Song; key: string }[]) => void;
 }
 
-/** Busca por nome, escolhe várias e já define o tom de cada uma. */
+/** Conteúdo da janela: busca por nome, escolhe várias e já define o tom de cada uma. */
 export const SongPicker: React.FC<SongPickerProps> = ({ songs, inSetlist, onAdd }) => {
   const [query, setQuery] = useState('');
   // A ordem das escolhas é a ordem em que entram no culto.
@@ -33,20 +33,9 @@ export const SongPicker: React.FC<SongPickerProps> = ({ songs, inSetlist, onAdd 
         : [...list, { id: song.id, key: song.defaultKey }],
     );
 
-  const confirm = () => {
-    onAdd(picked);
-    setChosen([]);
-    setQuery('');
-  };
-
   return (
-    <section aria-label="Adicionar músicas" className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-3 sm:p-4">
-      <h4 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-800">
-        <Plus className="h-4 w-4 text-indigo-600" />
-        Adicionar músicas
-      </h4>
-
-      <div className="relative">
+    <div className="flex min-h-0 flex-1 flex-col gap-3 p-3 sm:p-4">
+      <div className="relative shrink-0">
         <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
         <input
           type="search"
@@ -58,7 +47,7 @@ export const SongPicker: React.FC<SongPickerProps> = ({ songs, inSetlist, onAdd 
         />
       </div>
 
-      <ul className="max-h-64 space-y-1 overflow-y-auto">
+      <ul className="min-h-0 flex-1 space-y-1 overflow-y-auto">
         {visible.map((song) => {
           const choice = chosen.find((c) => c.id === song.id);
           return (
@@ -112,13 +101,13 @@ export const SongPicker: React.FC<SongPickerProps> = ({ songs, inSetlist, onAdd 
 
       <button
         type="button"
-        onClick={confirm}
+        onClick={() => onAdd(picked)}
         disabled={!picked.length}
-        className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-indigo-700 disabled:opacity-50"
+        className="flex min-h-11 w-full shrink-0 items-center justify-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-indigo-700 disabled:opacity-50"
       >
         <Check className="h-4 w-4" />
         {picked.length > 1 ? `Adicionar ${picked.length} músicas` : picked.length ? 'Adicionar 1 música' : 'Marque as músicas'}
       </button>
-    </section>
+    </div>
   );
 };

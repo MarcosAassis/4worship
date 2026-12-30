@@ -57,3 +57,36 @@ export function moveItem<T>(list: T[], from: number, to: number): T[] {
   next.splice(to, 0, ...next.splice(from, 1));
   return next;
 }
+
+const YOUTUBE_HOSTS = new Set(['youtube.com', 'www.youtube.com', 'm.youtube.com', 'music.youtube.com']);
+
+/** Id do vídeo, somente de endereço do YouTube e no formato de 11 caracteres. */
+export function youtubeVideoId(value?: string): string | undefined {
+  let url: URL;
+  try {
+    url = new URL((value ?? '').trim());
+  } catch {
+    return undefined;
+  }
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') return undefined;
+  const path = url.pathname.split('/');
+  const id =
+    url.hostname === 'youtu.be'
+      ? path[1]
+      : !YOUTUBE_HOSTS.has(url.hostname)
+        ? undefined
+        : url.pathname === '/watch'
+          ? url.searchParams.get('v')
+          : ['embed', 'shorts', 'live'].includes(path[1])
+            ? path[2]
+            : undefined;
+  return id && /^[A-Za-z0-9_-]{11}$/.test(id) ? id : undefined;
+}
+
+/** Lista temporária do YouTube com os vídeos na ordem recebida (o YouTube aceita até 50). */
+export function youtubePlaylist(links: (string | undefined)[]): { url: string; count: number } | undefined {
+  const ids = links.flatMap((link) => youtubeVideoId(link) ?? []).slice(0, 50);
+  return ids.length
+    ? { url: `https://www.youtube.com/watch_videos?video_ids=${ids.join(',')}`, count: ids.length }
+    : undefined;
+}
