@@ -20,7 +20,8 @@ import { UnavailabilityEditor } from './UnavailabilityEditor';
 import { todayIso } from '../services/songUpdates';
 import { hasRepertoire, ministryType } from '../services/ministry';
 import { rehearsalLabel } from '../services/rehearsal';
-import { personStatus, personStatuses } from '../services/roster';
+import { byPerson, personStatus, personStatuses } from '../services/roster';
+import { Avatar } from './Avatar';
 
 interface DashboardOverviewProps {
   events: WorshipEvent[];
@@ -87,6 +88,11 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
     .sort((a, b) => a.date.localeCompare(b.date))
     .slice(0, 4);
 
+  const countdown = (date: string) => {
+    const days = Math.round((Date.parse(date) - Date.parse(today)) / 86_400_000);
+    return days === 0 ? 'Hoje' : days === 1 ? 'Amanhã' : `Em ${days} dias`;
+  };
+
   const byDate = (a: WorshipEvent, b: WorshipEvent) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time);
 
   // Rascunho futuro também pede ação: a equipe só fica sabendo depois de publicar.
@@ -132,71 +138,22 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
     return date.toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '');
   };
 
-  const cards = (
-    <div className={`grid grid-cols-2 gap-3 ${repertoire ? 'lg:grid-cols-4' : 'lg:grid-cols-3'}`}>
-      <button
-        onClick={() => onNavigateToTab('schedules')}
-        className="rounded-2xl border border-slate-200/80 bg-white p-4 text-left shadow-xs transition hover:border-indigo-200 hover:shadow-sm"
-      >
-        <p className="flex items-center gap-1.5 text-[11px] font-semibold text-indigo-600">
-          <Calendar className="h-3.5 w-3.5" /> Escalas
-        </p>
-        <p className="mt-2 text-2xl font-black tracking-tight">{events.length}</p>
-        <p className="mt-0.5 text-xs text-slate-500">cultos no calendário</p>
-      </button>
+  const mine = events
+    .filter((e) => e.status === 'PUBLISHED' && e.date >= today && e.members.some((m) => m.userId === currentUser.id))
+    .sort(byDate);
+  const next = mine[0];
+  const nextStatus = next && personStatus(next.members.filter((m) => m.userId === currentUser.id));
+  // A próxima já está em destaque: não repete na lista de respostas pendentes.
+  const otherPending = awaitingMe.filter((e) => e.id !== next?.id);
 
-      <button
-        onClick={() => onNavigateToTab('schedules')}
-        className="rounded-2xl border border-slate-200/80 bg-white p-4 text-left shadow-xs transition hover:border-emerald-200 hover:shadow-sm"
-      >
-        <p className="flex items-center justify-between text-[11px] font-semibold text-emerald-600">
-          <span className="flex items-center gap-1.5">
-            <CheckCircle2 className="h-3.5 w-3.5" /> Confirmações
-          </span>
-          <span>{confirmationRate}%</span>
-        </p>
-        <p className="mt-2 text-2xl font-black tracking-tight">{confirmedPositions}</p>
-        <p className="mt-0.5 text-xs text-slate-500">
-          {pendingPositions} pendentes · {declinedPositions} recusas
-        </p>
-        <div className="mt-3 flex h-1.5 overflow-hidden rounded-full bg-slate-100">
-          <div className="bg-emerald-500" style={{ width: `${confirmationRate}%` }} />
-          <div
-            className="bg-amber-400"
-            style={{ width: `${totalPositions ? (pendingPositions / totalPositions) * 100 : 0}%` }}
-          />
-          <div
-            className="bg-rose-400"
-            style={{ width: `${totalPositions ? (declinedPositions / totalPositions) * 100 : 0}%` }}
-          />
-        </div>
-      </button>
-
-      {repertoire && (
-      <button
-        onClick={() => onNavigateToTab('songs')}
-        className="rounded-2xl border border-slate-200/80 bg-white p-4 text-left shadow-xs transition hover:border-violet-200 hover:shadow-sm"
-      >
-        <p className="flex items-center gap-1.5 text-[11px] font-semibold text-violet-600">
-          <Music2 className="h-3.5 w-3.5" /> Repertório
-        </p>
-        <p className="mt-2 text-2xl font-black tracking-tight">{songs.length}</p>
-        <p className="mt-0.5 text-xs text-slate-500">músicas cadastradas</p>
-      </button>
-      )}
-
-      <button
-        onClick={() => onNavigateToTab('musicians')}
-        className={`rounded-2xl border border-slate-200/80 bg-white p-4 text-left shadow-xs transition hover:border-sky-200 hover:shadow-sm ${repertoire ? '' : 'col-span-2 lg:col-span-1'}`}
-      >
-        <p className="flex items-center gap-1.5 text-[11px] font-semibold text-sky-600">
-          <Users className="h-3.5 w-3.5" /> Equipe
-        </p>
-        <p className="mt-2 text-2xl font-black tracking-tight">{musicians.length}</p>
-        <p className="mt-0.5 text-xs text-slate-500">membros ativos</p>
-      </button>
-    </div>
-  );
+  const stats = [
+    { tab: 'schedules' as const, icon: Calendar, value: events.length, label: events.length === 1 ? 'escala' : 'escalas', tone: 'text-indigo-600' },
+    ...(repertoire
+      ? [{ tab: 'songs' as const, icon: Music2, value: songs.length, label: songs.length === 1 ? 'música' : 'músicas', tone: 'text-violet-600' }]
+      : []),
+    { tab: 'musicians' as const, icon: Users, value: musicians.length, label: musicians.length === 1 ? 'pessoa' : 'pessoas', tone: 'text-sky-600' },
+    { tab: 'schedules' as const, icon: CheckCircle2, value: `${confirmationRate}%`, label: 'confirmado', tone: 'text-emerald-600' },
+  ];
 
   const attention = (
     <section className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
@@ -233,84 +190,121 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
 
   return (
     <div className="mx-auto max-w-6xl space-y-4 md:space-y-6">
-      <div className="relative overflow-hidden rounded-3xl bg-[#0c1222] px-4 py-5 text-white shadow-sm sm:px-8 sm:py-6">
-        <div className="pointer-events-none absolute -right-16 -top-24 h-72 w-72 rounded-full bg-indigo-500/20 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-20 right-24 h-56 w-56 rounded-full bg-violet-500/10 blur-3xl" />
+      <p className="text-sm font-bold text-slate-900">
+        {greeting}, {firstName}
+      </p>
 
-        <div className="relative z-10 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-          <div className="flex max-w-xl items-start gap-4">
-            <MinistryLogo
-              org={activeOrg}
-              size="lg"
-              className="ring-1 ring-white/15 shadow-lg shadow-black/25"
-            />
-            <div className="min-w-0 space-y-2">
-              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-amber-300/90">
-                {greeting}, {firstName}
-              </p>
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-2xl font-extrabold tracking-tight sm:text-3xl">{activeOrg.name}</h2>
-                {canManage && onOpenSettings && (
-                  <button
-                    type="button"
-                    onClick={onOpenSettings}
-                    className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2 py-1 text-[11px] font-bold text-white/80 transition hover:bg-white/10"
-                  >
-                    <Pencil className="h-3 w-3" />
-                    Editar
-                  </button>
-                )}
-              </div>
-              {activeOrg.churchName?.trim() && (
-                <p className="text-sm leading-relaxed text-white/60">{activeOrg.churchName}</p>
-              )}
-            </div>
+      <section aria-label="Ministério" className="rounded-2xl border border-slate-200/80 bg-white p-3 shadow-xs">
+        <div className="flex items-center gap-3">
+          <MinistryLogo org={activeOrg} size="lg" />
+          <div className="min-w-0 flex-1">
+            <h2 className="truncate text-lg font-extrabold tracking-tight text-slate-900">{activeOrg.name}</h2>
+            {activeOrg.churchName?.trim() && <p className="truncate text-xs text-slate-500">{activeOrg.churchName}</p>}
           </div>
-
-          {canManage && (
-            <div className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap">
-              <button
-                type="button"
-                onClick={onOpenNewEvent}
-                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-indigo-500 px-4 py-2.5 text-sm font-bold text-white shadow-lg shadow-indigo-900/40 transition hover:bg-indigo-400"
-              >
-                <Plus className="h-4 w-4" />
-                Nova escala
-              </button>
-              {onSuggest && (
-                <button
-                  type="button"
-                  onClick={onSuggest}
-                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-indigo-300/40 bg-indigo-500/20 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-indigo-500/30"
-                >
-                  <Sparkles className="h-4 w-4 text-amber-300" />
-                  Gerar equipe automaticamente
-                </button>
-              )}
-              {repertoire && (
-                <button
-                  type="button"
-                  onClick={onOpenNewSong}
-                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-white/10"
-                >
-                  <Music2 className="h-4 w-4 text-amber-300" />
-                  Nova música
-                </button>
-              )}
-            </div>
+          {canManage && onOpenSettings && (
+            <button
+              type="button"
+              onClick={onOpenSettings}
+              aria-label="Editar ministério"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100"
+            >
+              <Pencil className="h-4 w-4" />
+            </button>
           )}
         </div>
-      </div>
+        <div className={`mt-2 grid border-t border-slate-100 pt-1 ${stats.length === 4 ? 'grid-cols-4' : 'grid-cols-3'}`}>
+          {stats.map(({ tab, icon: Icon, value, label, tone }) => (
+            <button
+              key={label}
+              type="button"
+              onClick={() => onNavigateToTab(tab)}
+              className="flex min-h-11 min-w-0 flex-col items-center rounded-xl py-1.5 transition hover:bg-slate-50"
+            >
+              <span className="flex items-center gap-1 text-base font-black text-slate-900">
+                <Icon className={`h-4 w-4 ${tone}`} />
+                {value}
+              </span>
+              <span className="max-w-full truncate text-[11px] text-slate-500">{label}</span>
+            </button>
+          ))}
+        </div>
+      </section>
 
-      {cards}
+      {canManage && (
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={onOpenNewEvent}
+            className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 text-sm font-bold text-white shadow-sm transition hover:bg-indigo-700 sm:flex-none"
+          >
+            <Plus className="h-4 w-4" /> Nova escala
+          </button>
+          {repertoire && (
+            <button
+              type="button"
+              onClick={onOpenNewSong}
+              aria-label="Nova música"
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+            >
+              <Music2 className="h-4 w-4 text-indigo-600" /> Música
+            </button>
+          )}
+          {onSuggest && (
+            <button
+              type="button"
+              onClick={onSuggest}
+              className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-4 text-sm font-bold text-indigo-700 sm:w-auto"
+            >
+              <Sparkles className="h-4 w-4" /> Gerar equipe automaticamente
+            </button>
+          )}
+        </div>
+      )}
 
-      {awaitingMe.length > 0 && (
+      {next && (
+        <section aria-label="Minha próxima escala">
+          <h3 className="mb-2 text-sm font-bold text-slate-900">Minha próxima escala</h3>
+          <button
+            type="button"
+            onClick={() => onSelectEvent(next)}
+            className="w-full rounded-2xl border border-indigo-200 bg-white p-4 text-left shadow-xs transition hover:border-indigo-400"
+          >
+            <span className="flex items-center justify-between gap-2 text-xs text-slate-500">
+              <span>
+                {formatDay(next.date)} {formatMonth(next.date)} · {next.time}
+              </span>
+              <span className="font-bold text-indigo-700">{countdown(next.date)}</span>
+            </span>
+            <span className="mt-1 block truncate text-base font-extrabold text-slate-900">{next.title}</span>
+            <span className="mt-3 flex items-center justify-between gap-2">
+              <span className="flex -space-x-2">
+                {byPerson(next.members).slice(0, 5).map(([m]) => (
+                  <Avatar
+                    key={m.userId}
+                    user={musicians.find((u) => u.id === m.userId) ?? m.user}
+                    className="h-8 w-8 rounded-full border-2 border-white bg-indigo-100 text-[11px] font-bold text-indigo-700"
+                  />
+                ))}
+              </span>
+              <span
+                className={`text-xs font-bold ${
+                  nextStatus === 'CONFIRMED' ? 'text-emerald-700' : nextStatus === 'DECLINED' ? 'text-rose-700' : 'text-amber-700'
+                }`}
+              >
+                {nextStatus === 'CONFIRMED' ? '✓ Confirmado' : nextStatus === 'DECLINED' ? '✕ Você recusou' : '⏳ Toque para confirmar'}
+              </span>
+            </span>
+          </button>
+        </section>
+      )}
+
+      {otherPending.length > 0 && (
         <section aria-label="Falta você confirmar" className="rounded-2xl border border-indigo-200 bg-indigo-50 p-4">
           <h3 className="mb-2 flex items-center gap-2 text-sm font-bold text-slate-900">
             <BellRing className="h-4 w-4 text-indigo-600" /> Falta você confirmar
           </h3>
           <div className="space-y-2">
-            {awaitingMe.map((evt) => (
+            {otherPending.map((evt) => (
               <button
                 key={evt.id}
                 type="button"
