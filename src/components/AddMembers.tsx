@@ -5,6 +5,7 @@ import { newId } from '../services/ids';
 import { hasStarted } from '../services/dates';
 import { applyChoices, changeWarnings, currentChoices, unavailability, type Choice } from '../services/roster';
 import { MemberPicker } from './MemberPicker';
+import { Sheet } from './Sheet';
 
 interface AddMembersProps {
   event: WorshipEvent;
@@ -32,6 +33,7 @@ export const AddMembers: React.FC<AddMembersProps> = ({
   timeZone,
   onFunctionChanged,
 }) => {
+  const [open, setOpen] = useState(false);
   const [picked, setChosen] = useState<Choice[]>([]);
   const [dropped, setDropped] = useState<string[]>([]);
   const [addedIds, setAddedIds] = useState<string[]>([]);
@@ -66,43 +68,36 @@ export const AddMembers: React.FC<AddMembersProps> = ({
     setAddedIds(fresh.map((m) => m.id));
     setChanged(moved);
     setChosen([]);
+    setOpen(false);
+  };
+
+  // Fechar sem confirmar descarta o que foi marcado.
+  const close = () => {
+    setChosen([]);
+    setOpen(false);
   };
 
   return (
-    <section aria-label="Adicionar pessoas" className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-3 sm:p-4">
-      <h4 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-800">
-        <Plus className="h-4 w-4 text-indigo-600" />
-        Adicionar pessoas
-      </h4>
-
-      <MemberPicker
-        users={users}
-        event={event}
-        events={events}
-        today={today}
-        chosen={chosen}
-        onChange={(next) => {
-          setChosen(next);
-          setDropped([]);
+    <div className="space-y-2">
+      <button
+        type="button"
+        onClick={() => {
+          setOpen(true);
           setAddedIds([]);
           setChanged([]);
+          setDropped([]);
         }}
-      />
+        aria-haspopup="dialog"
+        className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-4 text-sm font-bold text-indigo-700"
+      >
+        <Plus className="h-4 w-4" />
+        Adicionar pessoas
+      </button>
 
-      {conflicts > 0 && (
-        <p className="text-[11px] font-semibold text-amber-800">
-          {conflicts === 1 ? '1 pessoa marcada está indisponível.' : `${conflicts} pessoas marcadas estão indisponíveis.`}
-        </p>
-      )}
-      {dropped.length > 0 && (
-        <p role="status" className="text-[11px] font-semibold text-amber-800">
-          As funções de {dropped.join(', ')} mudaram: a escolha que não tinha sido salva foi descartada.
-        </p>
-      )}
       {added > 0 && (
         <p role="status" className="text-[11px] font-semibold text-emerald-700">
           {added === 1 ? '1 pessoa adicionada à escala.' : `${added} pessoas adicionadas à escala.`}
-          {event.status === 'PUBLISHED' && event.date >= today && ' Use “Publicar e enviar” para convidar.'}
+          {event.status === 'PUBLISHED' && event.date >= today && ' Use “Avisar de novo” para avisar no celular.'}
         </p>
       )}
 
@@ -112,23 +107,55 @@ export const AddMembers: React.FC<AddMembersProps> = ({
         </p>
       )}
 
-      <button
-        type="button"
-        onClick={confirmChoices}
-        disabled={nothing}
-        className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-indigo-700 disabled:opacity-50"
-      >
-        <Check className="h-4 w-4" />
-        {!chosen.length
-          ? 'Marque as pessoas'
-          : moved.length || gone.length
-            ? 'Salvar alterações'
-            : nothing
-              ? 'Nada para mudar'
-              : chosen.length > 1
-                ? `Adicionar ${chosen.length} pessoas`
-                : 'Adicionar 1 pessoa'}
-      </button>
-    </section>
+      {open && (
+        <Sheet label="Adicionar pessoas" title="Adicionar pessoas" onClose={close}>
+          <div className="min-h-0 space-y-3 overflow-y-auto p-4">
+            <MemberPicker
+              users={users}
+              event={event}
+              events={events}
+              today={today}
+              chosen={chosen}
+              tall
+              onChange={(next) => {
+                setChosen(next);
+                setDropped([]);
+                setAddedIds([]);
+                setChanged([]);
+              }}
+            />
+          </div>
+          <div className="safe-area-pb shrink-0 space-y-2 border-t border-slate-200 bg-white p-4">
+            {conflicts > 0 && (
+              <p className="text-[11px] font-semibold text-amber-800">
+                {conflicts === 1 ? '1 pessoa marcada está indisponível.' : `${conflicts} pessoas marcadas estão indisponíveis.`}
+              </p>
+            )}
+            {dropped.length > 0 && (
+              <p role="status" className="text-[11px] font-semibold text-amber-800">
+                As funções de {dropped.join(', ')} mudaram: a escolha que não tinha sido salva foi descartada.
+              </p>
+            )}
+            <button
+              type="button"
+              onClick={confirmChoices}
+              disabled={nothing}
+              className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-indigo-700 disabled:opacity-50"
+            >
+              <Check className="h-4 w-4" />
+              {!chosen.length
+                ? 'Marque as pessoas'
+                : moved.length || gone.length
+                  ? 'Salvar alterações'
+                  : nothing
+                    ? 'Nada para mudar'
+                    : chosen.length > 1
+                      ? `Adicionar ${chosen.length} pessoas`
+                      : 'Adicionar 1 pessoa'}
+            </button>
+          </div>
+        </Sheet>
+      )}
+    </div>
   );
 };

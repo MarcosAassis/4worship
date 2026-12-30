@@ -25,6 +25,8 @@ interface MemberPickerProps {
   today: string;
   chosen: Choice[];
   onChange: (chosen: Choice[]) => void;
+  /** Dentro de uma janela própria: a lista não ganha rolagem separada. */
+  tall?: boolean;
 }
 
 const VOICES: InstrumentType[] = ['Vocal Líder', 'Backing Vocal'];
@@ -44,7 +46,7 @@ function servingText({ count, last, next }: Serving, today: string): string {
  * Busca por nome, filtra por função, marca várias pessoas e já define a função de cada uma.
  * Só para a liderança: mostra o motivo da indisponibilidade.
  */
-export const MemberPicker: React.FC<MemberPickerProps> = ({ users, event, events, today, chosen, onChange }) => {
+export const MemberPicker: React.FC<MemberPickerProps> = ({ users, event, events, today, chosen, onChange, tall = false }) => {
   const type = useContext(MinistryKind);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('');
@@ -119,23 +121,20 @@ export const MemberPicker: React.FC<MemberPickerProps> = ({ users, event, events
         />
       </div>
 
-      <div role="group" aria-label="Filtrar por função" className="flex gap-1.5 overflow-x-auto pb-1 sm:flex-wrap">
+      <select
+        aria-label="Filtrar por função"
+        value={filter}
+        onChange={(e) => setFilter(e.target.value)}
+        className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+      >
         {filters.map((f) => (
-          <button
-            key={f.key}
-            type="button"
-            aria-pressed={filter === f.key}
-            onClick={() => setFilter(f.key)}
-            className={`shrink-0 whitespace-nowrap rounded-full border px-3 py-1.5 text-[11px] font-bold ${
-              filter === f.key ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-200 bg-white text-slate-600'
-            }`}
-          >
-            {f.label}
-          </button>
+          <option key={f.key} value={f.key}>
+            {f.key ? f.label : 'Todas as funções'}
+          </option>
         ))}
-      </div>
+      </select>
 
-      <ul className="max-h-[45vh] space-y-1 overflow-y-auto sm:max-h-80">
+      <ul className={`space-y-1 ${tall ? '' : 'max-h-[45vh] overflow-y-auto sm:max-h-80'}`}>
         {rows.map(({ user, held, blocked, serving }) => {
           const choice = chosen.find((c) => c.userId === user.id);
           return (
@@ -162,9 +161,6 @@ export const MemberPicker: React.FC<MemberPickerProps> = ({ users, event, events
                 </span>
                 <span className="min-w-0 flex-1 text-[11px]">
                   <span className="block truncate text-xs font-bold text-slate-900">{user.name}</span>
-                  <span className="block break-words text-slate-500">
-                    {user.instruments.join(', ') || 'Sem função cadastrada'}
-                  </span>
                   <span className="block text-slate-500">{servingText(serving, today)}</span>
                   {held.length > 0 && (
                     <span className="mt-1 inline-block rounded-md bg-emerald-50 px-1.5 py-0.5 font-bold text-emerald-700">
