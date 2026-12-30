@@ -158,15 +158,6 @@ export interface ScheduleMember {
   linkedAt?: string;
 }
 
-export interface AvailabilityPeriod {
-  id: string;
-  title: string;
-  startsOn: string;
-  endsOn: string;
-  closesAt?: string;
-  closedAt?: string;
-}
-
 export type SubstitutionStatus = 'PENDING' | 'ACCEPTED' | 'APPROVED' | 'REJECTED' | 'DECLINED' | 'CANCELLED';
 
 export interface Substitution {

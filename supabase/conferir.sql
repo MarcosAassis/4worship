@@ -219,5 +219,7 @@ union all select '31. músico não vê escala em rascunho (arquivo 001900)',
     and tgname in ('event_members_rascunho', 'substitutions_rascunho'))
   and exists (select 1 from pg_proc where oid = to_regprocedure('public.push_targets(text,text,uuid,text)')
     and prosrc like '%v_draft%')
+union all select '32. sem período de restrições (arquivo 002000)',
+  exists (select 1 from pg_proc where oid = to_regprocedure('private.date_locked(uuid,date)') and prolang = (select oid from pg_language where lanname = 'sql') and provolatile = 'i')
 ) as itens
 order by split_part(item, '.', 1)::int;

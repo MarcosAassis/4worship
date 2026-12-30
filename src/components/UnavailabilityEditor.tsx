@@ -31,8 +31,6 @@ interface UnavailabilityEditorProps {
   onUpdate: Update;
   /** Na nuvem: campo de motivo, visível só para a liderança e a própria pessoa. */
   withReason?: boolean;
-  /** Data dentro de um período de restrições já fechado. */
-  isLocked?: (date: string) => boolean;
   min?: string;
   max?: string;
   today?: string;
@@ -45,7 +43,6 @@ function NewUnavailability({
   user,
   onUpdate,
   withReason,
-  isLocked,
   min,
   max,
   today,
@@ -71,8 +68,6 @@ function NewUnavailability({
         ? `Escolha no máximo ${MAX_PERIOD_DAYS} dias de cada vez.`
         : start < min || (max && last > max)
           ? `Escolha datas a partir de ${formatIsoDatePtBr(min)}${max ? ` até ${formatIsoDatePtBr(max)}` : ''}.`
-          : dates.some((d) => isLocked?.(d))
-            ? 'O período de restrições dessa data está fechado. Fale com a liderança.'
             : !fresh.length && !saving
               ? dates.length > 1 ? 'Essas datas já estão registradas.' : 'Essa data já está registrada.'
               : '';
@@ -158,11 +153,11 @@ function NewUnavailability({
 
 /** As datas em que a pessoa não pode, de hoje em diante, e o registro de novas. */
 export const UnavailabilityEditor: React.FC<UnavailabilityEditorProps> = (props) => {
-  const { user, onUpdate, isLocked, max, today = localIsoDate() } = props;
+  const { user, onUpdate, max, today = localIsoDate() } = props;
   const min = props.min && props.min > today ? props.min : today;
   const [adding, setAdding] = useState(false);
   const shown = (user.blockedDates ?? []).filter((d) => d >= min && (!max || d <= max));
-  const ranges = groupDates(shown, user.blockedReasons, isLocked);
+  const ranges = groupDates(shown, user.blockedReasons);
 
   const remove = (range: DateRange) => {
     const label = rangeLabel(range.start, range.end);
@@ -191,8 +186,7 @@ export const UnavailabilityEditor: React.FC<UnavailabilityEditorProps> = (props)
                 {rangeLabel(range.start, range.end)}
                 {range.reason && <span className="font-normal"> · {range.reason}</span>}
               </span>
-              {!range.locked && (
-                <button
+                              <button
                   type="button"
                   onClick={() => remove(range)}
                   className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-amber-700 hover:text-rose-700"
@@ -200,7 +194,6 @@ export const UnavailabilityEditor: React.FC<UnavailabilityEditorProps> = (props)
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>
-              )}
             </li>
           ))}
         </ul>

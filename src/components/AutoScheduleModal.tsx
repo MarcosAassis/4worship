@@ -1,6 +1,6 @@
 import React, { useContext, useState } from 'react';
 import { Minus, Plus, Sparkles, Trash2, X } from 'lucide-react';
-import type { AvailabilityPeriod, InstrumentType, User, WorshipEvent } from '../types';
+import type { InstrumentType, User, WorshipEvent } from '../types';
 import {
   applyPicks,
   canSuggestFor,
@@ -22,7 +22,6 @@ interface AutoScheduleModalProps {
   targets: WorshipEvent[];
   events: WorshipEvent[];
   users: User[];
-  periods?: AvailabilityPeriod[];
   /** Fuso em que o culto começa (igreja na nuvem, aparelho no modo local). */
   timeZone?: string;
   onApply: (updated: WorshipEvent[]) => void;
@@ -34,7 +33,7 @@ const card = 'space-y-3 rounded-xl border border-slate-200 p-3';
 const stepper = 'flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 disabled:opacity-40';
 const select = 'w-full min-w-0 rounded-lg border border-slate-200 bg-white px-2 py-2 text-xs text-slate-900';
 
-export function AutoScheduleModal({ targets, events, users, periods, timeZone, onApply, onClose }: AutoScheduleModalProps) {
+export function AutoScheduleModal({ targets, events, users, timeZone, onApply, onClose }: AutoScheduleModalProps) {
   const sorted = [...targets].sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
   const several = sorted.length > 1;
   const [selected, setSelected] = useState<string[]>(() => sorted.slice(0, 4).map((e) => e.id));
@@ -217,7 +216,7 @@ export function AutoScheduleModal({ targets, events, users, periods, timeZone, o
                       {formatDate(event.date)} às {event.time}
                     </span>
                   </div>
-                  {eventNotes(event, preview, users, periods).map((note) => (
+                  {eventNotes(event, preview, users).map((note) => (
                     <p key={note} className="rounded-lg border border-amber-200 bg-amber-50 p-2 text-amber-900">
                       {note}
                     </p>

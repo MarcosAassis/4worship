@@ -1,6 +1,6 @@
 // Escala automática por regras: sem IA e sem serviços externos.
 // Funções puras e determinísticas. As explicações nunca citam motivo de ausência.
-import type { AvailabilityPeriod, DayOfWeek, InstrumentType, MinistryType, ScheduleMember, User, WorshipEvent } from '../types';
+import type { DayOfWeek, InstrumentType, MinistryType, ScheduleMember, User, WorshipEvent } from '../types';
 import { ALL_FUNCTIONS, DEFAULT_POSITIONS } from './ministry';
 import { hasStarted } from './dates';
 
@@ -336,23 +336,13 @@ export function suggestMany(
     });
 }
 
-/** Avisos da prévia: período ainda aberto e quem já estava na escala mas não pode. */
+/** Avisos da prévia: quem já estava na escala mas não pode. */
 export function eventNotes(
   event: WorshipEvent,
   events: WorshipEvent[],
   users: User[],
-  periods: AvailabilityPeriod[] = [],
-  now: number = Date.now(),
 ): string[] {
   const notes: string[] = [];
-  const open = periods.some(
-    (p) =>
-      event.date >= p.startsOn &&
-      event.date <= p.endsOn &&
-      !p.closedAt &&
-      (!p.closesAt || Date.parse(p.closesAt) > now),
-  );
-  if (open) notes.push('O período de restrições desta data ainda está aberto: a equipe ainda pode marcar que não pode.');
   for (const member of event.members) {
     if (member.status === 'DECLINED') continue;
     // A linha da escala guarda uma cópia: datas e nome vêm do cadastro atual.

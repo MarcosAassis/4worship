@@ -43,7 +43,7 @@ interface MusiciansViewProps {
   /** Só para administradores, na nuvem. */
   onChangeRole?: (member: User, role: UserRole) => void;
   /** Na nuvem: motivo nas datas bloqueadas e trava do período fechado. */
-  unavailability?: { withReason?: boolean; isLocked?: (date: string) => boolean };
+  unavailability?: { withReason?: boolean };
   /** Data de hoje no fuso do ministério. */
   today?: string;
   /** Na nuvem: entrar em outro ministério por código ou criar um. */

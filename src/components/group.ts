@@ -18,7 +18,7 @@ export interface GroupData {
   saveBirthday: (user: User, birthday: Birthday | null) => Promise<boolean>;
   savePhoto: (user: User, photo: Blob | null) => Promise<boolean>;
   updateMember: (user: User) => void | Promise<boolean>;
-  unavailability?: { withReason?: boolean; isLocked?: (date: string) => boolean };
+  unavailability?: { withReason?: boolean };
 }
 
 export const Group = createContext<GroupData | null>(null);

@@ -35,7 +35,9 @@ No menu **SQL Editor**, abra uma consulta nova. Faça isto com cada arquivo, **n
 17. `supabase/migrations/20261228001600_ensaio_da_escala.sql`
 18. `supabase/migrations/20261228001700_avisos_no_celular.sql`
 19. `supabase/migrations/20261228001800_confirmacao_por_pessoa.sql`
-20. `supabase/migrations/20261228001900_rascunho_oculto.sql`
+Q. `supabase/migrations/20261228002000_sem_periodo_de_restricoes.sql`
+
+**Já rodou até o 20 (001900)?** Rode só o 21 (002000) e depois o `conferir.sql`. Ele não apaga registros e pode ser rodado de novo. Com ele acaba o período de restrições: nenhuma data fica trancada e cada pessoa marca ou retira a indisponibilidade quando quiser. Se algum dia rodar de novo o 4 (000300), rode o 21 em seguida. Enquanto não rodar, o app funciona; só as datas de períodos antigos já fechados continuam trancadas no banco.
 
 **Já rodou até o 19 (001800)?** Rode só o 20 (001900) e depois o `conferir.sql`. Ele não apaga registros e pode ser rodado de novo. Com ele, músico não recebe do banco as escalas em rascunho (nem equipe, músicas, respostas e substituições delas); líder e administrador continuam vendo tudo. Ao voltar uma escala para rascunho, ela some para o músico até ser publicada de novo, sem perder nada. Enquanto não rodar, o app funciona e já esconde os rascunhos na tela, mas os dados ainda chegam ao aparelho. Se algum dia rodar de novo o 4 (000300), o 5 (000400) ou o 11 (001000), rode o 20 em seguida. Quem estiver atrás deste passo segue os avisos abaixo e roda o 20 por último.
 

@@ -73,7 +73,7 @@ interface MemberProfileProps {
   /** Faltas, motivos e registro de datas: só a liderança e a própria pessoa. */
   canSeePrivate: boolean;
   onUpdate: (user: User) => void | Promise<boolean>;
-  unavailability?: { withReason?: boolean; isLocked?: (date: string) => boolean };
+  unavailability?: { withReason?: boolean };
   onEditFunctions?: () => void;
   onChangeRole?: (role: UserRole) => void;
   onRemove?: () => void;

@@ -38,9 +38,9 @@ interface DashboardOverviewProps {
   onSelectEvent: (event: WorshipEvent) => void;
   onNavigateToTab: (tab: AppTab) => void;
   onUpdateMusician: (user: User) => void | Promise<boolean>;
-  /** Na nuvem: substituições e período de restrições. */
+  /** Na nuvem: substituições. */
   extra?: React.ReactNode;
-  unavailability?: { withReason?: boolean; isLocked?: (date: string) => boolean };
+  unavailability?: { withReason?: boolean };
   /** Data de hoje no fuso da igreja. */
   today?: string;
 }
@@ -131,6 +131,72 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
     const date = new Date(2000, parseInt(m) - 1, 1);
     return date.toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '');
   };
+
+  const cards = (
+    <div className={`grid grid-cols-2 gap-3 ${repertoire ? 'lg:grid-cols-4' : 'lg:grid-cols-3'}`}>
+      <button
+        onClick={() => onNavigateToTab('schedules')}
+        className="rounded-2xl border border-slate-200/80 bg-white p-4 text-left shadow-xs transition hover:border-indigo-200 hover:shadow-sm"
+      >
+        <p className="flex items-center gap-1.5 text-[11px] font-semibold text-indigo-600">
+          <Calendar className="h-3.5 w-3.5" /> Escalas
+        </p>
+        <p className="mt-2 text-2xl font-black tracking-tight">{events.length}</p>
+        <p className="mt-0.5 text-xs text-slate-500">cultos no calendário</p>
+      </button>
+
+      <button
+        onClick={() => onNavigateToTab('schedules')}
+        className="rounded-2xl border border-slate-200/80 bg-white p-4 text-left shadow-xs transition hover:border-emerald-200 hover:shadow-sm"
+      >
+        <p className="flex items-center justify-between text-[11px] font-semibold text-emerald-600">
+          <span className="flex items-center gap-1.5">
+            <CheckCircle2 className="h-3.5 w-3.5" /> Confirmações
+          </span>
+          <span>{confirmationRate}%</span>
+        </p>
+        <p className="mt-2 text-2xl font-black tracking-tight">{confirmedPositions}</p>
+        <p className="mt-0.5 text-xs text-slate-500">
+          {pendingPositions} pendentes · {declinedPositions} recusas
+        </p>
+        <div className="mt-3 flex h-1.5 overflow-hidden rounded-full bg-slate-100">
+          <div className="bg-emerald-500" style={{ width: `${confirmationRate}%` }} />
+          <div
+            className="bg-amber-400"
+            style={{ width: `${totalPositions ? (pendingPositions / totalPositions) * 100 : 0}%` }}
+          />
+          <div
+            className="bg-rose-400"
+            style={{ width: `${totalPositions ? (declinedPositions / totalPositions) * 100 : 0}%` }}
+          />
+        </div>
+      </button>
+
+      {repertoire && (
+      <button
+        onClick={() => onNavigateToTab('songs')}
+        className="rounded-2xl border border-slate-200/80 bg-white p-4 text-left shadow-xs transition hover:border-violet-200 hover:shadow-sm"
+      >
+        <p className="flex items-center gap-1.5 text-[11px] font-semibold text-violet-600">
+          <Music2 className="h-3.5 w-3.5" /> Repertório
+        </p>
+        <p className="mt-2 text-2xl font-black tracking-tight">{songs.length}</p>
+        <p className="mt-0.5 text-xs text-slate-500">músicas cadastradas</p>
+      </button>
+      )}
+
+      <button
+        onClick={() => onNavigateToTab('musicians')}
+        className={`rounded-2xl border border-slate-200/80 bg-white p-4 text-left shadow-xs transition hover:border-sky-200 hover:shadow-sm ${repertoire ? '' : 'col-span-2 lg:col-span-1'}`}
+      >
+        <p className="flex items-center gap-1.5 text-[11px] font-semibold text-sky-600">
+          <Users className="h-3.5 w-3.5" /> Equipe
+        </p>
+        <p className="mt-2 text-2xl font-black tracking-tight">{musicians.length}</p>
+        <p className="mt-0.5 text-xs text-slate-500">membros ativos</p>
+      </button>
+    </div>
+  );
 
   const attention = (
     <section className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
@@ -235,6 +301,8 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
           )}
         </div>
       </div>
+
+      {cards}
 
       {awaitingMe.length > 0 && (
         <section aria-label="Falta você confirmar" className="rounded-2xl border border-indigo-200 bg-indigo-50 p-4">
@@ -350,70 +418,6 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
         </div>
         <UnavailabilityEditor user={currentUser} onUpdate={onUpdateMusician} {...unavailability} />
       </section>
-
-      <div className={`grid grid-cols-2 gap-3 ${repertoire ? 'lg:grid-cols-4' : 'lg:grid-cols-3'}`}>
-        <button
-          onClick={() => onNavigateToTab('schedules')}
-          className="rounded-2xl border border-slate-200/80 bg-white p-4 text-left shadow-xs transition hover:border-indigo-200 hover:shadow-sm"
-        >
-          <p className="flex items-center gap-1.5 text-[11px] font-semibold text-indigo-600">
-            <Calendar className="h-3.5 w-3.5" /> Escalas
-          </p>
-          <p className="mt-2 text-2xl font-black tracking-tight">{events.length}</p>
-          <p className="mt-0.5 text-xs text-slate-500">cultos no calendário</p>
-        </button>
-
-        <button
-          onClick={() => onNavigateToTab('schedules')}
-          className="rounded-2xl border border-slate-200/80 bg-white p-4 text-left shadow-xs transition hover:border-emerald-200 hover:shadow-sm"
-        >
-          <p className="flex items-center justify-between text-[11px] font-semibold text-emerald-600">
-            <span className="flex items-center gap-1.5">
-              <CheckCircle2 className="h-3.5 w-3.5" /> Confirmações
-            </span>
-            <span>{confirmationRate}%</span>
-          </p>
-          <p className="mt-2 text-2xl font-black tracking-tight">{confirmedPositions}</p>
-          <p className="mt-0.5 text-xs text-slate-500">
-            {pendingPositions} pendentes · {declinedPositions} recusas
-          </p>
-          <div className="mt-3 flex h-1.5 overflow-hidden rounded-full bg-slate-100">
-            <div className="bg-emerald-500" style={{ width: `${confirmationRate}%` }} />
-            <div
-              className="bg-amber-400"
-              style={{ width: `${totalPositions ? (pendingPositions / totalPositions) * 100 : 0}%` }}
-            />
-            <div
-              className="bg-rose-400"
-              style={{ width: `${totalPositions ? (declinedPositions / totalPositions) * 100 : 0}%` }}
-            />
-          </div>
-        </button>
-
-        {repertoire && (
-        <button
-          onClick={() => onNavigateToTab('songs')}
-          className="rounded-2xl border border-slate-200/80 bg-white p-4 text-left shadow-xs transition hover:border-violet-200 hover:shadow-sm"
-        >
-          <p className="flex items-center gap-1.5 text-[11px] font-semibold text-violet-600">
-            <Music2 className="h-3.5 w-3.5" /> Repertório
-          </p>
-          <p className="mt-2 text-2xl font-black tracking-tight">{songs.length}</p>
-          <p className="mt-0.5 text-xs text-slate-500">músicas cadastradas</p>
-        </button>
-        )}
-
-        <button
-          onClick={() => onNavigateToTab('musicians')}
-          className={`rounded-2xl border border-slate-200/80 bg-white p-4 text-left shadow-xs transition hover:border-sky-200 hover:shadow-sm ${repertoire ? '' : 'col-span-2 lg:col-span-1'}`}
-        >
-          <p className="flex items-center gap-1.5 text-[11px] font-semibold text-sky-600">
-            <Users className="h-3.5 w-3.5" /> Equipe
-          </p>
-          <p className="mt-2 text-2xl font-black tracking-tight">{musicians.length}</p>
-          <p className="mt-0.5 text-xs text-slate-500">membros ativos</p>
-        </button>
-      </div>
     </div>
   );
 };

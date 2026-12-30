@@ -1,5 +1,4 @@
 import type {
-  AvailabilityPeriod,
   AvailabilitySchedule,
   DayOfWeek,
   MinistryType,
@@ -44,7 +43,6 @@ export interface OrgData {
   /** Inclui as arquivadas, que ainda aparecem nas escalas antigas. */
   songs: Song[];
   events: WorshipEvent[];
-  periods: AvailabilityPeriod[];
   substitutions: Substitution[];
   /** A migração 001100 rodou: o cadastro aceita as funções novas. */
   extraFunctions: boolean;
@@ -184,7 +182,7 @@ export async function loadOrg(orgId: string): Promise<OrgData | null> {
   const [
     invites, members, songRows, eventRows, rosterRows, setlistRows, blocked, weekly,
     // Reservado: as regras do banco só devolvem o que a conta pode ler.
-    rosterPrivate, blockedReasons, weeklyNotes, periodRows, substitutionRows, substitutionReasons, extra, group,
+    rosterPrivate, blockedReasons, weeklyNotes, substitutionRows, substitutionReasons, extra, group,
     rehearsal,
   ] = await Promise.all([
     run(db().from('organization_invites').select('code, updated_at').eq('organization_id', orgId)),
@@ -198,7 +196,6 @@ export async function loadOrg(orgId: string): Promise<OrgData | null> {
     all('roster_private', orgId, '*', ['event_member_id']),
     all('unavailability_reasons', orgId, 'unavailability_id, reason', ['unavailability_id']),
     all('weekly_availability_notes', orgId, 'member_id, day, notes', ['member_id', 'day']),
-    all('availability_periods', orgId, '*', ['starts_on', 'id']),
     all('substitutions', orgId, '*', ['created_at', 'id']),
     all('substitution_reasons', orgId, 'substitution_id, reason', ['substitution_id']),
     // Sem a migração a função não existe e o erro vira "não".
@@ -327,14 +324,6 @@ export async function loadOrg(orgId: string): Promise<OrgData | null> {
     users,
     songs,
     events,
-    periods: periodRows.map((p) => ({
-      id: p.id,
-      title: p.title,
-      startsOn: p.starts_on,
-      endsOn: p.ends_on,
-      closesAt: p.closes_at ?? undefined,
-      closedAt: p.closed_at ?? undefined,
-    })),
     substitutions: substitutionRows.map((s) => ({
       id: s.id,
       eventId: s.event_id,
@@ -620,32 +609,6 @@ export const revokeRsvpLinks = (eventMemberId: string) =>
 
 export const setNoShow = (eventMemberId: string, noShow: boolean) =>
   run(db().rpc('set_no_show', { p_event_member_id: eventMemberId, p_no_show: noShow }));
-
-export const createPeriod = (orgId: string, period: Omit<AvailabilityPeriod, 'id' | 'closedAt'>) =>
-  mustAffect(
-    db()
-      .from('availability_periods')
-      .insert({
-        organization_id: orgId,
-        title: period.title,
-        starts_on: period.startsOn,
-        ends_on: period.endsOn,
-        closes_at: period.closesAt ?? null,
-      })
-      .select('id'),
-  );
-
-export const closePeriod = (id: string) =>
-  mustAffect(
-    db().from('availability_periods').update({ closed_at: new Date().toISOString() }).eq('id', id).select('id'),
-  );
-
-/** Reabrir também tira o prazo, que pode já ter passado. */
-export const reopenPeriod = (id: string) =>
-  mustAffect(db().from('availability_periods').update({ closed_at: null, closes_at: null }).eq('id', id).select('id'));
-
-export const deletePeriod = (id: string) =>
-  mustAffect(db().from('availability_periods').delete().eq('id', id).select('id'));
 
 export const requestSubstitution = (eventMemberId: string, substituteId: string, reason: string) =>
   run<string>(

@@ -121,7 +121,7 @@ test('falta: só liderança, culto de hoje ou passado, e pode desfazer', async (
   fails(await mark(lider, today.lines[0]), /already_declined/);
 });
 
-test('período de restrições: o líder abre e fecha', async () => {
+test('sem período de restrições: período antigo fechado não tranca datas (arquivo 002000)', async () => {
   const { lider, musico, musico2 } = A.who;
   const range = { starts_on: day(60), ends_on: day(90) };
   denied(await musico.insert('availability_periods', { ...A.org, ...range }));
@@ -134,16 +134,14 @@ test('período de restrições: o líder abre e fecha', async () => {
   const own = { ...A.org, member_id: musico.memberId };
   const [row] = ok(await musico.insert('unavailability', { ...own, date: day(61) }));
   ok(await lider.update('availability_periods', `id=eq.${period.id}`, { closed_at: new Date().toISOString() }));
-  fails(await musico.insert('unavailability', { ...own, date: day(62) }), /period_closed/);
-  fails(await musico.remove('unavailability', `id=eq.${row.id}`), /period_closed/);
-  fails(await musico.update('unavailability', `id=eq.${row.id}`, { date: day(100) }), /period_closed/);
+  ok(await musico.insert('unavailability', { ...own, date: day(62) }));
+  ok(await musico.update('unavailability', `id=eq.${row.id}`, { date: day(99) }));
+  ok(await musico.remove('unavailability', `id=eq.${row.id}`));
   ok(await musico.insert('unavailability', { ...own, date: day(100) }));
   ok(await lider.insert('unavailability', { ...own, date: day(63) }));
 
-  // Prazo vencido também fecha; reabrir libera.
+  // Prazo vencido também não tranca.
   ok(await lider.update('availability_periods', `id=eq.${period.id}`, { closed_at: null, closes_at: new Date(Date.now() - 1000).toISOString() }));
-  fails(await musico.insert('unavailability', { ...own, date: day(64) }), /period_closed/);
-  ok(await lider.update('availability_periods', `id=eq.${period.id}`, { closes_at: null }));
   ok(await musico.insert('unavailability', { ...own, date: day(64) }));
 
   // Com período fechado, sair da equipe continua funcionando.

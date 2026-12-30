@@ -42,7 +42,6 @@ import { DeleteAccountDialog } from './DeleteAccount';
 import { TermsGate, useTerms } from './TermsGate';
 import { IntegrationsCard } from './IntegrationsCard';
 import { DeviceSettings } from './DeviceSettings';
-import { dateLocked, Periods } from './Periods';
 import { disablePush, unsubscribeBrowser } from './push';
 import { RosterExtras } from './RosterExtras';
 import { notify } from './server';
@@ -747,7 +746,6 @@ function Cloud() {
 
   const unavailability = {
     withReason: true,
-    isLocked: canManage ? undefined : (date: string) => dateLocked(data.periods, date),
   };
 
   const eventTop = (event: WorshipEvent) => {
@@ -816,26 +814,6 @@ function Cloud() {
     <>
       <FunctionChanges events={events} userId={me.id} today={today} onOpen={(evt) => setDetailId(evt.id)} />
       <SubstitutionCard items={relevant} {...substitutionProps} />
-      <Periods
-        periods={data.periods}
-        users={team}
-        me={me}
-        canManage={canManage}
-        today={today}
-        onSaveMember={store.saveMember}
-        onCreate={async (period) => {
-          const ok = await store.commit(() => api.createPeriod(org.id, period));
-          if (ok) showToast('Período aberto.');
-          return ok;
-        }}
-        onClose={(id) => void store.commit(() => api.closePeriod(id))}
-        onReopen={(id) => void store.commit(() => api.reopenPeriod(id))}
-        onDelete={(id) => {
-          if (confirm('Excluir este período? As datas já informadas continuam registradas.')) {
-            void store.commit(() => api.deletePeriod(id));
-          }
-        }}
-      />
     </>
   );
 
@@ -1134,7 +1112,6 @@ function Cloud() {
           onUnpublish={canManage ? () => void unpublish(detail) : undefined}
           today={today}
           started={hasStarted(detail, org.timeZone)}
-          periods={data.periods}
           timeZone={org.timeZone}
           rehearsal={data.rehearsal}
           onFunctionChanged={(memberId) => void announceFunctionChange(detail.id, memberId)}
@@ -1147,7 +1124,6 @@ function Cloud() {
           targets={upcomingDrafts}
           events={events}
           users={team}
-          periods={data.periods}
           timeZone={org.timeZone}
           onApply={(updated) => {
             updated.forEach(store.saveEvent);

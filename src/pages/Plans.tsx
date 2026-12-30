@@ -20,7 +20,7 @@ const FEATURES: [string, string[]][] = [
     [
       'Cada grupo tem um tipo (música, teatro, mídia, dança ou outros), com as suas funções.',
       'Entrada no grupo por código de convite, com papéis de administrador, líder e membro (ou músico).',
-      'Cada pessoa informa os dias em que não pode; a liderança pode abrir e fechar o período de restrições.',
+      'Cada pessoa informa os dias em que não pode.',
       'Registro de faltas, visível só para a liderança e para a própria pessoa.',
     ],
   ],

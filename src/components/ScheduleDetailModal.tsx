@@ -11,7 +11,7 @@ import {
   Sparkles,
   Repeat
 } from 'lucide-react';
-import { WorshipEvent, User, Song, ScheduleMember, AvailabilityPeriod } from '../types';
+import { WorshipEvent, User, Song, ScheduleMember } from '../types';
 import { formatDate } from '../services/dates';
 import { todayIso } from '../services/songUpdates';
 import { SetlistEditor } from './SetlistEditor';
@@ -49,8 +49,6 @@ interface ScheduleDetailModalProps {
   today?: string;
   /** Culto já começado: o músico não responde mais. */
   started?: boolean;
-  /** Na nuvem: avisa na sugestão quando o período de restrições ainda está aberto. */
-  periods?: AvailabilityPeriod[];
   /** Fuso em que o culto começa. */
   timeZone?: string;
   /** Na nuvem: linhas da escala com pedido de substituição em aberto. */
@@ -78,7 +76,6 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
   onDuplicate,
   today,
   started = false,
-  periods,
   timeZone,
   openRequests,
   onFunctionChanged,
@@ -514,7 +511,6 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
           targets={[currentEvent]}
           events={allEvents}
           users={allUsers}
-          periods={periods}
           timeZone={timeZone}
           onApply={(updated) => updated.forEach(onSaveEvent)}
           onClose={() => setSuggesting(false)}

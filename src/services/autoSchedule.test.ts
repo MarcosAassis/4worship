@@ -281,15 +281,14 @@ test('aplicar mantém a equipe, confere de novo e não publica', () => {
   assert.match(applyPicks({ ...draft, status: 'PUBLISHED' }, picks, [], [bia], ids).skipped[0], /rascunho/);
 });
 
-test('avisa sobre período aberto e quem está na escala sem poder', () => {
+test('avisa quem está na escala sem poder', () => {
   const ana = user('ana', ['Violão'], { blockedDates: ['2030-03-10'] });
   const draft = event('alvo', '2030-03-10', [line(ana)]);
-  const periods = [{ id: 'p', title: '', startsOn: '2030-03-01', endsOn: '2030-03-31' }];
   // A linha guarda a cópia antiga, sem o bloqueio: vale o cadastro atual.
   const stale = event('alvo', '2030-03-10', [line({ ...ana, blockedDates: [] })]);
   for (const e of [draft, stale]) {
-    const notes = eventNotes(e, [e], [ana], periods, 0);
-    assert.equal(notes.length, 2);
-    assert.match(notes[1], /ana continua na escala/);
+    const notes = eventNotes(e, [e], [ana]);
+    assert.equal(notes.length, 1);
+    assert.match(notes[0], /ana continua na escala/);
   }
 });
