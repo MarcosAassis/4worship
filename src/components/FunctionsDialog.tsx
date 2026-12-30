@@ -7,18 +7,18 @@ import { Sheet } from './Sheet';
 import { FunctionMark } from './functionIcons';
 
 /** As funções da pessoa como etiquetas; tocar abre a janela de escolha. */
-export const FunctionsButton = ({ name, instruments, onClick, compact }: { name: string; instruments: InstrumentType[]; onClick: () => void; compact?: boolean }) => (
+export const FunctionsButton = ({ name, instruments, onClick }: { name: string; instruments: InstrumentType[]; onClick: () => void }) => (
   <button
     type="button"
     aria-haspopup="dialog"
     aria-label={`Alterar funções de ${name}: ${instruments.join(', ') || 'sem função definida'}`}
     onClick={onClick}
-    className={`flex items-center gap-2 rounded-lg text-left text-xs ${compact ? 'min-h-9 max-w-full' : 'min-h-11 w-full min-w-0 justify-between border border-slate-200 bg-white px-2 py-1.5 hover:border-indigo-300'}`}
+    className="flex min-h-11 w-full min-w-0 items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-left text-xs hover:border-indigo-300"
   >
     <span className="flex min-w-0 flex-wrap gap-1">
       {!instruments.length && <span className="font-semibold text-amber-800">Sem função definida</span>}
       {instruments.map((i) => (
-        <FunctionMark key={i} name={i} labeled={!compact} />
+        <FunctionMark key={i} name={i} labeled />
       ))}
     </span>
     <Pencil aria-hidden className="h-3.5 w-3.5 shrink-0 text-indigo-700" />

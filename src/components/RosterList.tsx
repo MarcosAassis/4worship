@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { Check, Trash2, X } from 'lucide-react';
+import { Check, Clock, Trash2, X } from 'lucide-react';
 import type { AttendanceStatus, InstrumentType, ScheduleMember, User, WorshipEvent } from '../types';
-import { initials } from '../services/songMedia';
+import { Avatar } from './Avatar';
 import { hasStarted } from '../services/dates';
 import { applyChoices, byPerson, changeWarnings, functionChangeText, heldInstruments, heldKey, personStatus, unavailability } from '../services/roster';
 import { FunctionsButton, FunctionsDialog } from './FunctionsDialog';
@@ -24,11 +24,12 @@ interface RosterListProps {
   onFunctionChanged?: (memberId: string) => void;
 }
 
-const STATUS: Record<AttendanceStatus, { text: string; tone: string }> = {
-  CONFIRMED: { text: 'Confirmado', tone: 'text-emerald-700' },
-  PENDING: { text: 'Aguardando', tone: 'text-amber-700' },
-  DECLINED: { text: 'Não pode', tone: 'text-rose-700' },
+const STATUS: Record<AttendanceStatus, { text: string; tone: string; badge: string }> = {
+  CONFIRMED: { text: 'Confirmado', tone: 'text-emerald-700', badge: 'bg-emerald-600' },
+  PENDING: { text: 'Aguardando', tone: 'text-amber-700', badge: 'bg-amber-600' },
+  DECLINED: { text: 'Não pode', tone: 'text-rose-700', badge: 'bg-rose-600' },
 };
+const BADGE = { CONFIRMED: Check, PENDING: Clock, DECLINED: X };
 
 /** Quem está na escala: trocar função, presença e retirar. */
 export const RosterList: React.FC<RosterListProps> = ({
@@ -53,6 +54,8 @@ export const RosterList: React.FC<RosterListProps> = ({
   const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
   /** Quem saiu da escala com a janela aberta: ela fecha e não reabre se a pessoa voltar. */
   const [left, setLeft] = useState('');
+  /** Pessoa com o cartão aberto: as ações ficam escondidas até tocar na linha. */
+  const [opened, setOpened] = useState('');
   if (editing && !members.some((m) => m.userId === editing.id)) {
     setEditing(null);
     setLeft(editing.name);
@@ -117,7 +120,7 @@ export const RosterList: React.FC<RosterListProps> = ({
         </p>
       )}
 
-      <ul className="space-y-2">
+      <ul className="divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white empty:hidden">
         {byPerson(members).map((lines) => {
           const { userId, user: person } = lines[0];
           const user = users.find((u) => u.id === userId);
@@ -128,58 +131,88 @@ export const RosterList: React.FC<RosterListProps> = ({
           const status = personStatus(lines);
           const reason = lines.find((m) => m.status === 'DECLINED' && m.declineReason)?.declineReason;
           const changed = status === 'PENDING' ? lines.filter((m) => m.previousInstrument && m.status === 'PENDING') : [];
+          const open = opened === userId;
+          const Badge = BADGE[status];
           return (
-            <li key={userId} data-testid="roster-person" className="space-y-2 rounded-xl border border-slate-200 bg-white p-3 text-xs shadow-xs">
-              <div className="flex items-center gap-2">
-                <span aria-hidden className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-[11px] font-bold text-indigo-700">
-                  {initials(name)}
+            <li key={userId} data-testid="roster-person" className="text-xs">
+              <button
+                type="button"
+                aria-expanded={open}
+                onClick={() => setOpened(open ? '' : userId)}
+                className="flex min-h-14 w-full items-center gap-3 px-3 py-2 text-left"
+              >
+                <span aria-hidden className="relative shrink-0">
+                  <Avatar user={user ?? person} className="h-9 w-9 rounded-full bg-indigo-100 text-[11px] font-bold text-indigo-700" />
+                  <span className={`absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full text-white ${STATUS[status].badge}`}>
+                    <Badge className="h-2.5 w-2.5" />
+                  </span>
                 </span>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-bold text-slate-900">{name}</p>
-                  <p className={`text-[11px] font-bold ${STATUS[status].tone}`}>{STATUS[status].text}</p>
-                </div>
-                {!readOnly && (
-                  <div className="flex shrink-0 gap-1.5">
-                    <button
-                      type="button"
-                      aria-pressed={status === 'CONFIRMED'}
-                      aria-label={`Confirmar presença de ${name}`}
-                      title="Confirmar"
-                      onClick={() => answer(userId, status === 'CONFIRMED' ? 'PENDING' : 'CONFIRMED')}
-                      className={`flex h-8 w-8 items-center justify-center rounded-lg border ${
-                        status === 'CONFIRMED' ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                      }`}
-                    >
-                      <Check className="h-4 w-4" />
-                    </button>
-                    <button
-                      type="button"
-                      aria-pressed={status === 'DECLINED'}
-                      aria-label={`Marcar que ${name} não pode`}
-                      title="Não pode"
-                      onClick={() => answer(userId, status === 'DECLINED' ? 'PENDING' : 'DECLINED')}
-                      className={`flex h-8 w-8 items-center justify-center rounded-lg border ${
-                        status === 'DECLINED' ? 'border-rose-600 bg-rose-600 text-white' : 'border-rose-200 bg-rose-50 text-rose-700'
-                      }`}
-                    >
-                      <X className="h-4 w-4" />
-                    </button>
-                  </div>
-                )}
-              </div>
-
-              {editable ? (
-                <FunctionsButton compact name={name} instruments={held} onClick={() => {
-                  setLeft('');
-                  setEditing({ id: userId, name });
-                }} />
-              ) : (
-                <div className="flex flex-wrap gap-1">
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center gap-1.5">
+                    <span className="truncate text-sm font-bold text-slate-900">{name}</span>
+                    {userId === currentUserId && (
+                      <span className="shrink-0 rounded-full bg-indigo-50 px-1.5 text-[10px] font-bold text-indigo-700">você</span>
+                    )}
+                  </span>
+                  <span className="block truncate text-[11px] text-slate-500">
+                    <span className={`font-bold ${STATUS[status].tone}`}>{STATUS[status].text}</span> · {held.join(', ') || 'sem função'}
+                  </span>
+                  {(blocked || changed.length > 0) && (
+                    <span className="block text-[11px] font-semibold text-amber-800">
+                      ⚠️ {blocked ? 'Conflito de agenda' : 'Função mudou'}
+                    </span>
+                  )}
+                </span>
+                <span className="flex max-w-[35%] shrink-0 flex-wrap justify-end gap-1">
                   {held.map((i) => (
-                    <FunctionMark key={i} name={i} labeled />
+                    <FunctionMark key={i} name={i} />
                   ))}
-                </div>
-              )}
+                </span>
+              </button>
+
+              {open && (
+                <div className="space-y-2 px-3 pb-3">
+                  {!readOnly && (
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        aria-pressed={status === 'CONFIRMED'}
+                        aria-label={`Confirmar presença de ${name}`}
+                        onClick={() => answer(userId, status === 'CONFIRMED' ? 'PENDING' : 'CONFIRMED')}
+                        className={`flex min-h-9 items-center gap-1 rounded-lg border px-3 font-bold ${
+                          status === 'CONFIRMED' ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                        }`}
+                      >
+                        <Check className="h-4 w-4" /> Confirmar
+                      </button>
+                      <button
+                        type="button"
+                        aria-pressed={status === 'DECLINED'}
+                        aria-label={`Marcar que ${name} não pode`}
+                        onClick={() => answer(userId, status === 'DECLINED' ? 'PENDING' : 'DECLINED')}
+                        className={`flex min-h-9 items-center gap-1 rounded-lg border px-3 font-bold ${
+                          status === 'DECLINED' ? 'border-rose-600 bg-rose-600 text-white' : 'border-rose-200 bg-rose-50 text-rose-700'
+                        }`}
+                      >
+                        <X className="h-4 w-4" /> Não pode
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => remove(lines)}
+                        aria-label={`Retirar ${name}`}
+                        title="Remover da escala"
+                        className="ml-auto rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  )}
+                  {editable && (
+                    <FunctionsButton name={name} instruments={held} onClick={() => {
+                      setLeft('');
+                      setEditing({ id: userId, name });
+                    }} />
+                  )}
               {blocked && (
                 <p className="rounded-md border border-amber-200 bg-amber-50 px-2 py-1 text-[11px] text-amber-800">
                   ⚠️ Conflito de agenda
@@ -203,22 +236,9 @@ export const RosterList: React.FC<RosterListProps> = ({
                   )}
                 </div>
               )}
-              <div className="flex items-center justify-between gap-2">
-                <div className="min-w-0 flex-1">{memberExtras?.(lines)}</div>
-                <div className="flex shrink-0 items-center gap-1">
-                  {!readOnly && (
-                    <button
-                      type="button"
-                      onClick={() => remove(lines)}
-                      aria-label={`Retirar ${name}`}
-                      title="Remover da escala"
-                      className="rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  )}
+                  {memberExtras?.(lines)}
                 </div>
-              </div>
+              )}
             </li>
           );
         })}
