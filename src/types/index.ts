@@ -1,6 +1,6 @@
 export type UserRole = 'ADMIN' | 'TEAM_LEADER' | 'MUSICIAN';
 
-export type AppTab = 'home' | 'schedules' | 'songs' | 'musicians' | 'panorama';
+export type AppTab = 'home' | 'schedules' | 'songs' | 'musicians' | 'panorama' | 'permissions';
 
 export type InstrumentType = 
   | 'Vocal Líder'

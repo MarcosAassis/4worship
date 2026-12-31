@@ -13,6 +13,7 @@ import {
   CircleUser,
   Church,
   ChartColumn,
+  ShieldCheck,
 } from 'lucide-react';
 import { AppTab, Organization, User } from '../types';
 import { hasRepertoire, ministryType, roleLabels, say } from '../services/ministry';
@@ -48,6 +49,8 @@ interface AppShellProps {
   onOtherMinistry?: () => void;
   /** Só para quem responde por uma igreja. */
   onOpenChurch?: () => void;
+  /** Liderança, com o banco atualizado: tela de permissões. */
+  givesPermissions?: boolean;
   children: React.ReactNode;
 }
 
@@ -62,6 +65,7 @@ const NAV: { group: string; items: NavItem[] }[] = [
       { id: 'songs', label: 'Repertório', icon: Music2 },
       { id: 'musicians', label: 'Equipe', icon: Users },
       { id: 'panorama', label: 'Panorama', icon: ChartColumn },
+      { id: 'permissions', label: 'Permissões', icon: ShieldCheck },
     ],
   },
 ];
@@ -72,6 +76,7 @@ const PAGE_TITLES: Record<AppTab, { title: string; subtitle: string }> = {
   songs: { title: 'Repertório', subtitle: 'Tons, links e referências' },
   musicians: { title: 'Equipe', subtitle: 'Músicos, funções e indisponibilidade' },
   panorama: { title: 'Panorama de escalas', subtitle: 'Quantas houve e como a equipe respondeu' },
+  permissions: { title: 'Permissões', subtitle: 'Quem pode mexer nas músicas' },
 };
 
 export const AppShell: React.FC<AppShellProps> = ({
@@ -91,6 +96,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   onSelectMinistry,
   onOtherMinistry,
   onOpenChurch,
+  givesPermissions,
   children,
 }) => {
   const [userMenuOpen, setUserMenuOpen] = useState(false);
@@ -132,6 +138,7 @@ export const AppShell: React.FC<AppShellProps> = ({
       if (item.id === 'songs' && !repertoire) return false;
       // Panorama é da liderança.
       if (item.id === 'panorama' && me.role === 'MUSICIAN') return false;
+      if (item.id === 'permissions' && !givesPermissions) return false;
       return true;
     }),
   })).filter((section) => section.items.length > 0);
@@ -491,6 +498,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           onOther={() => (onOtherMinistry ?? onLeaveMinistry)()}
           onOpenChurch={onOpenChurch}
           onPanorama={me.role === 'MUSICIAN' ? undefined : () => setCurrentTab('panorama')}
+          onPermissions={givesPermissions ? () => setCurrentTab('permissions') : undefined}
           onSettings={onOpenSettings}
           onQuit={onQuitMinistry}
           onLogout={onLogout}
@@ -516,7 +524,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         className="safe-area-pb md:hidden fixed bottom-0 left-0 right-0 z-40 border-t border-slate-200 bg-white/95 px-1 pt-1.5 shadow-[0_-8px_24px_rgba(15,23,42,0.06)] backdrop-blur-md"
       >
         <div className="flex items-stretch justify-around">
-          {visibleNav.flatMap((s) => s.items).map((item) => {
+          {visibleNav.flatMap((s) => s.items).filter((item) => item.id !== 'permissions').map((item) => {
             const Icon = item.icon;
             const active = currentTab === item.id;
             return (

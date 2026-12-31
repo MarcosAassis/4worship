@@ -53,7 +53,7 @@ export const NewEventModal: React.FC<NewEventModalProps> = ({
   const [time, setTime] = useState(source?.time ?? '19:00');
   const [endTime, setEndTime] = useState(source ? source.endTime ?? '' : '21:00');
   const [location, setLocation] = useState(source?.location ?? 'Nave Principal - Altar Central');
-  // Quem cria a escala não vira líder dela: líder é uma escolha.
+  // Quem cria a escala não vira ministro do dia: é uma escolha.
   const [leaderId, setLeaderId] = useState(
     () => allUsers.find((u) => u.id === source?.leaderId && !u.removedAt)?.id ?? '',
   );
@@ -224,13 +224,13 @@ export const NewEventModal: React.FC<NewEventModalProps> = ({
             </div>
 
             <div>
-              <label className="block font-bold text-slate-700 mb-1">Líder do culto (opcional)</label>
+              <label className="block font-bold text-slate-700 mb-1">Ministro do dia (opcional)</label>
               <select
                 value={leaderId}
                 onChange={(e) => setLeaderId(e.target.value)}
                 className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 font-semibold"
               >
-                <option value="">Sem líder</option>
+                <option value="">Sem ministro</option>
                 {allUsers.filter(u => !u.removedAt).map(u => (
                   <option key={u.id} value={u.id}>
                     {u.name}

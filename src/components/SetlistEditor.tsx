@@ -243,7 +243,7 @@ export const SetlistEditor: React.FC<SetlistEditorProps> = ({ event, allSongs, r
                         onChange={(e) => patch(item.id, { leadSingerId: e.target.value || undefined })}
                         className={field}
                       >
-                        <option value="">(Líder de Louvor)</option>
+                        <option value="">(Ministro do dia)</option>
                         {item.leadSingerId && !singers.some((m) => m.userId === item.leadSingerId) && (
                           <option value={item.leadSingerId}>{singerName(item.leadSingerId) ?? 'Fora da escala'}</option>
                         )}

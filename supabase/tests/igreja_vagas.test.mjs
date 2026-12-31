@@ -441,6 +441,6 @@ test('rodar o arquivo de novo não muda nada, e o conferir dá tudo true', async
   migrate();
   assert.equal(snapshot(), before);
   const rows = psql(file('../conferir.sql')).trim().split('\n');
-  assert.equal(rows.length, 37);
+  assert.equal(rows.length, 38);
   assert.deepEqual(rows.filter((r) => /^(17|34|35)\./.test(r) && !r.endsWith('|t')), []);
 });

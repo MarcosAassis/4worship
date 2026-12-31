@@ -12,6 +12,7 @@ import {
   Settings,
   Trash2,
   User as UserIcon,
+  ShieldCheck,
 } from 'lucide-react';
 import { AppTab, User, UserRole, InstrumentType, WorshipEvent, Organization } from '../types';
 import { searchText } from '../services/songMedia';
@@ -31,6 +32,8 @@ interface MusiciansViewProps {
   events: WorshipEvent[];
   activeOrg: Organization;
   canManage: boolean;
+  /** Liderança, com o banco atualizado: quem mais pode mexer nas músicas. */
+  onOpenPermissions?: () => void;
   currentUserId: string;
   onOpenNewMusician: () => void;
   onDeleteMusician: (id: string) => void;
@@ -70,6 +73,7 @@ export const MusiciansView: React.FC<MusiciansViewProps> = ({
   events,
   activeOrg,
   canManage,
+  onOpenPermissions,
   currentUserId,
   onOpenNewMusician,
   onDeleteMusician,
@@ -277,6 +281,20 @@ export const MusiciansView: React.FC<MusiciansViewProps> = ({
               ))}
             </select>
           </div>
+
+          {onOpenPermissions && (
+            <button
+              type="button"
+              onClick={onOpenPermissions}
+              className="flex min-h-14 w-full items-center gap-3 rounded-xl border border-indigo-200 bg-indigo-50 px-3 text-left"
+            >
+              <ShieldCheck className="h-5 w-5 shrink-0 text-indigo-700" />
+              <span className="min-w-0">
+                <span className="block text-xs font-bold text-slate-900">Permissões</span>
+                <span className="block text-[11px] text-slate-600">Quem pode mexer nas músicas</span>
+              </span>
+            </button>
+          )}
 
           {canManage && (
             <button type="button" onClick={onOpenNewMusician} className="flex min-h-11 items-center gap-2 rounded-lg px-1 text-xs font-bold text-indigo-700">

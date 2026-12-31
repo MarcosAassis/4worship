@@ -10,6 +10,7 @@ import { Check,
   ClipboardList,
   Copy,
   Info,
+  ListMusic,
   Lock,
   MoreHorizontal,
   Pencil,
@@ -49,6 +50,8 @@ interface ScheduleDetailModalProps {
   onPublish: (event: WorshipEvent) => void;
   /** Músico na nuvem: consulta a escala e responde só a própria presença. */
   readOnly?: boolean;
+  /** Pode mexer nas músicas desta escala. Sem informar, segue readOnly. */
+  canEditSetlist?: boolean;
   currentUserId?: string;
   onRespond?: (eventMemberId: string, status: 'CONFIRMED' | 'DECLINED', reason?: string) => void;
   /** Na nuvem: substituição da própria pessoa e pedidos deste culto. */
@@ -86,6 +89,7 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
   onSaveEvent,
   onPublish,
   readOnly = false,
+  canEditSetlist = !readOnly,
   currentUserId,
   onRespond,
   topSlot,
@@ -115,7 +119,6 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
   // Sugestão só para rascunho que ainda não começou.
   const canSuggest = !readOnly && canSuggestFor(currentEvent, timeZone);
   const canPublish = !readOnly && !past && currentEvent.status === 'DRAFT';
-  const leaderLabel = isPresentation(type, currentEvent) ? 'Líder da apresentação' : 'Líder do culto';
 
   // A própria pessoa na equipe, liderando ou não.
   const myLines = currentEvent.members.filter((m) => m.userId === currentUserId);
@@ -126,13 +129,17 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
     roles: myLines.map((m) => m.instrument).join(', '),
     ...{
       CONFIRMED: { text: 'Confirmada', tone: 'bg-emerald-50 text-emerald-700' },
-      PENDING: { text: 'Aguardando sua resposta', tone: 'bg-amber-50 text-amber-800' },
+      PENDING: {
+        text: readOnly && currentEvent.status === 'DRAFT' ? 'Você responde quando a escala for publicada' : 'Aguardando sua resposta',
+        tone: 'bg-amber-50 text-amber-800',
+      },
       DECLINED: { text: 'Você avisou que não pode', tone: 'bg-rose-50 text-rose-700' },
     }[myStatus],
     changed: changed.length
       ? `Sua função mudou: ${changed.map((m) => `${m.previousInstrument} → ${m.instrument}`).join(', ')}. Confirme de novo.`
       : '',
-    canAnswer: Boolean(onRespond) && !started,
+    // O ministro do dia vê o rascunho, mas só responde depois de publicada.
+    canAnswer: Boolean(onRespond) && !started && !(readOnly && currentEvent.status === 'DRAFT'),
   };
   const MineIcon = myStatus === 'CONFIRMED' ? Check : myStatus === 'DECLINED' ? X : Clock;
   // Quem só consulta e ainda não respondeu tem os botões sempre à vista, no rodapé.
@@ -272,7 +279,7 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
             <SetlistEditor
               event={currentEvent}
               allSongs={allSongs}
-              readOnly={readOnly}
+              readOnly={!canEditSetlist}
               onChange={(setlist) => onSaveEvent({ ...currentEvent, setlist })}
             />
           )}
@@ -280,6 +287,13 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
           {/* Aba de abertura: só leitura, para todos. */}
           {tab === 'summary' && (
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {readOnly && canEditSetlist && songsHere && (
+                <SummaryCard icon={ListMusic} title="Escolher as músicas" onClick={() => setActiveTab('setlist')} wide>
+                  {currentEvent.leaderId === currentUserId
+                    ? 'Você é o ministro do dia. Monte o repertório deste culto.'
+                    : 'Você pode montar o repertório desta escala.'}
+                </SummaryCard>
+              )}
               {mine && (
                 <SummaryCard
                   icon={MineIcon}
@@ -309,7 +323,7 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
                 </SummaryCard>
               )}
               {currentEvent.leaderName && (
-                <SummaryCard icon={UserRound} title={leaderLabel}>
+                <SummaryCard icon={UserRound} title="Ministro do dia">
                   {currentEvent.leaderName}
                 </SummaryCard>
               )}

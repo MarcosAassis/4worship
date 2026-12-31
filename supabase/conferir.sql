@@ -324,5 +324,24 @@ union all select '37. pedido de mais vagas à igreja (arquivo 002700)',
     and coalesce(p.proconfig, '{}') @> array['search_path=""']
     and not has_function_privilege('anon', p.oid, 'execute')
     and not has_function_privilege('authenticated', p.oid, 'execute'))
+union all select '38. ministro do dia e permissões de músicas (arquivo 002800)',
+  exists (select 1 from pg_class c where c.oid = to_regclass('public.member_permissions')
+    and c.relrowsecurity
+    and has_table_privilege('authenticated', c.oid, 'select')
+    and not has_table_privilege('authenticated', c.oid, 'insert,update,delete')
+    and not has_table_privilege('anon', c.oid, 'select,insert,update,delete'))
+  and exists (select 1 from pg_proc p where p.oid = to_regprocedure('public.set_member_permissions(uuid,boolean,boolean)')
+    and p.prosecdef
+    and has_function_privilege('authenticated', p.oid, 'execute')
+    and not has_function_privilege('anon', p.oid, 'execute'))
+  and (select count(*) = 3 from pg_policies where schemaname = 'public' and tablename = 'setlist_songs'
+    and cmd <> 'SELECT' and coalesce(qual, with_check) like '%can_edit_setlist%')
+  and (select count(*) = 2 from pg_policies where schemaname = 'public' and tablename = 'songs'
+    and policyname in ('songs_cadastrar', 'songs_alterar') and with_check like '%archived_at%')
+  and exists (select 1 from pg_policies where schemaname = 'public' and policyname = 'events_ler'
+    and qual like '%leader_member_id%')
+  and exists (select 1 from pg_proc where oid = to_regprocedure('public.save_setlist(uuid,uuid[],uuid[],jsonb)')
+    and prosrc like '%lock_setlist%')
+  and exists (select 1 from pg_trigger where tgname = 'members_permissoes' and tgenabled = 'O')
 ) as itens
 order by split_part(item, '.', 1)::int;

@@ -7,6 +7,8 @@ import { planImport } from './importData';
 import type { User, WorshipEvent } from '../types';
 import { churchInviteLink, takeChurchInvite } from '../services/inviteCode';
 import { POOL, allSeats, keepSeats, toggleSeat, approvalText, maxGrant, planMove, runChanges, undoChanges, type SeatChange } from './churchSeats';
+import { canEditSetlist, canEditSongs } from '../services/permissions';
+import { visibleEvents } from '../services/roster';
 
 const seed = JSON.parse(readFileSync(new URL('../../data/dados-iniciais.json', import.meta.url), 'utf8'));
 let n = 0;
@@ -174,4 +176,39 @@ test('seleção de vagas: um lado por vez, todas de uma vez e sem sobras', () =>
   assert.equal(allSeats(POOL, 0), null);
   assert.deepEqual(keepSeats({ from: 'a', picked: [0, 5] }, () => 2), { from: 'a', picked: [0] });
   assert.equal(keepSeats({ from: 'a', picked: [3] }, () => 2), null);
+});
+
+test('músicas: ministro do dia e permissões, só antes do culto', () => {
+  const me = { id: 'm1', role: 'MUSICIAN' as const };
+  const other = { id: 'm2', role: 'MUSICIAN' as const };
+  const before = new Date('2027-01-01T12:00:00Z');
+  const after = new Date('2027-01-04T12:00:00Z');
+  const event = { status: 'DRAFT' as const, date: '2027-01-03', time: '18:00', leaderId: 'm1' };
+  const published = { ...event, status: 'PUBLISHED' as const };
+  const can = (e: Parameters<typeof canEditSetlist>[0], who: typeof me, perms: Parameters<typeof canEditSetlist>[2], now = before) =>
+    canEditSetlist(e, who, perms, 'America/Sao_Paulo', now);
+  assert.equal(can(event, me, {}), true);
+  assert.equal(can(event, me, null), false);
+  assert.equal(can(published, me, {}, after), false);
+  assert.equal(can({ ...event, status: 'COMPLETED' }, me, {}), false);
+  assert.equal(can(published, other, {}), false);
+  assert.equal(can(published, other, { m2: { songs: false, setlist: true } }), true);
+  assert.equal(can(event, other, { m2: { songs: false, setlist: true } }), false);
+  assert.equal(canEditSetlist(published, { id: 'x', role: 'ADMIN' }, null, 'America/Sao_Paulo', after), true);
+  assert.equal(canEditSongs(other, { m2: { songs: true, setlist: false } }), true);
+  assert.equal(canEditSongs(other, {}), false);
+  assert.equal(canEditSongs(other, null), false);
+  assert.equal(canEditSongs({ id: 'x', role: 'TEAM_LEADER' }, null), true);
+});
+
+test('rascunho: o músico só vê aquele em que é ministro do dia', () => {
+  const events = [
+    { id: 'a', status: 'DRAFT', leaderId: 'm1' },
+    { id: 'b', status: 'DRAFT', leaderId: 'm2' },
+    { id: 'c', status: 'PUBLISHED', leaderId: '' },
+  ] as never[];
+  const ids = (list: { id: string }[]) => list.map((e) => e.id).join('');
+  assert.equal(ids(visibleEvents(events, false, 'm1')), 'ac');
+  assert.equal(ids(visibleEvents(events, false)), 'c');
+  assert.equal(ids(visibleEvents(events, true)), 'abc');
 });

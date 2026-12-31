@@ -24,6 +24,7 @@ import {
 } from './diff';
 import { supabase } from './supabase';
 import { groupsMissing } from '../services/photo';
+import type { Permission, Permissions } from '../services/permissions';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Row = any;
@@ -47,6 +48,8 @@ export interface OrgData {
   songs: Song[];
   events: WorshipEvent[];
   substitutions: Substitution[];
+  /** Permissões de músicas; null sem a migração 002800. */
+  permissions: Permissions;
   /** A migração 001100 rodou: o cadastro aceita as funções novas. */
   extraFunctions: boolean;
   /** A migração 001600 rodou: a escala tem ensaio. */
@@ -174,6 +177,22 @@ async function photoLinks(paths: string[]): Promise<Map<string, string>> {
   return new Map(paths.filter((path) => links.has(path)).map((path) => [path, links.get(path)!.url]));
 }
 
+/** Sem a tabela da migração 002800 devolve null. O músico só recebe a própria linha. */
+async function loadPermissions(orgId: string): Promise<Permissions> {
+  const { data, error } = await db()
+    .from('member_permissions')
+    .select('member_id,can_edit_songs,can_edit_setlist')
+    .eq('organization_id', orgId);
+  if (error?.code === 'PGRST205' || error?.code === '42P01') return null;
+  if (error) throw error;
+  return Object.fromEntries(
+    (data ?? []).map((row) => [row.member_id, { songs: row.can_edit_songs, setlist: row.can_edit_setlist }]),
+  );
+}
+
+export const setPermissions = (memberId: string, next: Permission) =>
+  run(db().rpc('set_member_permissions', { p_member_id: memberId, p_songs: next.songs, p_setlist: next.setlist }));
+
 /** Avisos, aniversários e fotos. Sem a migração 001300, nada disso existe. */
 async function loadExtras(orgId: string) {
   const extras = (await db().rpc('has_group_extras')).data === true;
@@ -202,7 +221,7 @@ export async function loadOrg(orgId: string): Promise<OrgData | null> {
     invites, members, songRows, eventRows, rosterRows, setlistRows, blocked, weekly,
     // Reservado: as regras do banco só devolvem o que a conta pode ler.
     rosterPrivate, blockedReasons, weeklyNotes, substitutionRows, substitutionReasons, extra, group,
-    rehearsal,
+    rehearsal, permissions,
   ] = await Promise.all([
     run(db().from('organization_invites').select('code, updated_at').eq('organization_id', orgId)),
     all('members', orgId, '*', ['name', 'id']),
@@ -221,6 +240,7 @@ export async function loadOrg(orgId: string): Promise<OrgData | null> {
     db().rpc('has_extra_functions').then(({ data }) => data === true),
     loadExtras(orgId),
     db().rpc('has_rehearsal').then(({ data }) => data === true),
+    loadPermissions(orgId),
   ]);
 
   const reasonByBlock = new Map(blockedReasons.map((r) => [r.unavailability_id, r.reason]));
@@ -336,6 +356,7 @@ export async function loadOrg(orgId: string): Promise<OrgData | null> {
       timeZone: orgRow.time_zone,
       type: orgRow.type ?? undefined,
     },
+    permissions,
     extraFunctions: extra,
     rehearsal,
     extras: group.extras,

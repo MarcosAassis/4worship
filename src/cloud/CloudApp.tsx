@@ -10,6 +10,8 @@ import type {
   WorshipEvent,
 } from '../types';
 import { AppShell } from '../components/AppShell';
+import { PermissionsView } from '../components/PermissionsView';
+import { canEditSetlist, canEditSongs } from '../services/permissions';
 import { PanoramaView } from '../components/PanoramaView';
 import { AuthOnboarding, type RemoteAuth } from '../components/AuthOnboarding';
 import { AutoScheduleModal } from '../components/AutoScheduleModal';
@@ -353,8 +355,8 @@ function Cloud() {
   const myMemberId = memberships?.find((m) => m.organizationId === orgId)?.memberId;
   const myRole = data?.users.find((u) => u.id === myMemberId)?.role;
   const events = useMemo(
-    () => visibleEvents(data?.events ?? [], Boolean(myRole && myRole !== 'MUSICIAN')),
-    [data, myRole],
+    () => visibleEvents(data?.events ?? [], Boolean(myRole && myRole !== 'MUSICIAN'), myMemberId),
+    [data, myRole, myMemberId],
   );
   // A escala aberta saiu (voltou para rascunho ou foi excluída): não reabre sozinha depois.
   useEffect(() => {
@@ -803,9 +805,16 @@ function Cloud() {
   // Quem excluiu a conta só aparece no histórico (nomes em escalas passadas).
   const team = users.filter((u) => !u.removedAt);
   const canManage = me.role !== 'MUSICIAN';
+  const editsSongs = canEditSongs(me, data.permissions);
+  // Tela de permissões: liderança, banco atualizado e ministério que usa músicas.
+  const givesPermissions = canManage && data.permissions !== null && hasRepertoire(ministryType(org.type));
   const detail = events.find((e) => e.id === detailId) ?? null;
   const pendingCount = events.reduce(
-    (n, e) => n + personStatuses(e.members.filter((m) => !m.user.removedAt)).filter((s) => s === 'PENDING').length,
+    (n, e) =>
+      // O ministro do dia vê o rascunho, mas ainda não há o que responder nele.
+      !canManage && e.status === 'DRAFT'
+        ? n
+        : n + personStatuses(e.members.filter((m) => !m.user.removedAt)).filter((s) => s === 'PENDING').length,
     0,
   );
 
@@ -814,7 +823,11 @@ function Cloud() {
   // O tipo pode mudar com o Repertório aberto (aqui ou por outro administrador): volta ao início.
   // Quem deixou de ser da liderança não fica no Panorama.
   const tab: AppTab =
-    (currentTab === 'songs' && !hasRepertoire(type)) || (currentTab === 'panorama' && !canManage) ? 'home' : currentTab;
+    (currentTab === 'songs' && !hasRepertoire(type)) ||
+    (currentTab === 'panorama' && !canManage) ||
+    (currentTab === 'permissions' && !givesPermissions)
+      ? 'home'
+      : currentTab;
   // Função nova só é aceita pelo banco atualizado; ministério de outro tipo já é dele.
   const functionOptions = type === 'music' && !data.extraFunctions ? ORIGINAL_INSTRUMENTS : functionsOf(type);
   const ministryOptions = (memberships ?? []).map((m) => ({
@@ -1153,6 +1166,7 @@ function Cloud() {
         onSelectMinistry={(id) => void openMinistry(id)}
         onOtherMinistry={() => setChoosing(true)}
         onOpenChurch={churches?.length ? openMyChurch : undefined}
+        givesPermissions={givesPermissions}
       >
         {tab === 'home' && (
           <DashboardOverview
@@ -1165,6 +1179,7 @@ function Cloud() {
             canManage={canManage}
             onOpenNewEvent={() => setIsNewEventOpen(true)}
             onOpenNewSong={() => setIsNewSongOpen(true)}
+            canAddSong={editsSongs}
             onSuggest={canManage && upcomingDrafts.length ? () => setSuggesting(true) : undefined}
             onOpenSettings={() => setIsSettingsOpen(true)}
             onSelectEvent={(evt) => setDetailId(evt.id)}
@@ -1181,6 +1196,7 @@ function Cloud() {
             onDuplicate={canManage ? setCopyFrom : undefined}
             events={events}
             readOnly={!canManage}
+            meId={me.id}
             today={today}
             onSelectEvent={(evt) => setDetailId(evt.id)}
             onOpenNewEvent={() => setIsNewEventOpen(true)}
@@ -1194,7 +1210,8 @@ function Cloud() {
             songs={songs}
             organizationId={org.id}
             canManage={canManage}
-            readOnly={!canManage}
+            canEdit={editsSongs}
+            readOnly={!editsSongs}
             onOpenNewSong={() => setIsNewSongOpen(true)}
             onEditSong={setEditingSong}
             onSaveSong={addSong}
@@ -1204,6 +1221,16 @@ function Cloud() {
               if (ok) showToast('Música removida. Ela continua nas escalas em que já estava.');
               return ok;
             }}
+          />
+        )}
+
+        {tab === 'permissions' && data.permissions && (
+          <PermissionsView
+            team={team}
+            permissions={data.permissions}
+            onSave={(member, next) => store.commit(() => api.setPermissions(member.id, next))}
+            onBack={() => setCurrentTab('musicians')}
+            onInvite={() => setCurrentTab('musicians')}
           />
         )}
 
@@ -1219,6 +1246,7 @@ function Cloud() {
             events={events}
             activeOrg={org}
             canManage={canManage}
+            onOpenPermissions={givesPermissions ? () => setCurrentTab('permissions') : undefined}
             currentUserId={me.id}
             onOpenNewMusician={() => setIsNewMusicianOpen(true)}
             onUpdateMusician={store.saveMember}
@@ -1302,6 +1330,7 @@ function Cloud() {
           allUsers={team}
           allSongs={songs}
           readOnly={!canManage}
+          canEditSetlist={canEditSetlist(detail, me, data.permissions, org.timeZone)}
           currentUserId={me.id}
           onRespond={(memberId, status, reason) => void respond(detail, memberId, status, reason)}
           onClose={() => {
@@ -1362,7 +1391,7 @@ function Cloud() {
         <NewSongModal onClose={() => setIsNewSongOpen(false)} onSave={addSong} organizationId={org.id} />
       )}
 
-      {editingSong && canManage && (
+      {editingSong && editsSongs && (
         <NewSongModal
           song={editingSong}
           onClose={() => setEditingSong(null)}

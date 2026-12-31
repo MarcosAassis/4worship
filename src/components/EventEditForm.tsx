@@ -1,6 +1,6 @@
 import React, { useContext, useState } from 'react';
 import { User, WorshipEvent } from '../types';
-import { usesSongs, isPresentation } from '../services/ministry';
+import { usesSongs } from '../services/ministry';
 import { MinistryKind } from './functionOptions';
 import { PurposeField } from './PurposeField';
 import { RehearsalFields } from './RehearsalFields';
@@ -16,7 +16,6 @@ export const EventEditForm: React.FC<{
 }> = ({ event, users, today, rehearsal, onSave }) => {
   const type = useContext(MinistryKind);
   const songsHere = usesSongs(type, event);
-  const leaderLabel = isPresentation(type, event) ? 'Líder da apresentação' : 'Líder do culto';
   // Data passada em escala publicada não é gravada (o banco recusa).
   const [refusedDate, setRefusedDate] = useState<string | null>(null);
 
@@ -63,9 +62,9 @@ export const EventEditForm: React.FC<{
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-slate-700 mb-1">{leaderLabel}</label>
+          <label className="block text-xs font-semibold text-slate-700 mb-1">Ministro do dia</label>
           <select
-            aria-label={leaderLabel}
+            aria-label="Ministro do dia"
             value={event.leaderId}
             onChange={(e) => {
               const leader = users.find((u) => u.id === e.target.value);
@@ -73,7 +72,7 @@ export const EventEditForm: React.FC<{
             }}
             className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900"
           >
-            <option value="">Sem líder</option>
+            <option value="">Sem ministro</option>
             {users
               .filter((u) => !u.removedAt || u.id === event.leaderId)
               .map((u) => (

@@ -44,6 +44,9 @@ No menu **SQL Editor**, abra uma consulta nova. Faça isto com cada arquivo, **n
 26. `supabase/migrations/20261228002500_planos_da_igreja.sql`
 27. `supabase/migrations/20261228002600_igreja_ve_ministerios.sql`
 28. `supabase/migrations/20261228002700_pedido_de_vagas.sql`
+29. `supabase/migrations/20261228002800_ministro_e_permissoes.sql`
+
+**Já rodou até o 28 (002700)?** Rode só o 29 (002800) e depois o `conferir.sql` (linha 38). Ele não apaga registros e pode ser rodado de novo. Com ele, o ministro do dia mexe nas músicas do culto dele e a liderança dá permissões de músicas por pessoa. Enquanto não rodar, o app funciona como antes, sem a tela de permissões. Se algum dia rodar de novo o 10 (000900) ou o 20 (001900), rode o 29 em seguida.
 
 **Já rodou até o 27 (002600)?** Rode só o 28 (002700) e depois o `conferir.sql` (linha 37). Ele não apaga registros e pode ser rodado de novo. Com ele, o ministério pode pedir mais vagas à igreja. Enquanto não rodar, o app funciona, sem o pedido.
 
@@ -91,7 +94,7 @@ Abra o arquivo, copie **todo** o conteúdo, cole no editor e clique em **Run**. 
 
 ### Conferir
 
-Cole o conteúdo de `supabase/conferir.sql` em uma consulta nova e clique em **Run**. Ele só lê. O esperado são **37 linhas, todas com `ok = true`**. Se alguma vier `false`, não convide ninguém e peça ajuda.
+Cole o conteúdo de `supabase/conferir.sql` em uma consulta nova e clique em **Run**. Ele só lê. O esperado são **38 linhas, todas com `ok = true`**. Se alguma vier `false`, não convide ninguém e peça ajuda.
 
 ## 3. Ajustar o login
 
@@ -162,8 +165,12 @@ Não há passo extra além de rodar o arquivo: ele usa o mesmo `PUSH_SERVER_SECR
 | | Administrador | Líder | Músico |
 |---|---|---|---|
 | Ver os dados da própria igreja | sim | sim | sim |
-| Ver escalas em rascunho | sim | sim | não |
-| Cadastrar e editar músicas, cultos e escalas | sim | sim | não |
+| Ver escalas em rascunho | sim | sim | só o ministro do dia, a dele |
+| Cadastrar e editar cultos e equipe das escalas | sim | sim | não |
+| Cadastrar e editar músicas | sim | sim | com permissão |
+| Montar o repertório das escalas | sim | sim | ministro do dia ou com permissão |
+| Excluir ou arquivar músicas | sim | sim | não |
+| Dar permissões de músicas | sim | sim | não |
 | Ver e trocar o código de convite | sim | sim | não |
 | Mudar o papel de alguém | sim | não | não |
 | Própria indisponibilidade e presença | sim | sim | sim |
@@ -173,6 +180,9 @@ Não há passo extra além de rodar o arquivo: ele usa o mesmo `PUSH_SERVER_SECR
 | Aprovar substituição | sim | sim | não |
 | Ver dados de outra igreja | não | não | não |
 
+- **Ministro do dia:** o músico escolhido no culto adiciona, remove e reordena as músicas daquela escala e muda tom, vocal e instruções, mesmo em rascunho (ele vê o culto, a equipe e as músicas). Não publica, não muda o culto nem a equipe e não cadastra música.
+- **Permissões por pessoa** (só músico com conta): "cadastrar e editar músicas" (sem excluir nem arquivar) e "montar o repertório das escalas" (só nas publicadas). Acabam quando a pessoa muda de função, sai ou é removida.
+- Depois que o culto começa (ou se está concluído), só a liderança mexe nas músicas dele.
 - Quem cria a igreja vira administrador. Quem entra pelo código entra como músico.
 - Depois de 10 códigos errados, a conta espera uma hora para tentar de novo.
 - Ao remover alguém da equipe, troque o código de convite, senão a pessoa consegue voltar.

@@ -78,7 +78,7 @@ const EventCard: React.FC<{ event: api.ViewEvent }> = ({ event }) => {
         </span>
         <span className="block break-words text-base font-extrabold text-slate-900">{event.title}</span>
         <span className="block break-words text-xs text-slate-500">
-          {[event.location, event.leader_name && `Líder: ${event.leader_name}`].filter(Boolean).join(' · ')}
+          {[event.location, event.leader_name && `Ministro do dia: ${event.leader_name}`].filter(Boolean).join(' · ')}
         </span>
         <span className="mt-2 flex min-h-11 items-center justify-center rounded-xl bg-slate-100 text-xs font-bold text-slate-700">
           {open ? 'Fechar' : `Ver escala (${people.length} ${people.length === 1 ? 'pessoa' : 'pessoas'})`}

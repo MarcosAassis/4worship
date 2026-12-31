@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { ChartColumn, Check, Church, DoorOpen, LogOut, Plus, Settings, X } from 'lucide-react';
+import { ChartColumn, Check, Church, DoorOpen, LogOut, Plus, Settings, ShieldCheck, X } from 'lucide-react';
 import { MinistryType, Organization, User } from '../types';
 import { roleLabels, say, typeInfo } from '../services/ministry';
 import { MinistryLogo } from './MinistryLogo';
@@ -25,6 +25,7 @@ interface SideMenuProps {
   onOpenChurch?: () => void;
   /** Só para líder e administrador. */
   onPanorama?: () => void;
+  onPermissions?: () => void;
   onSettings: () => void;
   /** Sair deste ministério de vez (só na nuvem). */
   onQuit?: () => void;
@@ -44,6 +45,7 @@ export const SideMenu: React.FC<SideMenuProps> = ({
   onOther,
   onOpenChurch,
   onPanorama,
+  onPermissions,
   onSettings,
   onQuit,
   onLogout,
@@ -147,6 +149,11 @@ export const SideMenu: React.FC<SideMenuProps> = ({
         {onPanorama && (
           <button type="button" onClick={run(onPanorama)} className={`${item} text-slate-700`}>
             <ChartColumn className="h-4 w-4 text-indigo-600" /> Panorama de escalas
+          </button>
+        )}
+        {onPermissions && (
+          <button type="button" onClick={run(onPermissions)} className={`${item} text-slate-700`}>
+            <ShieldCheck className="h-4 w-4 text-indigo-600" /> Permissões
           </button>
         )}
         {tools.length > 0 && (

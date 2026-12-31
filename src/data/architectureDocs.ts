@@ -425,7 +425,7 @@ export class EmailService {
               <p style="margin: 4px 0;">⏰ <strong>Horário:</strong> \${event.time}</p>
               <p style="margin: 4px 0;">📍 <strong>Local:</strong> \${event.location}</p>
               <p style="margin: 4px 0;">🎸 <strong>Função:</strong> <span class="badge">\${instrument}</span></p>
-              <p style="margin: 4px 0;">👤 <strong>Líder:</strong> \${event.leaderName}</p>
+              <p style="margin: 4px 0;">👤 <strong>Ministro do dia:</strong> \${event.leaderName}</p>
               \${event.generalNotes ? \`<p style="margin: 8px 0 0 0; font-style: italic; color: #475569;">📝 "\${event.generalNotes}"</p>\` : ''}
             </div>
 

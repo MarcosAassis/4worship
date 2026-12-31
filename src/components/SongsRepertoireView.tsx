@@ -21,8 +21,10 @@ import { MusicDiscoverySearch } from './MusicDiscoverySearch';
 interface SongsRepertoireViewProps {
   songs: Song[];
   organizationId: string;
-  /** Líder e administrador podem editar e excluir. */
+  /** Líder e administrador podem excluir. */
   canManage: boolean;
+  /** Pode editar (liderança ou quem recebeu a permissão). Sem informar, segue canManage. */
+  canEdit?: boolean;
   onOpenNewSong: () => void;
   onEditSong: (song: Song) => void;
   onSaveSong: (song: Song) => void | Promise<boolean>;
@@ -35,6 +37,7 @@ export const SongsRepertoireView: React.FC<SongsRepertoireViewProps> = ({
   songs,
   organizationId,
   canManage,
+  canEdit = canManage,
   onOpenNewSong,
   onEditSong,
   onSaveSong,
@@ -309,7 +312,7 @@ export const SongsRepertoireView: React.FC<SongsRepertoireViewProps> = ({
                 </dl>
               )}
 
-              {canManage && (
+              {canEdit && (
                 <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3.5">
                   <button
                     onClick={() => onEditSong(selectedSong)}
@@ -318,13 +321,15 @@ export const SongsRepertoireView: React.FC<SongsRepertoireViewProps> = ({
                     <Pencil className="w-3.5 h-3.5" />
                     Editar
                   </button>
-                  <button
-                    onClick={() => handleDelete(selectedSong)}
-                    className="ml-auto flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700 transition touch-manipulation"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    Excluir
-                  </button>
+                  {canManage && (
+                    <button
+                      onClick={() => handleDelete(selectedSong)}
+                      className="ml-auto flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700 transition touch-manipulation"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      Excluir
+                    </button>
+                  )}
                 </div>
               )}
 

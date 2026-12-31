@@ -19,5 +19,5 @@ export function scaleShareText(type: MinistryType, evt: WorshipEvent): string {
     ? `\n\n*🎵 ${type === 'music' ? 'Repertório' : 'Músicas'}:* ${evt.setlist.length} músicas selecionadas.`
     : '';
   const rehearsal = rehearsalLabel(evt);
-  return `*${typeInfo(type).emoji} ${heading}: ${evt.title}*\n📅 Data: ${evt.date} às ${evt.time}\n📍 Local: ${evt.location}${rehearsal ? `\n🔁 Ensaio: ${rehearsal}` : ''}${evt.leaderName ? `\n👤 Líder: ${evt.leaderName}` : ''}\n\n*👥 Equipe Escalada:*\n${team}${songs}`;
+  return `*${typeInfo(type).emoji} ${heading}: ${evt.title}*\n📅 Data: ${evt.date} às ${evt.time}\n📍 Local: ${evt.location}${rehearsal ? `\n🔁 Ensaio: ${rehearsal}` : ''}${evt.leaderName ? `\n👤 Ministro do dia: ${evt.leaderName}` : ''}\n\n*👥 Equipe Escalada:*\n${team}${songs}`;
 }

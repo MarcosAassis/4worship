@@ -29,6 +29,8 @@ interface DashboardOverviewProps {
   currentUserName: string;
   currentUser: User;
   canManage: boolean;
+  /** Músico com permissão de cadastrar músicas. */
+  canAddSong?: boolean;
   onOpenNewEvent: () => void;
   onOpenNewSong: () => void;
   /** Só chega quando há rascunho futuro para preencher. */
@@ -52,6 +54,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
   currentUserName,
   currentUser,
   canManage,
+  canAddSong,
   onOpenNewEvent,
   onOpenNewSong,
   onSuggest,
@@ -97,7 +100,9 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
 
   /** O que falta na escala, sempre em palavras. */
   const situation = (evt: WorshipEvent) => {
-    if (evt.status === 'DRAFT') return { text: 'Falta publicar', tone: 'text-amber-700' };
+    if (evt.status === 'DRAFT') {
+      return { text: canManage ? 'Falta publicar' : 'Rascunho: você é o ministro do dia', tone: 'text-amber-700' };
+    }
     const statuses = personStatuses(evt.members);
     if (!statuses.length) return { text: 'Sem equipe', tone: 'text-slate-500' };
     const pending = statuses.filter((s) => s === 'PENDING').length;
@@ -169,6 +174,16 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
           ))}
         </div>
       </section>
+
+      {!canManage && canAddSong && repertoire && (
+        <button
+          type="button"
+          onClick={onOpenNewSong}
+          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700"
+        >
+          <Music2 className="h-4 w-4 text-indigo-600" /> Nova música
+        </button>
+      )}
 
       {canManage && (
         <div className="flex flex-wrap gap-2">

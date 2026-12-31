@@ -37,6 +37,8 @@ interface SchedulesViewProps {
   onDeleteEvent: (eventId: string) => void;
   /** Músico na nuvem: só consulta. */
   readOnly?: boolean;
+  /** Na nuvem: o próprio membro, para marcar onde é o ministro do dia. */
+  meId?: string;
   /** Na nuvem: antes desta data não há o que publicar. */
   today?: string;
   /** Liderança: sugerir equipe para vários rascunhos de uma vez. */
@@ -50,6 +52,7 @@ export const SchedulesView: React.FC<SchedulesViewProps> = ({
   onOpenNewEvent,
   onDeleteEvent,
   readOnly = false,
+  meId,
   today,
   onSuggest,
   onDuplicate,
@@ -286,6 +289,11 @@ export const SchedulesView: React.FC<SchedulesViewProps> = ({
                     <p className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
                       <span className="rounded-full bg-slate-100 px-2 py-0.5 text-slate-700">{relative}</span>
                       <span className={`rounded-full border px-2 py-0.5 ${situationTone}`}>{situation}</span>
+                      {meId && evt.leaderId === meId && (
+                        <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-indigo-700">
+                          Você é o ministro do dia
+                        </span>
+                      )}
                       {type === 'dance' && evt.purpose === 'presentation' && (
                         <span className="rounded-full border border-purple-200 bg-purple-50 px-2 py-0.5 text-purple-700">Apresentação</span>
                       )}
