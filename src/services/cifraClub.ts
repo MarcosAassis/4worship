@@ -1,5 +1,6 @@
 import { Song } from '../types';
 import { keyFromA, noteFromA } from './musicKeys';
+import { cleanTitle } from './songTitle';
 
 /** Devolve o link somente se for http ou https; qualquer outro esquema é descartado. */
 export function safeHttpUrl(value?: string): string | undefined {
@@ -42,7 +43,7 @@ export function keyFromCifraLink(value: string): string | undefined {
 export function cifraClubLink(song: Pick<Song, 'artist' | 'title' | 'cifraClubUrl'>, key?: string): string {
   const saved = safeCifraClubUrl(song.cifraClubUrl);
   if (!saved) {
-    const query = [song.artist, song.title].map((part) => part?.trim()).filter(Boolean).join(' ');
+    const query = [song.artist, cleanTitle(song.title ?? '')].map((part) => part?.trim()).filter(Boolean).join(' ');
     return `https://www.cifraclub.com.br/?q=${encodeURIComponent(query)}`;
   }
   const semitones = keyFromA(key);

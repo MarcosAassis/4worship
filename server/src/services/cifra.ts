@@ -1,4 +1,7 @@
 import { CifraRef } from '../../../src/types/musicSearch';
+import { cleanTitle } from '../../../src/services/songTitle';
+
+export { cleanTitle };
 
 export interface CifraProvider {
   findCifra(artist: string, song: string): Promise<CifraRef>;
@@ -11,20 +14,6 @@ const SITE = 'https://www.cifraclub.com.br';
 const MAX_PAGES = 4;
 const TIMEOUT_MS = 2500;
 const TOTAL_MS = 4000;
-
-const NOISE = /ao vivo|\blive\b|\bfeat\b|\bft\b|\bpart\b|participa|ac[uú]stic|playback|vers[aã]o|remaster|\bbonus\b/i;
-
-/** "Ousado Amor (Ao Vivo)", "Leão - Ao Vivo" e "Fé feat. Fulano" viram só o nome da música. */
-export function cleanTitle(title: string): string {
-  return title
-    .replace(/[([][^)\]]*[)\]]/g, (part) => (NOISE.test(part) ? ' ' : part))
-    .split(/\s[-–—]\s/)
-    .filter((part, index) => index === 0 || !NOISE.test(part))
-    .join(' - ')
-    .replace(/\s(feat|ft|part)\b\.?\s.*$/i, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
 
 export function slug(text: string): string {
   return text
@@ -56,7 +45,7 @@ export class CifraClubSearchProvider implements CifraProvider {
   constructor(private fetchImpl: FetchLike = fetch) {}
 
   async findCifra(artist: string, song: string): Promise<CifraRef> {
-    const query = [artist, song].filter(Boolean).join(' ').trim();
+    const query = [artist, cleanTitle(song)].filter(Boolean).join(' ').trim();
     const searchUrl = `${SITE}/?q=${encodeURIComponent(query)}`;
     const page = await this.findPage(cifraCandidates(artist, song));
     return { found: Boolean(page), title: song, artist, url: page ?? searchUrl, search_url: searchUrl };
@@ -70,11 +59,14 @@ export class CifraClubSearchProvider implements CifraProvider {
         if (left <= 0) break;
         const status = await this.status(page, Math.min(left, TIMEOUT_MS));
         if (status === 200) return page;
+        // Para descobrir pelo log do servidor se o site recusa a conferência ou se o endereço não existe.
+        console.warn(`[cifra] ${status} ${page}`);
         // Redirecionamento ou 404: não existe. Qualquer outra resposta é recusa do site: não insiste.
         if (status !== 404 && (status < 300 || status >= 400)) break;
       }
-    } catch {
+    } catch (error) {
       // Sem rede ou demorou demais.
+      console.warn(`[cifra] sem resposta: ${error instanceof Error ? error.name : 'erro'}`);
     }
     return undefined;
   }

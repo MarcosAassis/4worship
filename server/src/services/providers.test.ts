@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { CifraClubSearchProvider, cifraCandidates, cleanTitle } from './cifra';
+import { cifraClubLink } from '../../../src/services/cifraClub';
 import { MusicSearchService } from './musicSearch';
 import { SpotifyService, SpotifyUnavailableError } from './spotify';
 import { YoutubeService } from './youtube';
@@ -233,5 +234,14 @@ describe('filtro gospel', () => {
     assert.deepEqual((await names(tracks, 'algo novo')).sort(), ['Algo Novo', 'Algo Novo 2']);
     assert.ok((await names(tracks, 'algo novo', ['Cantora Local'])).includes('Algo Novo Vindo'));
     assert.deepEqual(await names([['Coisa', 'Namorada']], 'coisa'), []);
+  });
+});
+
+describe('pesquisa do Cifra Club', () => {
+  it('não leva "Ao Vivo" na pesquisa, no servidor nem no app', async () => {
+    const provider = new CifraClubSearchProvider(async () => new Response(null, { status: 404 }));
+    const expected = 'https://www.cifraclub.com.br/?q=Cantor%20Exemplo%20sublime';
+    assert.equal((await provider.findCifra('Cantor Exemplo', 'sublime - Ao Vivo')).url, expected);
+    assert.equal(cifraClubLink({ artist: 'Cantor Exemplo', title: 'sublime - Ao Vivo' }), expected);
   });
 });
