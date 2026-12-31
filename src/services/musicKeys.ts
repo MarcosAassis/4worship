@@ -32,3 +32,14 @@ export function formatKey(key: string): string {
   const relative = relativeKey(key);
   return relative ? `${key} (relativa: ${relative})` : key;
 }
+
+const NOTES_FROM_A: ReadonlyArray<string> = ['A', 'Bb', 'B', 'C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab'];
+const SHARPS: Record<string, string> = { 'A#': 'Bb', 'C#': 'Db', 'D#': 'Eb', Gb: 'F#', 'G#': 'Ab' };
+
+/** Quantos semitons a nota do tom (maior ou menor) está acima de Lá. */
+export function keyFromA(key?: string): number | undefined {
+  const note = key?.trim().match(/^([A-G](#|b)?)m?$/)?.[1];
+  if (!note) return undefined;
+  const index = NOTES_FROM_A.indexOf(SHARPS[note] ?? note);
+  return index < 0 ? undefined : index;
+}

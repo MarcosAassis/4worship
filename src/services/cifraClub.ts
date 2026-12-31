@@ -1,4 +1,5 @@
 import { Song } from '../types';
+import { keyFromA } from './musicKeys';
 
 /** Devolve o link somente se for http ou https; qualquer outro esquema é descartado. */
 export function safeHttpUrl(value?: string): string | undefined {
@@ -19,8 +20,27 @@ export function safeCifraClubUrl(value?: string): string | undefined {
   return host === 'cifraclub.com.br' || host.endsWith('.cifraclub.com.br') ? href : undefined;
 }
 
-/** Link salvo da música ou, sem ele, a pesquisa do Cifra Club por artista e título. */
-export function cifraClubLink(song: Pick<Song, 'artist' | 'title' | 'cifraClubUrl'>): string {
-  const query = [song.artist, song.title].map((part) => part?.trim()).filter(Boolean).join(' ');
-  return safeCifraClubUrl(song.cifraClubUrl) ?? `https://www.cifraclub.com.br/?q=${encodeURIComponent(query)}`;
+/**
+ * Link salvo da música ou, sem ele, a pesquisa do Cifra Club por artista e título.
+ * Com o tom, o link salvo ganha "?capo=0&keyShape=N#key=N" (semitons a partir de Lá): a cifra abre no tom
+ * e, com o desenho dos acordes no mesmo tom, sem capotraste.
+ * Os parâmetros não são documentados pelo Cifra Club: se deixarem de valer, a cifra abre como está salva.
+ */
+export function cifraClubLink(song: Pick<Song, 'artist' | 'title' | 'cifraClubUrl'>, key?: string): string {
+  const saved = safeCifraClubUrl(song.cifraClubUrl);
+  if (!saved) {
+    const query = [song.artist, song.title].map((part) => part?.trim()).filter(Boolean).join(' ');
+    return `https://www.cifraclub.com.br/?q=${encodeURIComponent(query)}`;
+  }
+  const semitones = keyFromA(key);
+  if (semitones === undefined) return saved;
+  const url = new URL(saved);
+  // Tira o que vier no link salvo, para os três saírem sempre na mesma ordem.
+  for (const name of ['capo', 'keyShape']) url.searchParams.delete(name);
+  url.searchParams.set('capo', '0');
+  url.searchParams.set('keyShape', String(semitones));
+  const params = new URLSearchParams(url.hash.slice(1));
+  params.set('key', String(semitones));
+  url.hash = params.toString();
+  return url.href;
 }

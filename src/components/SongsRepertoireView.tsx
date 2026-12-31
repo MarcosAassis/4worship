@@ -81,7 +81,7 @@ export const SongsRepertoireView: React.FC<SongsRepertoireViewProps> = ({
   /** Ícones dos links que a música tem; o Cifra Club sempre existe (sem link, pesquisa). */
   const linkIcons = (song: Song) =>
     [
-      { label: 'Abrir no Cifra Club', url: cifraClubLink(song), Icon: Guitar, color: 'text-amber-700' },
+      { label: 'Abrir no Cifra Club', url: cifraClubLink(song, song.defaultKey), Icon: Guitar, color: 'text-amber-700' },
       { label: 'Abrir no YouTube', url: safeHttpUrl(song.youtubeUrl), Icon: Youtube, color: 'text-rose-700' },
       { label: 'Abrir no Spotify', url: safeHttpUrl(song.spotifyUrl), Icon: AudioLines, color: 'text-emerald-700' },
     ].filter((link) => link.url);

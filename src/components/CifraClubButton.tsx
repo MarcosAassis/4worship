@@ -5,12 +5,14 @@ import { cifraClubLink } from '../services/cifraClub';
 
 interface CifraClubButtonProps {
   song: Pick<Song, 'artist' | 'title' | 'cifraClubUrl'>;
+  /** Tom em que a cifra deve abrir. */
+  tone?: string;
   className?: string;
 }
 
-export const CifraClubButton: React.FC<CifraClubButtonProps> = ({ song, className = '' }) => (
+export const CifraClubButton: React.FC<CifraClubButtonProps> = ({ song, tone, className = '' }) => (
   <a
-    href={cifraClubLink(song)}
+    href={cifraClubLink(song, tone)}
     target="_blank"
     rel="noopener noreferrer"
     onClick={(e) => e.stopPropagation()}

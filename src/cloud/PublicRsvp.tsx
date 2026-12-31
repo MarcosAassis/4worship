@@ -268,6 +268,7 @@ export default function PublicRsvp({ token }: { token: string }) {
                 </span>
                 <CifraClubButton
                   song={{ title: song.title, artist: song.artist, cifraClubUrl: song.cifra_club_url ?? undefined }}
+                  tone={song.key}
                 />
                 {safeHttpUrl(song.youtube_url ?? undefined) && (
                   <a href={safeHttpUrl(song.youtube_url!)} target="_blank" rel="noreferrer" className="font-semibold text-rose-700">
