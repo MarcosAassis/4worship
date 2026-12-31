@@ -1,5 +1,5 @@
 import { Song } from '../types';
-import { keyFromA } from './musicKeys';
+import { keyFromA, noteFromA } from './musicKeys';
 
 /** Devolve o link somente se for http ou https; qualquer outro esquema é descartado. */
 export function safeHttpUrl(value?: string): string | undefined {
@@ -20,6 +20,19 @@ export function safeCifraClubUrl(value?: string): string | undefined {
   return host === 'cifraclub.com.br' || host.endsWith('.cifraclub.com.br') ? href : undefined;
 }
 
+/** Um link de pesquisa (?q=) ou de artista não é a página de uma música: não recebe tom. */
+function isSongPage(url: URL): boolean {
+  return !url.searchParams.has('q') && url.pathname.split('/').filter(Boolean).length >= 2;
+}
+
+/** Tom que o link colado já traz em "#key=N" (semitons a partir de Lá). */
+export function keyFromCifraLink(value: string): string | undefined {
+  const href = safeCifraClubUrl(value);
+  if (!href) return undefined;
+  const key = new URLSearchParams(new URL(href).hash.slice(1)).get('key');
+  return key && /^\d{1,2}$/.test(key) ? noteFromA(Number(key)) : undefined;
+}
+
 /**
  * Link salvo da música ou, sem ele, a pesquisa do Cifra Club por artista e título.
  * Com o tom, o link salvo ganha "?capo=0&keyShape=N#key=N" (semitons a partir de Lá): a cifra abre no tom
@@ -33,8 +46,8 @@ export function cifraClubLink(song: Pick<Song, 'artist' | 'title' | 'cifraClubUr
     return `https://www.cifraclub.com.br/?q=${encodeURIComponent(query)}`;
   }
   const semitones = keyFromA(key);
-  if (semitones === undefined) return saved;
   const url = new URL(saved);
+  if (semitones === undefined || !isSongPage(url)) return saved;
   // Tira o que vier no link salvo, para os três saírem sempre na mesma ordem.
   for (const name of ['capo', 'keyShape']) url.searchParams.delete(name);
   url.searchParams.set('capo', '0');

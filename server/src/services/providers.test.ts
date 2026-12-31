@@ -1,18 +1,65 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { CifraClubSearchProvider } from './cifra';
+import { CifraClubSearchProvider, cifraCandidates, cleanTitle } from './cifra';
 import { MusicSearchService } from './musicSearch';
 import { SpotifyService, SpotifyUnavailableError } from './spotify';
 import { YoutubeService } from './youtube';
 
 describe('CifraClubSearchProvider', () => {
-  it('retorna link de pesquisa sem scraping e found=false', async () => {
-    const provider = new CifraClubSearchProvider();
+  const fake = (status: (url: string, method: string) => number) => {
+    const calls: string[] = [];
+    const provider = new CifraClubSearchProvider(async (url, init) => {
+      calls.push(`${init.method} ${url}`);
+      assert.equal(init.redirect, 'manual');
+      return new Response(null, { status: status(url, String(init.method)) });
+    });
+    return { provider, calls };
+  };
+
+  it('limpa o título e monta o endereço sem acentos', () => {
+    assert.equal(cleanTitle('Leão (Ao Vivo)'), 'Leão');
+    assert.equal(cleanTitle('Leão - Ao Vivo'), 'Leão');
+    assert.equal(cleanTitle('Leão feat. Fulano'), 'Leão');
+    assert.deepEqual(cifraCandidates('Legião Urbana', 'Tempo Perdido - Ao Vivo'), [
+      'https://www.cifraclub.com.br/legiao-urbana/tempo-perdido/',
+    ]);
+    assert.ok(cifraCandidates('A & B', 'Santo (Isaías 6)').length <= 4);
+    assert.deepEqual(cifraCandidates('../..', '???'), []);
+  });
+
+  it('só marca found quando a página existe, pedindo apenas o cabeçalho', async () => {
+    const { provider, calls } = fake(() => 200);
     const result = await provider.findCifra('Legião Urbana', 'Tempo Perdido');
-    assert.equal(result.found, false);
-    assert.ok(result.url.includes('cifraclub.com.br'));
-    assert.ok(result.url.includes(encodeURIComponent('Legião Urbana Tempo Perdido')));
-    assert.equal(result.search_url, result.url);
+    assert.equal(result.found, true);
+    assert.equal(result.url, 'https://www.cifraclub.com.br/legiao-urbana/tempo-perdido/');
+    assert.deepEqual(calls, ['HEAD https://www.cifraclub.com.br/legiao-urbana/tempo-perdido/']);
+  });
+
+  it('tenta a variação seguinte depois de 404', async () => {
+    const { provider } = fake((url) => (url.endsWith('/santo/') ? 200 : 404));
+    const result = await provider.findCifra('A', 'Santo (Isaías 6)');
+    assert.equal(result.url, 'https://www.cifraclub.com.br/a/santo/');
+  });
+
+  it('redirecionamento, recusa ou falha de rede caem na pesquisa', async () => {
+    for (const provider of [
+      fake(() => 301).provider,
+      fake(() => 403).provider,
+      new CifraClubSearchProvider(async () => {
+        throw new Error('network down');
+      }),
+    ]) {
+      const result = await provider.findCifra('Legião Urbana', 'Tempo Perdido');
+      assert.equal(result.found, false);
+      assert.equal(result.url, result.search_url);
+      assert.ok(result.url.includes(encodeURIComponent('Legião Urbana Tempo Perdido')));
+    }
+  });
+
+  it('usa GET sem ler o conteúdo quando o site não aceita HEAD', async () => {
+    const { provider, calls } = fake((_url, method) => (method === 'HEAD' ? 405 : 200));
+    assert.equal((await provider.findCifra('A', 'B')).found, true);
+    assert.equal(calls.length, 2);
   });
 });
 

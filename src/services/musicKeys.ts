@@ -36,6 +36,11 @@ export function formatKey(key: string): string {
 const NOTES_FROM_A: ReadonlyArray<string> = ['A', 'Bb', 'B', 'C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab'];
 const SHARPS: Record<string, string> = { 'A#': 'Bb', 'C#': 'Db', 'D#': 'Eb', Gb: 'F#', 'G#': 'Ab' };
 
+/** Nota que está N semitons acima de Lá. */
+export function noteFromA(semitones: number): string | undefined {
+  return NOTES_FROM_A[semitones];
+}
+
 /** Quantos semitons a nota do tom (maior ou menor) está acima de Lá. */
 export function keyFromA(key?: string): number | undefined {
   const note = key?.trim().match(/^([A-G](#|b)?)m?$/)?.[1];

@@ -3,6 +3,7 @@ import { newId } from '../services/ids';
 import { ExternalLink, Loader2, Plus, Search, Youtube } from 'lucide-react';
 import { Song } from '../types';
 import { MusicSearchHealth, UnifiedMusicResult } from '../types/musicSearch';
+import { AddSongDialog } from './AddSongDialog';
 import { CifraClubButton } from './CifraClubButton';
 import { safeCoverUrl, toSeconds } from '../services/songMedia';
 import { MusicSearchApiError, fetchMusicSearchHealth, searchUnifiedMusic } from '../services/musicSearchApi';
@@ -24,6 +25,7 @@ export const MusicDiscoverySearch: React.FC<MusicDiscoverySearchProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [health, setHealth] = useState<MusicSearchHealth | null>(null);
   const [addedKeys, setAddedKeys] = useState<string[]>([]);
+  const [confirming, setConfirming] = useState<UnifiedMusicResult | null>(null);
 
   useEffect(() => {
     fetchMusicSearchHealth().then(setHealth).catch(() => setHealth({ spotify: false, youtube: false }));
@@ -59,14 +61,14 @@ export const MusicDiscoverySearch: React.FC<MusicDiscoverySearchProps> = ({
     }
   };
 
-  const handleAdd = async (item: UnifiedMusicResult) => {
+  const handleSave = async (item: UnifiedMusicResult, key: string, cifraClubUrl?: string) => {
     const newSong: Song = {
       id: newId('sng'),
       organizationId,
       title: item.title,
       artist: item.artist,
-      defaultKey: 'G',
-      cifraClubUrl: item.cifra.url,
+      defaultKey: key,
+      cifraClubUrl,
       youtubeUrl: item.youtube.url,
       spotifyUrl: item.spotify.url,
       coverUrl: safeCoverUrl(item.cover),
@@ -74,8 +76,10 @@ export const MusicDiscoverySearch: React.FC<MusicDiscoverySearchProps> = ({
       tags: ['Descoberta'],
       updatedAt: new Date().toISOString(),
     };
-    if ((await onAddSong(newSong)) === false) return;
+    if ((await onAddSong(newSong)) === false) return false;
     setAddedKeys((prev) => [...prev, resultKey(item)]);
+    setConfirming(null);
+    return true;
   };
 
   return (
@@ -206,7 +210,7 @@ export const MusicDiscoverySearch: React.FC<MusicDiscoverySearchProps> = ({
                   <button
                     type="button"
                     disabled={already}
-                    onClick={() => handleAdd(item)}
+                    onClick={() => setConfirming(item)}
                     className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-[11px] font-bold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-600"
                   >
                     <Plus className="h-3.5 w-3.5" />
@@ -217,6 +221,14 @@ export const MusicDiscoverySearch: React.FC<MusicDiscoverySearchProps> = ({
             );
           })}
         </div>
+      )}
+
+      {confirming && (
+        <AddSongDialog
+          item={confirming}
+          onClose={() => setConfirming(null)}
+          onSave={(key, url) => handleSave(confirming, key, url)}
+        />
       )}
     </section>
   );

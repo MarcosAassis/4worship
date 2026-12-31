@@ -1,4 +1,4 @@
-import { cifraClubLink } from './cifraClub';
+import { cifraClubLink, keyFromCifraLink } from './cifraClub';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { MAJOR_KEYS, MINOR_KEYS, canonicalKey, formatKey, relativeKey } from './musicKeys';
@@ -34,4 +34,14 @@ test('o link salvo do Cifra Club abre no tom escolhido', () => {
   assert.equal(cifraClubLink(song, 'x'), song.cifraClubUrl);
   assert.ok(!cifraClubLink({ artist: 'A', title: 'B' }, 'G').includes('key='));
   assert.ok(!cifraClubLink({ artist: 'A', title: 'B' }, 'G').includes('keyShape'));
+});
+
+test('link de pesquisa salvo não ganha tom; link colado com #key preenche o tom', () => {
+  const search = 'https://www.cifraclub.com.br/?q=A%20B';
+  assert.equal(cifraClubLink({ artist: 'A', title: 'B', cifraClubUrl: search }, 'G'), search);
+  assert.equal(keyFromCifraLink('https://www.cifraclub.com.br/a/b/#key=10'), 'G');
+  assert.equal(keyFromCifraLink('https://www.cifraclub.com.br/a/b/?capo=0&keyShape=3#key=3'), 'C');
+  assert.equal(keyFromCifraLink('https://www.cifraclub.com.br/a/b/'), undefined);
+  assert.equal(keyFromCifraLink('https://www.cifraclub.com.br/a/b/#key=12'), undefined);
+  assert.equal(keyFromCifraLink('https://exemplo.com/a/#key=2'), undefined);
 });
