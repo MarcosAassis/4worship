@@ -37,17 +37,23 @@ export class MusicSearchService {
     return this.youtube instanceof YoutubeService ? this.youtube.isConfigured() : false;
   }
 
-  async search(query: string): Promise<MusicSearchResponse> {
+  /** Sem `all`, traz só gospel; se o filtro não achar nada, traz tudo e avisa em `gospel`. */
+  async search(query: string, all = false): Promise<MusicSearchResponse> {
     const q = query.trim();
-    const cacheKey = `music:${q.toLowerCase()}`;
+    const cacheKey = `music:${all ? 'all' : 'gospel'}:${q.toLowerCase()}`;
     const cached = this.cache.get<MusicSearchResponse>(cacheKey);
     if (cached) return cached;
 
-    const tracks = await this.spotify.searchTracks(q, SPOTIFY_FETCH_LIMIT);
+    // Uma recusa do filtro não derruba a busca: cai na busca comum.
+    let tracks = all
+      ? []
+      : await this.spotify.searchTracks(`${q} genre:gospel`, SPOTIFY_FETCH_LIMIT).catch(() => []);
+    const gospel = tracks.length > 0;
+    if (!gospel) tracks = await this.spotify.searchTracks(q, SPOTIFY_FETCH_LIMIT);
     const ranked = rankAndDedupe(tracks, q).slice(0, RESULT_LIMIT);
 
     const results = await Promise.all(ranked.map((track) => this.enrich(track)));
-    const payload: MusicSearchResponse = { query: q, results };
+    const payload: MusicSearchResponse = { query: q, results, gospel };
     this.cache.set(cacheKey, payload);
     return payload;
   }

@@ -210,3 +210,29 @@ describe('MusicSearchService', () => {
     assert.equal(result.results[0].youtube.found, false);
   });
 });
+
+describe('filtro gospel', () => {
+  const service = (gospel: string[], seen: string[]) =>
+    new MusicSearchService(
+      {
+        isConfigured: () => true,
+        searchTracks: async (q: string) => {
+          seen.push(q);
+          const names = q.includes('genre:gospel') ? gospel : ['Qualquer'];
+          return names.map((name) => ({ id: name, name, artist: 'A', album: '', url: '', embedUrl: '', durationMs: 1 }));
+        },
+      } as unknown as SpotifyService,
+      { findCifra: async (artist: string, title: string) => ({ found: false, artist, title, url: '', search_url: '' }) },
+      { findVideo: async () => ({ found: false, video_id: null, url: '', thumbnail: null }) },
+    );
+
+  it('traz só gospel, cai para tudo quando não há e respeita "mostrar todas"', async () => {
+    let seen: string[] = [];
+    let result = await service(['Louvor'], seen).search('x');
+    assert.deepEqual([result.gospel, result.results.map((r) => r.title), seen], [true, ['Louvor'], ['x genre:gospel']]);
+    result = await service([], (seen = [])).search('x');
+    assert.deepEqual([result.gospel, seen], [false, ['x genre:gospel', 'x']]);
+    result = await service(['Louvor'], (seen = [])).search('x', true);
+    assert.deepEqual([result.gospel, seen], [false, ['x']]);
+  });
+});

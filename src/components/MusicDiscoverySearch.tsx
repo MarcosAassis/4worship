@@ -22,6 +22,8 @@ export const MusicDiscoverySearch: React.FC<MusicDiscoverySearchProps> = ({
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<UnifiedMusicResult[]>([]);
   const [loading, setLoading] = useState(false);
+  const [all, setAll] = useState(false);
+  const [noGospel, setNoGospel] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [health, setHealth] = useState<MusicSearchHealth | null>(null);
   const [addedKeys, setAddedKeys] = useState<string[]>([]);
@@ -36,16 +38,21 @@ export const MusicDiscoverySearch: React.FC<MusicDiscoverySearchProps> = ({
     [songs],
   );
 
-  const handleSearch = async (event: React.FormEvent) => {
+  const handleSearch = (event: React.FormEvent) => {
     event.preventDefault();
+    void runSearch(all);
+  };
+
+  const runSearch = async (showAll: boolean) => {
     const q = query.trim();
     if (!q) return;
 
     setLoading(true);
     setError(null);
     try {
-      const payload = await searchUnifiedMusic(q);
+      const payload = await searchUnifiedMusic(q, undefined, showAll);
       setResults(payload.results);
+      setNoGospel(!showAll && payload.gospel === false && payload.results.length > 0);
       if (payload.results.length === 0) {
         setError('Nenhum resultado encontrado no Spotify para esta busca.');
       }
@@ -117,6 +124,23 @@ export const MusicDiscoverySearch: React.FC<MusicDiscoverySearchProps> = ({
           Buscar
         </button>
       </form>
+
+      <label className="mt-2 flex min-h-10 items-center gap-2 text-xs font-semibold text-slate-700">
+        <input
+          type="checkbox"
+          checked={all}
+          disabled={loading}
+          onChange={(e) => {
+            setAll(e.target.checked);
+            void runSearch(e.target.checked);
+          }}
+          className="h-4 w-4"
+        />
+        Mostrar também músicas que não são gospel
+      </label>
+      {noGospel && !loading && (
+        <p className="mt-1 text-xs text-slate-500">Não achamos gospel com esse nome; estes são todos os resultados.</p>
+      )}
 
       {error && (
         <p className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800">

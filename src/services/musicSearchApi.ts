@@ -31,8 +31,9 @@ export async function fetchMusicSearchHealth(): Promise<MusicSearchHealth> {
 export async function searchUnifiedMusic(
   query: string,
   signal?: AbortSignal,
+  all = false,
 ): Promise<MusicSearchResponse> {
-  const response = await fetch(apiUrl(`/api/music/search?q=${encodeURIComponent(query)}`), { signal });
+  const response = await fetch(apiUrl(`/api/music/search?q=${encodeURIComponent(query)}${all ? '&all=1' : ''}`), { signal });
   if (!response.ok) {
     const body = (await response.json().catch(() => ({}))) as Partial<MusicSearchErrorBody>;
     throw new MusicSearchApiError(
