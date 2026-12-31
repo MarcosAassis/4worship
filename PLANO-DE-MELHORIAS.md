@@ -266,3 +266,12 @@ Cuidados:
 - Levar a escala para a agenda do celular (Google Agenda).
 - Comentários na escala.
 - Roteiro do culto.
+
+## Próximo passo: panorama de escalas em grade (pedido do dono)
+
+- Colunas: as escalas (dia do mês, dia da semana e horário), com rolagem para os lados e a próxima em destaque.
+- Linhas: as funções do ministério, com ícone (ministro, violão, guitarra, baixo, bateria e as demais).
+- Cada célula: foto e nome de quem está escalado, com um ponto de cor para a resposta (confirmado ou aguardando).
+- Célula vazia tem um "+" para escalar ali mesmo (liderança).
+- Botão "+ Escala", filtro e troca de ministério no alto.
+- Funciona no celular deitado e no computador. Visual do próprio 4worship.
