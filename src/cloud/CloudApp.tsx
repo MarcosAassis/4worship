@@ -285,6 +285,8 @@ function Cloud() {
   const [currentTab, setCurrentTab] = useState<AppTab>('home');
   const publishing = useRef(false);
   const [detailId, setDetailId] = useState<string | null>(null);
+  // A grade do panorama abre a escala direto na equipe.
+  const [detailTab, setDetailTab] = useState<'summary' | 'members'>('summary');
   const [isNewEventOpen, setIsNewEventOpen] = useState(false);
   const [isNewSongOpen, setIsNewSongOpen] = useState(false);
   const [editingSong, setEditingSong] = useState<Song | null>(null);
@@ -1234,7 +1236,18 @@ function Cloud() {
           />
         )}
 
-        {tab === 'panorama' && <PanoramaView events={events} team={team} today={today} />}
+        {tab === 'panorama' && (
+          <PanoramaView
+            events={events}
+            team={team}
+            today={today}
+            onNewEvent={() => setIsNewEventOpen(true)}
+            onOpenEvent={(evt, showTeam) => {
+              setDetailTab(showTeam ? 'members' : 'summary');
+              setDetailId(evt.id);
+            }}
+          />
+        )}
 
         {tab === 'musicians' && me.role === 'ADMIN' && (
           <FullTeamNotice organizationId={org.id} teamSize={team.length} churchVersion={churchVersion} />
@@ -1325,6 +1338,7 @@ function Cloud() {
           }
           key={detail.id}
           event={detail}
+          initialTab={detailTab}
           onDelete={canManage ? removeEvent : undefined}
           allEvents={events}
           allUsers={team}
@@ -1334,6 +1348,7 @@ function Cloud() {
           currentUserId={me.id}
           onRespond={(memberId, status, reason) => void respond(detail, memberId, status, reason)}
           onClose={() => {
+            setDetailTab('summary');
             setDetailId(null);
             void store.flushEvent(detail.id);
           }}

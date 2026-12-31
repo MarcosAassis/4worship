@@ -46,6 +46,7 @@ interface ScheduleDetailModalProps {
   allUsers: User[];
   allSongs: Song[];
   onClose: () => void;
+  initialTab?: 'summary' | 'members';
   onSaveEvent: (updatedEvent: WorshipEvent) => void;
   onPublish: (event: WorshipEvent) => void;
   /** Músico na nuvem: consulta a escala e responde só a própria presença. */
@@ -103,8 +104,9 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
   openRequests,
   onFunctionChanged,
   rehearsal = true,
+  initialTab = 'summary',
 }) => {
-  const [activeTab, setActiveTab] = useState<'summary' | 'members' | 'setlist'>('summary');
+  const [activeTab, setActiveTab] = useState<'summary' | 'members' | 'setlist'>(initialTab);
   
   // Sem cópia local: a janela sempre mostra a escala atual de quem a abriu.
   const currentEvent = event;

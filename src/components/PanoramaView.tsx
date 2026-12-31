@@ -4,6 +4,7 @@ import { CalendarCheck, Check, Clock, UserX, X } from 'lucide-react';
 import { panorama, PEOPLE_ORDERS, PERIOD_OPTIONS, periodRange, sortPeople, type PeopleOrder, type Tally } from '../services/panorama';
 import type { User, WorshipEvent } from '../types';
 import { Avatar } from './Avatar';
+import { ScheduleGrid } from './ScheduleGrid';
 
 const METRICS = [
   { key: 'confirmed', label: 'Confirmados', said: 'Confirmou', icon: Check, bar: 'bg-emerald-500', tint: 'bg-emerald-50 text-emerald-800' },
@@ -38,16 +39,45 @@ export const PanoramaView: React.FC<{
   /** Quem está na equipe hoje. */
   team: User[];
   today: string;
-}> = ({ events, team, today }) => {
+  onOpenEvent: (event: WorshipEvent, team?: boolean) => void;
+  onNewEvent: () => void;
+}> = ({ events, team, today, onOpenEvent, onNewEvent }) => {
+  const [view, setView] = useState<'grid' | 'numbers'>('grid');
   const [months, setMonths] = useState(1);
   const [order, setOrder] = useState<PeopleOrder>('most');
   const range = periodRange(months, today);
   const data = panorama(events, team, range);
   const most = Math.max(1, ...data.people.map((p) => p.scheduled));
 
+  const tabs = (
+    <div className="flex gap-1 rounded-2xl bg-slate-100 p-1">
+      {([['grid', 'Escalas'], ['numbers', 'Números']] as const).map(([id, label]) => (
+        <button
+          key={id}
+          type="button"
+          aria-pressed={view === id}
+          onClick={() => setView(id)}
+          className={`min-h-10 flex-1 rounded-xl text-sm font-bold ${view === id ? 'bg-indigo-600 text-white' : 'text-slate-700'}`}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+
+  if (view === 'grid') {
+    return (
+      <div className="mx-auto max-w-6xl space-y-3">
+        {tabs}
+        <ScheduleGrid events={events} team={team} today={today} onOpenEvent={onOpenEvent} onNewEvent={onNewEvent} />
+      </div>
+    );
+  }
+
   return (
     <div className="mx-auto max-w-3xl space-y-4">
-      <div role="group" aria-label="Período" className="grid grid-cols-4 gap-2">
+      {tabs}
+      <div role="group" aria-label="Período" className="grid grid-cols-5 gap-2">
         {PERIOD_OPTIONS.map((option) => (
           <button
             key={option.months}
@@ -63,7 +93,7 @@ export const PanoramaView: React.FC<{
         ))}
       </div>
       <p className="text-center text-xs text-slate-500">
-        De {short(range.from)} a {short(range.to)}. Rascunhos não entram.
+        {months ? `De ${short(range.from)} a ${short(range.to)}.` : `De ${short(range.from)} em diante.`} Rascunhos não entram.
       </p>
 
       <section aria-label="Totais" className={`${card} flex items-center gap-4`}>

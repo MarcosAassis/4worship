@@ -267,7 +267,7 @@ Cuidados:
 - Comentários na escala.
 - Roteiro do culto.
 
-## Próximo passo: panorama de escalas em grade (pedido do dono)
+## Panorama de escalas em grade (pedido do dono) — feito
 
 - Colunas: as escalas (dia do mês, dia da semana e horário), com rolagem para os lados e a próxima em destaque.
 - Linhas: as funções do ministério, com ícone (ministro, violão, guitarra, baixo, bateria e as demais).

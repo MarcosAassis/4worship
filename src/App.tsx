@@ -92,6 +92,8 @@ export default function App() {
 
   const [selectedDetailEvent, setSelectedDetailEvent] = useState<WorshipEvent | null>(null);
 
+  // A grade do panorama abre a escala direto na equipe.
+  const [detailTab, setDetailTab] = useState<'summary' | 'members'>('summary');
   const [isNewEventOpen, setIsNewEventOpen] = useState(false);
   const [isNewSongOpen, setIsNewSongOpen] = useState(false);
   const [editingSong, setEditingSong] = useState<Song | null>(null);
@@ -504,7 +506,12 @@ export default function App() {
 
         {tab === 'panorama' && (
           <PanoramaView
-            events={events}
+            events={orgEvents}
+            onOpenEvent={(evt, team) => {
+              setDetailTab(team ? 'members' : 'summary');
+              setSelectedDetailEvent(evt);
+            }}
+            onNewEvent={() => setIsNewEventOpen(true)}
             team={users.filter((u) => u.organizationId === activeOrg.id && !u.removedAt)}
             today={todayIn(activeOrg.timeZone)}
           />
@@ -541,11 +548,15 @@ export default function App() {
               : undefined
           }
           event={selectedDetailEvent}
+          initialTab={detailTab}
           onDelete={canManage ? handleDeleteEvent : undefined}
           allEvents={orgEvents}
           allUsers={orgUsers}
           allSongs={orgSongs}
-          onClose={() => setSelectedDetailEvent(null)}
+          onClose={() => {
+            setDetailTab('summary');
+            setSelectedDetailEvent(null);
+          }}
           onSaveEvent={handleSaveEvent}
           onPublish={handlePublish}
           readOnly={!canManage}
