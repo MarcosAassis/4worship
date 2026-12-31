@@ -1,5 +1,5 @@
 import React, { useContext, useState } from 'react';
-import { ArrowDown, ArrowUp, AudioLines, Check, GripVertical, Guitar, Pencil, Plus, Trash2, Youtube } from 'lucide-react';
+import { AudioLines, Check, ChevronDown, GripVertical, Guitar, ListX, Pencil, Plus, Trash2, Youtube } from 'lucide-react';
 import { ScheduleMember, SetlistSong, Song, WorshipEvent } from '../types';
 import { newId } from '../services/ids';
 import { formatKey, relativeKey } from '../services/musicKeys';
@@ -21,7 +21,8 @@ interface SetlistEditorProps {
 const field =
   'w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none';
 const iconLink = 'flex h-7 w-9 items-center justify-center rounded-md';
-const iconButton = 'flex h-10 w-10 items-center justify-center rounded-lg';
+const iconButton = 'flex h-11 w-11 shrink-0 items-center justify-center rounded-lg';
+const pill = 'min-h-11 rounded-full border border-slate-200 bg-slate-50 px-3 text-xs font-bold text-slate-800 focus:border-indigo-500 focus:outline-none';
 const action = 'flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-xl px-4 text-xs font-bold transition sm:flex-none';
 
 /** Ordem das músicas do culto: a liderança edita; o músico consulta. */
@@ -35,6 +36,8 @@ export const SetlistEditor: React.FC<SetlistEditorProps> = ({ event, allSongs, r
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState(false);
   const edit = editing && !readOnly && list.length > 0;
+  // Música com as instruções e os links abertos, na alteração.
+  const [open, setOpen] = useState<string | null>(null);
   const playlist = youtubePlaylist(list.map((item) => item.song.youtubeUrl));
 
   const save = (next: SetlistSong[]) => onChange(next.map((item, i) => ({ ...item, order: i + 1 })));
@@ -47,6 +50,22 @@ export const SetlistEditor: React.FC<SetlistEditorProps> = ({ event, allSongs, r
   const endDrag = () => {
     setDragging(null);
     setOver(null);
+  };
+  // Arrastar pela alça, com o dedo ou o mouse: o alvo é a música que está debaixo do ponteiro.
+  const drag = (e: React.PointerEvent) => {
+    if (!dragging) return;
+    const under = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-item]');
+    if (under) setOver(under.dataset.item!);
+    // Perto da borda, a janela rola junto.
+    const box = (e.currentTarget as HTMLElement).closest<HTMLElement>('.overflow-y-auto');
+    if (!box) return;
+    const { top, bottom } = box.getBoundingClientRect();
+    if (e.clientY < top + 60) box.scrollBy(0, -12);
+    else if (e.clientY > bottom - 60) box.scrollBy(0, 12);
+  };
+  const drop = () => {
+    if (dragging && over) move(list.findIndex((s) => s.id === dragging), list.findIndex((s) => s.id === over));
+    endDrag();
   };
 
   const members: ScheduleMember[] = event.members;
@@ -81,7 +100,16 @@ export const SetlistEditor: React.FC<SetlistEditorProps> = ({ event, allSongs, r
               <Plus className="h-4 w-4" /> Adicionar músicas
             </button>
           )}
-          {playlist && (
+          {edit && (
+            <button
+              type="button"
+              onClick={() => window.confirm('Tirar todas as músicas desta escala?') && save([])}
+              className={`${action} border border-rose-200 bg-rose-50 text-rose-700`}
+            >
+              <ListX className="h-4 w-4" /> Limpar
+            </button>
+          )}
+          {playlist && !edit && (
             <a
               href={playlist.url}
               target="_blank"
@@ -131,55 +159,8 @@ export const SetlistEditor: React.FC<SetlistEditorProps> = ({ event, allSongs, r
           const cifra = safeCifraClubUrl(item.song.cifraClubUrl) ? 'Cifra Club' : 'Buscar no Cifra Club';
           const relative = relativeKey(item.assignedKey);
           const vocal = dance ? undefined : singerName(item.leadSingerId);
-          return (
-            <li
-              key={item.id}
-              onDragOver={(e) => {
-                if (!dragging) return;
-                e.preventDefault();
-                setOver(item.id);
-              }}
-              onDrop={(e) => {
-                e.preventDefault();
-                move(list.findIndex((s) => s.id === dragging), index);
-                endDrag();
-              }}
-              className={`space-y-2 rounded-xl border bg-white px-2.5 py-1.5 ${
-                over === item.id && dragging !== item.id ? 'border-indigo-500' : 'border-slate-200'
-              } ${dragging === item.id ? 'opacity-50' : ''}`}
-            >
-              <div className="flex items-center gap-2 sm:gap-3">
-                {edit && (
-                  // Arrastar é só para mouse; no celular e no teclado, as setas.
-                  <span
-                    draggable
-                    aria-hidden
-                    title="Arraste para mudar a ordem"
-                    onDragStart={(e) => {
-                      e.dataTransfer.setData('text/plain', item.id);
-                      e.dataTransfer.effectAllowed = 'move';
-                      const row = e.currentTarget.closest('li');
-                      if (row) e.dataTransfer.setDragImage(row, 20, 20);
-                      setDragging(item.id);
-                    }}
-                    onDragEnd={endDrag}
-                    className="hidden cursor-grab self-center text-slate-400 sm:block"
-                  >
-                    <GripVertical className="h-4 w-4" />
-                  </span>
-                )}
-                <span className="w-4 shrink-0 self-center text-center text-xs font-extrabold text-indigo-700">
-                  {index + 1}
-                </span>
-                <SongCover song={item.song} className="h-10 w-10" />
-                <div className="min-w-0 flex-1">
-                  <h5 className="line-clamp-2 break-words text-[13px] font-bold leading-snug text-slate-900">{title}</h5>
-                  <p className="truncate text-[11px] text-slate-500">{artist}</p>
-                  {!edit && vocal && <p className="break-words text-xs text-slate-600">Vocal: {vocal}</p>}
-                  {!edit && item.customNotes && (
-                    <p className="break-words text-xs italic text-slate-500">{item.customNotes}</p>
-                  )}
-                  <div className="mt-0.5 flex gap-1.5">
+          const links = (
+            <div className="mt-0.5 flex gap-1.5">
                     <a
                       href={cifraClubLink(item.song, item.assignedKey)}
                       target="_blank"
@@ -214,7 +195,121 @@ export const SetlistEditor: React.FC<SetlistEditorProps> = ({ event, allSongs, r
                         <AudioLines className="h-3.5 w-3.5" />
                       </a>
                     )}
+            </div>
+          );
+          if (edit) {
+            const expanded = open === item.id;
+            return (
+              <li
+                key={item.id}
+                data-item={item.id}
+                className={`rounded-2xl border bg-white ${
+                  over === item.id && dragging !== item.id ? 'border-indigo-500' : 'border-slate-200'
+                } ${dragging === item.id ? 'opacity-50' : ''}`}
+              >
+                <div className="flex items-center gap-1 py-1.5 pl-1 pr-2">
+                  <button
+                    type="button"
+                    aria-label={`Mudar a ordem de ${title}: arraste ou use as setas do teclado`}
+                    onPointerDown={(e) => {
+                      e.currentTarget.setPointerCapture(e.pointerId);
+                      setDragging(item.id);
+                    }}
+                    onPointerMove={drag}
+                    onPointerUp={drop}
+                    onPointerCancel={endDrag}
+                    onKeyDown={(e) => {
+                      if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+                      e.preventDefault();
+                      move(index, index + (e.key === 'ArrowUp' ? -1 : 1));
+                    }}
+                    className={`${iconButton} cursor-grab touch-none select-none text-indigo-600`}
+                  >
+                    <GripVertical className="h-5 w-5" />
+                  </button>
+                  <span className="w-7 shrink-0 text-base font-extrabold text-indigo-700">{index + 1}ª</span>
+                  <div className="min-w-0 flex-1">
+                    <h5 className="line-clamp-2 break-words text-sm font-bold leading-snug text-slate-900">{title}</h5>
+                    <p className="truncate text-[11px] text-slate-500">{artist}</p>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => save(list.filter((s) => s.id !== item.id))}
+                    aria-label={`Remover ${title}`}
+                    className={`${iconButton} text-rose-600`}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+                <div className="flex items-center gap-2 border-t border-slate-200 px-2 py-1.5">
+                  <select
+                    aria-label={`Tom de ${title}`}
+                    value={item.assignedKey}
+                    onChange={(e) => patch(item.id, { assignedKey: e.target.value })}
+                    className={`${pill} w-20 shrink-0 text-indigo-700`}
+                  >
+                    <KeyOptions current={item.assignedKey} />
+                  </select>
+                  {!dance && (
+                    <select
+                      aria-label={`Vocal de ${title}`}
+                      value={item.leadSingerId ?? ''}
+                      onChange={(e) => patch(item.id, { leadSingerId: e.target.value || undefined })}
+                      className={`${pill} min-w-0 flex-1`}
+                    >
+                      <option value="">Ministro do dia</option>
+                      {item.leadSingerId && !singers.some((m) => m.userId === item.leadSingerId) && (
+                        <option value={item.leadSingerId}>{singerName(item.leadSingerId) ?? 'Fora da escala'}</option>
+                      )}
+                      {[...new Map(singers.map((m) => [m.userId, m])).values()].map((m) => (
+                        <option key={m.userId} value={m.userId}>
+                          {m.user.name}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                  <button
+                    type="button"
+                    aria-expanded={expanded}
+                    aria-label={`Instruções e links de ${title}`}
+                    onClick={() => setOpen(expanded ? null : item.id)}
+                    className={`${iconButton} ml-auto ${item.customNotes ? 'text-indigo-600' : 'text-slate-500'}`}
+                  >
+                    <ChevronDown className={`h-5 w-5 transition ${expanded ? 'rotate-180' : ''}`} />
+                  </button>
+                </div>
+                {expanded && (
+                  <div className="space-y-2 border-t border-slate-200 p-2">
+                    <input
+                      type="text"
+                      aria-label={`Instruções para ${title}`}
+                      maxLength={500}
+                      value={item.customNotes ?? ''}
+                      onChange={(e) => patch(item.id, { customNotes: e.target.value || undefined })}
+                      placeholder={dance ? 'Instruções para a dança...' : 'Instruções para a banda...'}
+                      className={`${field} min-h-11 placeholder-slate-400`}
+                    />
+                    {links}
+                  </div>
+                )}
+              </li>
+            );
+          }
+          return (
+            <li key={item.id} className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5">
+              <div className="flex items-center gap-2 sm:gap-3">
+                <span className="w-4 shrink-0 self-center text-center text-xs font-extrabold text-indigo-700">
+                  {index + 1}
+                </span>
+                <SongCover song={item.song} className="h-10 w-10" />
+                <div className="min-w-0 flex-1">
+                  <h5 className="line-clamp-2 break-words text-[13px] font-bold leading-snug text-slate-900">{title}</h5>
+                  <p className="truncate text-[11px] text-slate-500">{artist}</p>
+                  {vocal && <p className="break-words text-xs text-slate-600">Vocal: {vocal}</p>}
+                  {item.customNotes && (
+                    <p className="break-words text-xs italic text-slate-500">{item.customNotes}</p>
+                  )}
+                  {links}
                 </div>
                 <div
                   title={`Tom: ${formatKey(item.assignedKey)}`}
@@ -224,76 +319,6 @@ export const SetlistEditor: React.FC<SetlistEditorProps> = ({ event, allSongs, r
                   {relative && <span className="text-[9px] leading-tight">rel. {relative}</span>}
                 </div>
               </div>
-
-              {edit && (
-                <div className="space-y-2 border-t border-slate-200 pt-2">
-                  <div className="grid grid-cols-[6rem_minmax(0,1fr)] gap-2 sm:grid-cols-[6rem_12rem_minmax(0,1fr)]">
-                    <select
-                      aria-label={`Tom de ${title}`}
-                      value={item.assignedKey}
-                      onChange={(e) => patch(item.id, { assignedKey: e.target.value })}
-                      className={`${field} font-bold text-indigo-700`}
-                    >
-                      <KeyOptions current={item.assignedKey} prefix="Tom: " />
-                    </select>
-                    {!dance && (
-                      <select
-                        aria-label={`Vocal de ${title}`}
-                        value={item.leadSingerId ?? ''}
-                        onChange={(e) => patch(item.id, { leadSingerId: e.target.value || undefined })}
-                        className={field}
-                      >
-                        <option value="">(Ministro do dia)</option>
-                        {item.leadSingerId && !singers.some((m) => m.userId === item.leadSingerId) && (
-                          <option value={item.leadSingerId}>{singerName(item.leadSingerId) ?? 'Fora da escala'}</option>
-                        )}
-                        {[...new Map(singers.map((m) => [m.userId, m])).values()].map((m) => (
-                          <option key={m.userId} value={m.userId}>
-                            {m.user.name}
-                          </option>
-                        ))}
-                      </select>
-                    )}
-                    <input
-                      type="text"
-                      aria-label={`Instruções para ${title}`}
-                      maxLength={500}
-                      value={item.customNotes ?? ''}
-                      onChange={(e) => patch(item.id, { customNotes: e.target.value || undefined })}
-                      placeholder={dance ? 'Instruções para a dança...' : 'Instruções para a banda...'}
-                      className={`${field} col-span-2 placeholder-slate-400 ${dance ? 'sm:col-span-2' : 'sm:col-span-1'}`}
-                    />
-                  </div>
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => move(index, index - 1)}
-                      disabled={index === 0}
-                      aria-label={`Subir ${title}`}
-                      className={`${iconButton} border border-slate-200 text-slate-600 disabled:opacity-30`}
-                    >
-                      <ArrowUp className="h-4 w-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => move(index, index + 1)}
-                      disabled={index === list.length - 1}
-                      aria-label={`Descer ${title}`}
-                      className={`${iconButton} border border-slate-200 text-slate-600 disabled:opacity-30`}
-                    >
-                      <ArrowDown className="h-4 w-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => save(list.filter((s) => s.id !== item.id))}
-                      aria-label={`Remover ${title}`}
-                      className={`${iconButton} ml-auto border border-rose-200 text-rose-600`}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </div>
-                </div>
-              )}
             </li>
           );
         })}
