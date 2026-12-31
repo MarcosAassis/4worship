@@ -100,8 +100,9 @@ test('ministro do dia não mexe no culto, na equipe nem no repertório dos outro
 test('culto começado ou concluído: liderança e ministro do dia', async () => {
   ok(await give(c.who.admin, autorizado, false, true));
   for (const event of [await culto({ date: day(-1) }), await culto({ status: 'COMPLETED' })]) {
-    ok(await add(ministro, event));
+    // Primeiro a recusa: ela confere que o repertório tem só a música inicial.
     await refused(autorizado, event);
+    ok(await add(ministro, event));
     ok(await add(c.who.lider, event));
   }
   ok(await give(c.who.admin, autorizado, false, false));
