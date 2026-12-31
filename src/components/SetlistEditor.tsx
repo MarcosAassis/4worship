@@ -181,7 +181,7 @@ export const SetlistEditor: React.FC<SetlistEditorProps> = ({ event, allSongs, r
                   )}
                   <div className="mt-0.5 flex gap-1.5">
                     <a
-                      href={cifraClubLink(item.song)}
+                      href={cifraClubLink(item.song, item.assignedKey)}
                       target="_blank"
                       rel="noopener noreferrer"
                       aria-label={`${cifra}: ${title}`}

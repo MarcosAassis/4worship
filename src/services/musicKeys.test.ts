@@ -1,3 +1,4 @@
+import { cifraClubLink } from './cifraClub';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { MAJOR_KEYS, MINOR_KEYS, canonicalKey, formatKey, relativeKey } from './musicKeys';
@@ -21,4 +22,15 @@ test('nomes enarmônicos já salvos são reconhecidos sem mudar o texto', () => 
 
 test('tom desconhecido aparece sem relativa', () => {
   assert.equal(formatKey('Em7'), 'Em7');
+});
+
+test('o link salvo do Cifra Club abre no tom escolhido', () => {
+  const song = { artist: 'A', title: 'B', cifraClubUrl: 'https://www.cifraclub.com.br/a/b/' };
+  assert.equal(cifraClubLink(song, 'A'), 'https://www.cifraclub.com.br/a/b/#key=0');
+  assert.equal(cifraClubLink(song, 'G'), 'https://www.cifraclub.com.br/a/b/#key=10');
+  assert.equal(cifraClubLink(song, 'C#m'), 'https://www.cifraclub.com.br/a/b/#key=4');
+  assert.equal(cifraClubLink({ ...song, cifraClubUrl: song.cifraClubUrl + '#key=2' }, 'Bb'), 'https://www.cifraclub.com.br/a/b/#key=1');
+  assert.equal(cifraClubLink(song), song.cifraClubUrl);
+  assert.equal(cifraClubLink(song, 'x'), song.cifraClubUrl);
+  assert.ok(!cifraClubLink({ artist: 'A', title: 'B' }, 'G').includes('key='));
 });

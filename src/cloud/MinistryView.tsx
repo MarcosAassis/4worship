@@ -45,7 +45,7 @@ const SongLine: React.FC<{ song: api.ViewSong; detail?: string }> = ({ song, det
           <p key={index} className="whitespace-pre-line break-words text-xs text-slate-600">{note}</p>
         ))}
         <p className="flex flex-wrap gap-x-4">
-          <a className={linkStyle} target="_blank" rel="noopener noreferrer" href={cifraClubLink({ artist: song.artist, title: song.title, cifraClubUrl: song.cifra_club_url ?? undefined })}>
+          <a className={linkStyle} target="_blank" rel="noopener noreferrer" href={cifraClubLink({ artist: song.artist, title: song.title, cifraClubUrl: song.cifra_club_url ?? undefined }, song.key || song.default_key || undefined)}>
             Cifra Club
           </a>
           {youtube && <a className={linkStyle} target="_blank" rel="noopener noreferrer" href={youtube}>YouTube</a>}
