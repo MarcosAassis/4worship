@@ -84,7 +84,11 @@ export function createMusicApiRouter(service = MusicSearchService.fromEnv(), mak
     }
   });
 
-  router.get('/music/search', async (req, res) => {
+  // POST: leva também os cantores do repertório, que ajudam a reconhecer o que é gospel.
+  router.post('/music/search', express.json({ limit: '20kb' }), (req, res) => searchMusic(req, res));
+  router.get('/music/search', (req, res) => searchMusic(req, res));
+
+  async function searchMusic(req: Request, res: Response) {
     try {
       if (!consumeRateLimit(`search:${clientIp(req)}`, MAX_SEARCHES)) {
         res.status(429).json({
@@ -94,7 +98,10 @@ export function createMusicApiRouter(service = MusicSearchService.fromEnv(), mak
         return;
       }
 
-      const q = asString(req.query.q).trim();
+      const q = asString(req.body?.q ?? req.query.q).trim();
+      const artists = (Array.isArray(req.body?.artists) ? (req.body.artists as unknown[]) : [])
+        .filter((a): a is string => typeof a === 'string' && a.length <= 100)
+        .slice(0, 200);
       if (!q) {
         res.status(400).json({
           error: 'invalid_query',
@@ -110,7 +117,7 @@ export function createMusicApiRouter(service = MusicSearchService.fromEnv(), mak
         return;
       }
 
-      const payload = await service.search(q);
+      const payload = await service.search(q, artists);
       res.json(payload);
     } catch (error) {
       if (error instanceof SpotifyUnavailableError) {
@@ -127,7 +134,7 @@ export function createMusicApiRouter(service = MusicSearchService.fromEnv(), mak
         message: 'Não foi possível concluir a busca. Tente novamente.',
       });
     }
-  });
+  }
 
   router.post('/email/send', async (req, res) => {
     try {

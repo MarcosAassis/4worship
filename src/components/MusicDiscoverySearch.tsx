@@ -44,7 +44,14 @@ export const MusicDiscoverySearch: React.FC<MusicDiscoverySearchProps> = ({
     setLoading(true);
     setError(null);
     try {
-      const payload = await searchUnifiedMusic(q);
+      // Os cantores que mais aparecem no repertório primeiro, para caber no limite do pedido.
+      const count = new Map<string, number>();
+      for (const song of songs) {
+        const artist = song.artist.trim().slice(0, 100);
+        if (artist) count.set(artist, (count.get(artist) ?? 0) + 1);
+      }
+      const artists = [...count].sort((a, b) => b[1] - a[1]).slice(0, 150).map(([artist]) => artist);
+      const payload = await searchUnifiedMusic(q, undefined, artists);
       setResults(payload.results);
       if (payload.results.length === 0) {
         setError('Nenhuma música gospel encontrada no Spotify com esse nome. Você pode cadastrar em + Música.');

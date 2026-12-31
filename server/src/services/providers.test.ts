@@ -167,7 +167,7 @@ describe('MusicSearchService', () => {
     const youtube = { findVideo: async () => ({ found: false, video_id: null, url: 'https://www.youtube.com/results?search_query=x', thumbnail: null }) };
 
     const service = new MusicSearchService(spotify, cifra, youtube);
-    const result = await service.search('Tempo Perdido');
+    const result = await service.search('Tempo Perdido', ['Legião Urbana']);
     assert.equal(result.results.length, 1);
     assert.equal(result.results[0].title, 'Tempo Perdido');
     assert.equal(result.results[0].spotify.id, 'sp1');
@@ -204,7 +204,7 @@ describe('MusicSearchService', () => {
     const cifra = { findCifra: async () => { throw new Error('cifra down'); } };
     const youtube = { findVideo: async () => { throw new Error('youtube down'); } };
     const service = new MusicSearchService(spotify, cifra, youtube);
-    const result = await service.search('Tempo Perdido');
+    const result = await service.search('Tempo Perdido', ['Legião Urbana']);
     assert.equal(result.results.length, 1);
     assert.equal(result.results[0].cifra.found, false);
     assert.equal(result.results[0].youtube.found, false);
@@ -212,26 +212,26 @@ describe('MusicSearchService', () => {
 });
 
 describe('filtro gospel', () => {
-  const service = (gospel: string[], seen: string[]) =>
+  const service = (tracks: Array<[string, string]>) =>
     new MusicSearchService(
       {
         isConfigured: () => true,
-        searchTracks: async (q: string) => {
-          seen.push(q);
-          const names = q.includes('genre:gospel') ? gospel : ['Qualquer'];
-          return names.map((name) => ({ id: name, name, artist: 'A', album: '', url: '', embedUrl: '', durationMs: 1 }));
-        },
+        searchTracks: async () =>
+          tracks.map(([name, artist]) => ({ id: name, name, artist, album: '', url: '', embedUrl: '', durationMs: 1 })),
       } as unknown as SpotifyService,
       { findCifra: async (artist: string, title: string) => ({ found: false, artist, title, url: '', search_url: '' }) },
       { findVideo: async () => ({ found: false, video_id: null, url: '', thumbnail: null }) },
     );
+  const names = async (tracks: Array<[string, string]>, q: string, artists: string[] = []) =>
+    (await service(tracks).search(q, artists)).results.map((r) => r.title);
 
-  it('só busca gospel e, sem o nome inteiro, tenta nomes parecidos', async () => {
-    let seen: string[] = [];
-    let result = await service(['Louvor'], seen).search('grande é');
-    assert.deepEqual([result.results.map((r) => r.title), seen], [['Louvor'], ['grande é genre:gospel']]);
-    result = await service([], (seen = [])).search('tu és grandioso');
-    assert.equal(result.results.length, 0);
-    assert.ok(seen.length === 4 && seen.every((q) => q.endsWith(' genre:gospel')));
+  it('deixa só gospel, reconhecido pela lista, pelo repertório ou pelo nome', async () => {
+    const tracks: Array<[string, string]> = [
+      ['Algo Novo', 'Kemuel'], ['Algo Novo de Novo', 'Banda do Bairro'], ['Algo Novo Vindo', 'Cantora Local'],
+      ['Algo Novo 2', 'Ministério Exemplo'], ['Coisa', 'Namorada'],
+    ];
+    assert.deepEqual((await names(tracks, 'algo novo')).sort(), ['Algo Novo', 'Algo Novo 2']);
+    assert.ok((await names(tracks, 'algo novo', ['Cantora Local'])).includes('Algo Novo Vindo'));
+    assert.deepEqual(await names([['Coisa', 'Namorada']], 'coisa'), []);
   });
 });

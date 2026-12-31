@@ -5,6 +5,7 @@ import {
   scoreQueryAgainstTrack,
   trackDedupeKey,
 } from './musicMatching';
+import { isGospel, matchesQuery } from './gospel';
 import { SpotifyService, SpotifyTrack, SpotifyUnavailableError } from './spotify';
 import { YoutubeProvider, YoutubeService } from './youtube';
 
@@ -37,14 +38,14 @@ export class MusicSearchService {
     return this.youtube instanceof YoutubeService ? this.youtube.isConfigured() : false;
   }
 
-  /** Só gospel. Sem resultado com o nome inteiro, procura nomes parecidos, ainda no gospel. */
-  async search(query: string): Promise<MusicSearchResponse> {
+  /** Só gospel: primeiro quem tem o nome pesquisado; sem nenhum, os parecidos. */
+  async search(query: string, artists: string[] = []): Promise<MusicSearchResponse> {
     const q = query.trim();
-    const cacheKey = `music:${q.toLowerCase()}`;
+    const cacheKey = `music:${q.toLowerCase()}:${artists.join('|').toLowerCase()}`;
     const cached = this.cache.get<MusicSearchResponse>(cacheKey);
     if (cached) return cached;
 
-    const tracks = await this.gospelTracks(q);
+    const tracks = await this.gospelTracks(q, artists);
     const ranked = rankAndDedupe(tracks, q).slice(0, RESULT_LIMIT);
 
     const results = await Promise.all(ranked.map((track) => this.enrich(track)));
@@ -53,18 +54,20 @@ export class MusicSearchService {
     return payload;
   }
 
-  private gospel(q: string) {
-    return this.spotify.searchTracks(`${q} genre:gospel`, SPOTIFY_FETCH_LIMIT);
-  }
-
-  private async gospelTracks(q: string): Promise<SpotifyTrack[]> {
-    const exact = await this.gospel(q);
-    if (exact.length) return exact;
-    for (const variant of similarQueries(q)) {
-      const tracks = await this.gospel(variant);
-      if (tracks.length) return tracks;
+  private async gospelTracks(q: string, artists: string[]): Promise<SpotifyTrack[]> {
+    // A segunda pesquisa puxa o gospel para dentro dos resultados; ela pode falhar sem problema.
+    const [plain, hinted] = await Promise.all([
+      this.spotify.searchTracks(q, SPOTIFY_FETCH_LIMIT),
+      this.spotify.searchTracks(`${q} gospel`, SPOTIFY_FETCH_LIMIT).catch(() => []),
+    ]);
+    let found = [...plain, ...hinted].filter((t) => isGospel(t, artists));
+    for (const variant of found.length ? [] : similarQueries(q)) {
+      const tracks = await this.spotify.searchTracks(`${variant} gospel`, SPOTIFY_FETCH_LIMIT);
+      found = tracks.filter((t) => isGospel(t, artists));
+      if (found.length) return found;
     }
-    return [];
+    const exact = found.filter((t) => matchesQuery(t, q));
+    return exact.length ? exact : found;
   }
 
   private async enrich(track: RankedTrack): Promise<UnifiedMusicResult> {
