@@ -22,8 +22,9 @@ export function safeCifraClubUrl(value?: string): string | undefined {
 
 /**
  * Link salvo da música ou, sem ele, a pesquisa do Cifra Club por artista e título.
- * Com o tom, o link salvo ganha "#key=N" (semitons a partir de Lá) para a cifra abrir nele.
- * O parâmetro não é documentado pelo Cifra Club: se deixar de valer, a cifra abre no tom original.
+ * Com o tom, o link salvo ganha "?keyShape=N#key=N" (semitons a partir de Lá): a cifra abre no tom
+ * e, com o desenho dos acordes no mesmo tom, sem capotraste.
+ * Os parâmetros não são documentados pelo Cifra Club: se deixarem de valer, a cifra abre como está salva.
  */
 export function cifraClubLink(song: Pick<Song, 'artist' | 'title' | 'cifraClubUrl'>, key?: string): string {
   const saved = safeCifraClubUrl(song.cifraClubUrl);
@@ -34,6 +35,7 @@ export function cifraClubLink(song: Pick<Song, 'artist' | 'title' | 'cifraClubUr
   const semitones = keyFromA(key);
   if (semitones === undefined) return saved;
   const url = new URL(saved);
+  url.searchParams.set('keyShape', String(semitones));
   const params = new URLSearchParams(url.hash.slice(1));
   params.set('key', String(semitones));
   url.hash = params.toString();

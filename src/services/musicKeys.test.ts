@@ -26,11 +26,12 @@ test('tom desconhecido aparece sem relativa', () => {
 
 test('o link salvo do Cifra Club abre no tom escolhido', () => {
   const song = { artist: 'A', title: 'B', cifraClubUrl: 'https://www.cifraclub.com.br/a/b/' };
-  assert.equal(cifraClubLink(song, 'A'), 'https://www.cifraclub.com.br/a/b/#key=0');
-  assert.equal(cifraClubLink(song, 'G'), 'https://www.cifraclub.com.br/a/b/#key=10');
-  assert.equal(cifraClubLink(song, 'C#m'), 'https://www.cifraclub.com.br/a/b/#key=4');
-  assert.equal(cifraClubLink({ ...song, cifraClubUrl: song.cifraClubUrl + '#key=2' }, 'Bb'), 'https://www.cifraclub.com.br/a/b/#key=1');
+  assert.equal(cifraClubLink(song, 'A'), 'https://www.cifraclub.com.br/a/b/?keyShape=0#key=0');
+  assert.equal(cifraClubLink(song, 'G'), 'https://www.cifraclub.com.br/a/b/?keyShape=10#key=10');
+  assert.equal(cifraClubLink(song, 'C#m'), 'https://www.cifraclub.com.br/a/b/?keyShape=4#key=4');
+  assert.equal(cifraClubLink({ ...song, cifraClubUrl: song.cifraClubUrl + '?keyShape=5#key=2' }, 'Bb'), 'https://www.cifraclub.com.br/a/b/?keyShape=1#key=1');
   assert.equal(cifraClubLink(song), song.cifraClubUrl);
   assert.equal(cifraClubLink(song, 'x'), song.cifraClubUrl);
   assert.ok(!cifraClubLink({ artist: 'A', title: 'B' }, 'G').includes('key='));
+  assert.ok(!cifraClubLink({ artist: 'A', title: 'B' }, 'G').includes('keyShape'));
 });
