@@ -8,6 +8,8 @@ import {
   AudioLines,
   Guitar,
   Youtube,
+  ChevronRight,
+  X,
 } from 'lucide-react';
 import { Song } from '../types';
 import { canonicalKey, formatKey } from '../services/musicKeys';
@@ -49,6 +51,9 @@ export const SongsRepertoireView: React.FC<SongsRepertoireViewProps> = ({
   const [selectedKey, setSelectedKey] = useState<string>('ALL');
   
   const [showSearch, setShowSearch] = useState(false);
+  const [tab, setTab] = useState<'songs' | 'artists'>('songs');
+  // Chave do artista escolhido na aba Artistas (nome sem acento e sem maiúsculas).
+  const [artistKey, setArtistKey] = useState<string | null>(null);
 
   // No celular, a lista ou a ficha; no computador, as duas.
   const [mobileView, setMobileView] = useState<'list' | 'preview'>('list');
@@ -61,8 +66,31 @@ export const SongsRepertoireView: React.FC<SongsRepertoireViewProps> = ({
   // Extract all unique tags
   const allTags = Array.from(new Set(songs.flatMap(s => s.tags)));
 
+  // Um artista por nome, mesmo escrito com ou sem acento e maiúsculas.
+  const artists = new Map<string, { name: string; first: Song; count: number }>();
+  for (const song of songs) {
+    const key = searchText(song.artist);
+    if (!key) continue;
+    const artist = artists.get(key);
+    if (artist) artist.count += 1;
+    else artists.set(key, { name: song.artist.trim(), first: song, count: 1 });
+  }
+  const chosenArtist = artistKey ? artists.get(artistKey) : undefined;
+  const filteredArtists = [...artists]
+    .filter(([key]) => key.includes(searchText(searchQuery)))
+    .sort(([, a], [, b]) => a.name.localeCompare(b.name, 'pt-BR'));
+
+  const openArtist = (key: string) => {
+    setArtistKey(key);
+    setSearchQuery('');
+    setSelectedTag('ALL');
+    setSelectedKey('ALL');
+    setTab('songs');
+  };
+
   // Filter songs
   const filteredSongs = songs.filter(song => {
+    if (chosenArtist && searchText(song.artist) !== artistKey) return false;
     if (selectedTag !== 'ALL' && !song.tags.includes(selectedTag)) return false;
     if (selectedKey !== 'ALL' && canonicalKey(song.defaultKey) !== selectedKey) return false;
     const q = searchText(searchQuery);
@@ -144,14 +172,14 @@ export const SongsRepertoireView: React.FC<SongsRepertoireViewProps> = ({
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
             <input
               type="text"
-              placeholder="Buscar música por título, cantor, tag..."
+              placeholder={tab === 'artists' ? 'Nome do artista' : 'Título ou artista'}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full bg-slate-50 border border-slate-200 rounded-lg pl-9 pr-3 py-2 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
             />
           </div>
 
-          <div className="grid grid-cols-2 sm:flex items-center gap-2">
+          <div className={`${tab === 'artists' ? 'hidden' : 'grid'} grid-cols-2 sm:flex items-center gap-2`}>
             <select
               aria-label="Filtrar por Tom Original"
               value={selectedKey}
@@ -178,12 +206,71 @@ export const SongsRepertoireView: React.FC<SongsRepertoireViewProps> = ({
         </div>
       </div>
 
+      <div className={`${mobileView === 'list' ? 'flex' : 'hidden lg:flex'} gap-1 rounded-2xl bg-slate-100 p-1`}>
+        {([
+          ['songs', 'Músicas', songs.length],
+          ['artists', 'Artistas', artists.size],
+        ] as const).map(([id, label, count]) => (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={tab === id}
+            onClick={() => {
+              setTab(id);
+              setArtistKey(null);
+              setSearchQuery('');
+            }}
+            className={`min-h-10 flex-1 rounded-xl text-sm font-bold transition ${
+              tab === id ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-700'
+            }`}
+          >
+            {label} <span className="font-semibold opacity-75">{count}</span>
+          </button>
+        ))}
+      </div>
+
       {/* Main Split Grid: catálogo à esquerda, detalhes à direita */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 pb-16">
         
         {/* Songs List */}
         <div className={`${mobileView === 'list' ? 'block' : 'hidden lg:block'} lg:col-span-5 space-y-2.5`}>
-          {filteredSongs.map((song) => (
+          {tab === 'songs' && chosenArtist && (
+            <button
+              type="button"
+              onClick={() => setArtistKey(null)}
+              aria-label={`Tirar o filtro do artista ${chosenArtist.name}`}
+              className="flex min-h-10 max-w-full items-center gap-2 rounded-full border border-indigo-200 bg-indigo-50 px-3 text-xs font-bold text-indigo-800"
+            >
+              <span className="truncate">Artista: {chosenArtist.name}</span>
+              <X className="h-4 w-4 shrink-0" />
+            </button>
+          )}
+
+          {tab === 'artists' &&
+            filteredArtists.map(([key, artist]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => openArtist(key)}
+                className="flex w-full items-center gap-3 rounded-2xl border border-slate-200 bg-white p-2.5 text-left shadow-xs hover:border-indigo-300"
+              >
+                <SongCover song={artist.first} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-bold text-slate-900">{artist.name}</span>
+                  <span className="block text-xs text-slate-500">
+                    {artist.count} {artist.count === 1 ? 'música' : 'músicas'}
+                  </span>
+                </span>
+                <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
+              </button>
+            ))}
+          {tab === 'artists' && filteredArtists.length === 0 && (
+            <p className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-xs font-semibold text-slate-600">
+              Nenhum artista encontrado.
+            </p>
+          )}
+
+          {tab === 'songs' && filteredSongs.map((song) => (
             <div
               key={song.id}
               className={`relative flex items-center gap-3 rounded-2xl border p-2.5 shadow-xs transition ${
@@ -229,7 +316,7 @@ export const SongsRepertoireView: React.FC<SongsRepertoireViewProps> = ({
             </div>
           ))}
 
-          {filteredSongs.length === 0 && (
+          {tab === 'songs' && filteredSongs.length === 0 && (
             <div className="p-8 text-center border border-dashed border-slate-300 rounded-2xl bg-white space-y-2">
               <Music className="w-8 h-8 text-slate-400 mx-auto" />
               <p className="text-xs font-semibold text-slate-600">Nenhuma música encontrada.</p>
