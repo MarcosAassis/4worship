@@ -21,8 +21,8 @@ export const canEditSongs = (me: Me, permissions: Permissions) =>
   me.role !== 'MUSICIAN' || Boolean(permissions?.[me.id]?.songs);
 
 /**
- * Líder e administrador sempre. Músico, só antes de o culto começar: como ministro do dia
- * (até em rascunho) ou, com a permissão, em escala publicada.
+ * Líder, administrador e o ministro do dia daquele culto, a qualquer hora. Músico com a permissão,
+ * só em escala publicada e antes de o culto começar.
  */
 export function canEditSetlist(
   event: Pick<WorshipEvent, 'status' | 'date' | 'time' | 'leaderId'>,
@@ -32,6 +32,7 @@ export function canEditSetlist(
   now?: Date,
 ) {
   if (me.role !== 'MUSICIAN') return true;
-  if (!permissions || event.status === 'COMPLETED' || hasStarted(event, timeZone, now)) return false;
-  return event.leaderId === me.id || (event.status === 'PUBLISHED' && Boolean(permissions[me.id]?.setlist));
+  if (!permissions) return false;
+  if (event.leaderId === me.id) return true;
+  return event.status === 'PUBLISHED' && !hasStarted(event, timeZone, now) && Boolean(permissions[me.id]?.setlist);
 }

@@ -343,5 +343,9 @@ union all select '38. ministro do dia e permissões de músicas (arquivo 002800)
   and exists (select 1 from pg_proc where oid = to_regprocedure('public.save_setlist(uuid,uuid[],uuid[],jsonb)')
     and prosrc like '%lock_setlist%')
   and exists (select 1 from pg_trigger where tgname = 'members_permissoes' and tgenabled = 'O')
+  union all
+  select '39. Ministro do dia mexe nas músicas depois do início',
+    exists (select 1 from pg_proc where oid = to_regprocedure('private.can_edit_setlist(uuid)')
+      and prosrc like '%or e.leader_member_id = m.id%')
 ) as itens
 order by split_part(item, '.', 1)::int;

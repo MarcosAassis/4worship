@@ -6,10 +6,15 @@ import { readFileSync } from 'node:fs';
 import { before, test } from 'node:test';
 import { buildChurch, client, day, denied, fails, nothing, ok, sql } from './apoio.mjs';
 
-const migrate = () => execFileSync(
-  'docker',
-  ['exec', '-i', 'supabase_db_4worship', 'psql', '-U', 'postgres', '-d', 'postgres', '-v', 'ON_ERROR_STOP=1'],
-  { input: readFileSync(new URL('../migrations/20261228002800_ministro_e_permissoes.sql', import.meta.url)), stdio: ['pipe', 'ignore', 'pipe'] });
+// Na ordem do README: quem roda de novo o 002800 roda o 002900 em seguida.
+const migrate = () => {
+  for (const file of ['20261228002800_ministro_e_permissoes.sql', '20261228002900_ministro_depois_do_inicio.sql']) {
+    execFileSync(
+      'docker',
+      ['exec', '-i', 'supabase_db_4worship', 'psql', '-U', 'postgres', '-d', 'postgres', '-v', 'ON_ERROR_STOP=1'],
+      { input: readFileSync(new URL(`../migrations/${file}`, import.meta.url)), stdio: ['pipe', 'ignore', 'pipe'] });
+  }
+};
 
 let c;
 let org;
@@ -92,10 +97,10 @@ test('ministro do dia não mexe no culto, na equipe nem no repertório dos outro
   await refused(ministro, await culto({ leader_member_id: comum.memberId }));
 });
 
-test('culto começado ou concluído: só a liderança', async () => {
+test('culto começado ou concluído: liderança e ministro do dia', async () => {
   ok(await give(c.who.admin, autorizado, false, true));
   for (const event of [await culto({ date: day(-1) }), await culto({ status: 'COMPLETED' })]) {
-    await refused(ministro, event);
+    ok(await add(ministro, event));
     await refused(autorizado, event);
     ok(await add(c.who.lider, event));
   }

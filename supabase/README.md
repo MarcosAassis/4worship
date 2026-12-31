@@ -45,6 +45,9 @@ No menu **SQL Editor**, abra uma consulta nova. Faça isto com cada arquivo, **n
 27. `supabase/migrations/20261228002600_igreja_ve_ministerios.sql`
 28. `supabase/migrations/20261228002700_pedido_de_vagas.sql`
 29. `supabase/migrations/20261228002800_ministro_e_permissoes.sql`
+30. `supabase/migrations/20261228002900_ministro_depois_do_inicio.sql`
+
+**Já rodou até o 29 (002800)?** Rode só o 30 (002900) e depois o `conferir.sql` (linha 39). Com ele, o ministro do dia continua mexendo nas músicas depois que o culto começa. Se rodar de novo o 29, rode o 30 em seguida.
 
 **Já rodou até o 28 (002700)?** Rode só o 29 (002800) e depois o `conferir.sql` (linha 38). Ele não apaga registros e pode ser rodado de novo. Com ele, o ministro do dia mexe nas músicas do culto dele e a liderança dá permissões de músicas por pessoa. Enquanto não rodar, o app funciona como antes, sem a tela de permissões. Se algum dia rodar de novo o 10 (000900) ou o 20 (001900), rode o 29 em seguida.
 

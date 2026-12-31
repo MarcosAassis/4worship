@@ -178,7 +178,7 @@ test('seleção de vagas: um lado por vez, todas de uma vez e sem sobras', () =>
   assert.equal(keepSeats({ from: 'a', picked: [3] }, () => 2), null);
 });
 
-test('músicas: ministro do dia e permissões, só antes do culto', () => {
+test('músicas: ministro do dia e ministro do dia a qualquer hora, permissões antes do culto', () => {
   const me = { id: 'm1', role: 'MUSICIAN' as const };
   const other = { id: 'm2', role: 'MUSICIAN' as const };
   const before = new Date('2027-01-01T12:00:00Z');
@@ -189,8 +189,9 @@ test('músicas: ministro do dia e permissões, só antes do culto', () => {
     canEditSetlist(e, who, perms, 'America/Sao_Paulo', now);
   assert.equal(can(event, me, {}), true);
   assert.equal(can(event, me, null), false);
-  assert.equal(can(published, me, {}, after), false);
-  assert.equal(can({ ...event, status: 'COMPLETED' }, me, {}), false);
+  assert.equal(can(published, me, {}, after), true);
+  assert.equal(can({ ...event, status: 'COMPLETED' }, me, {}), true);
+  assert.equal(can(published, other, { m2: { songs: false, setlist: true } }, after), false);
   assert.equal(can(published, other, {}), false);
   assert.equal(can(published, other, { m2: { songs: false, setlist: true } }), true);
   assert.equal(can(event, other, { m2: { songs: false, setlist: true } }), false);
