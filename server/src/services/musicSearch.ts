@@ -37,25 +37,34 @@ export class MusicSearchService {
     return this.youtube instanceof YoutubeService ? this.youtube.isConfigured() : false;
   }
 
-  /** Sem `all`, traz só gospel; se o filtro não achar nada, traz tudo e avisa em `gospel`. */
-  async search(query: string, all = false): Promise<MusicSearchResponse> {
+  /** Só gospel. Sem resultado com o nome inteiro, procura nomes parecidos, ainda no gospel. */
+  async search(query: string): Promise<MusicSearchResponse> {
     const q = query.trim();
-    const cacheKey = `music:${all ? 'all' : 'gospel'}:${q.toLowerCase()}`;
+    const cacheKey = `music:${q.toLowerCase()}`;
     const cached = this.cache.get<MusicSearchResponse>(cacheKey);
     if (cached) return cached;
 
-    // Uma recusa do filtro não derruba a busca: cai na busca comum.
-    let tracks = all
-      ? []
-      : await this.spotify.searchTracks(`${q} genre:gospel`, SPOTIFY_FETCH_LIMIT).catch(() => []);
-    const gospel = tracks.length > 0;
-    if (!gospel) tracks = await this.spotify.searchTracks(q, SPOTIFY_FETCH_LIMIT);
+    const tracks = await this.gospelTracks(q);
     const ranked = rankAndDedupe(tracks, q).slice(0, RESULT_LIMIT);
 
     const results = await Promise.all(ranked.map((track) => this.enrich(track)));
-    const payload: MusicSearchResponse = { query: q, results, gospel };
+    const payload: MusicSearchResponse = { query: q, results };
     this.cache.set(cacheKey, payload);
     return payload;
+  }
+
+  private gospel(q: string) {
+    return this.spotify.searchTracks(`${q} genre:gospel`, SPOTIFY_FETCH_LIMIT);
+  }
+
+  private async gospelTracks(q: string): Promise<SpotifyTrack[]> {
+    const exact = await this.gospel(q);
+    if (exact.length) return exact;
+    for (const variant of similarQueries(q)) {
+      const tracks = await this.gospel(variant);
+      if (tracks.length) return tracks;
+    }
+    return [];
   }
 
   private async enrich(track: RankedTrack): Promise<UnifiedMusicResult> {
@@ -92,6 +101,17 @@ export class MusicSearchService {
       match_score: track.queryScore,
     };
   }
+}
+
+/** Nomes parecidos: sem a última palavra, sem a primeira e só a palavra mais longa. */
+export function similarQueries(query: string): string[] {
+  const words = query.trim().split(/\s+/);
+  const longest = [...words].sort((a, b) => b.length - a.length)[0] ?? '';
+  const variants = words.length > 1
+    ? [words.slice(0, -1).join(' '), words.slice(1).join(' '), longest]
+    : // Uma palavra só: tira o fim, para pegar plural e erro de digitação.
+      longest.length > 4 ? [longest.slice(0, -1), longest.slice(0, -2)] : [];
+  return [...new Set(variants.filter((v) => v.length > 2 && v !== query.trim()))];
 }
 
 interface RankedTrack extends SpotifyTrack {

@@ -38,8 +38,6 @@ export interface UnifiedMusicResult {
 export interface MusicSearchResponse {
   query: string;
   results: UnifiedMusicResult[];
-  /** true quando os resultados vieram só do gênero gospel. */
-  gospel?: boolean;
 }
 
 export interface MusicSearchErrorBody {

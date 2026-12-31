@@ -110,7 +110,7 @@ export function createMusicApiRouter(service = MusicSearchService.fromEnv(), mak
         return;
       }
 
-      const payload = await service.search(q, req.query.all === '1');
+      const payload = await service.search(q);
       res.json(payload);
     } catch (error) {
       if (error instanceof SpotifyUnavailableError) {

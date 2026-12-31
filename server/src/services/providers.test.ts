@@ -226,13 +226,12 @@ describe('filtro gospel', () => {
       { findVideo: async () => ({ found: false, video_id: null, url: '', thumbnail: null }) },
     );
 
-  it('traz só gospel, cai para tudo quando não há e respeita "mostrar todas"', async () => {
+  it('só busca gospel e, sem o nome inteiro, tenta nomes parecidos', async () => {
     let seen: string[] = [];
-    let result = await service(['Louvor'], seen).search('x');
-    assert.deepEqual([result.gospel, result.results.map((r) => r.title), seen], [true, ['Louvor'], ['x genre:gospel']]);
-    result = await service([], (seen = [])).search('x');
-    assert.deepEqual([result.gospel, seen], [false, ['x genre:gospel', 'x']]);
-    result = await service(['Louvor'], (seen = [])).search('x', true);
-    assert.deepEqual([result.gospel, seen], [false, ['x']]);
+    let result = await service(['Louvor'], seen).search('grande é');
+    assert.deepEqual([result.results.map((r) => r.title), seen], [['Louvor'], ['grande é genre:gospel']]);
+    result = await service([], (seen = [])).search('tu és grandioso');
+    assert.equal(result.results.length, 0);
+    assert.ok(seen.length === 4 && seen.every((q) => q.endsWith(' genre:gospel')));
   });
 });
