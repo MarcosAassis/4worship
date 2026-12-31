@@ -50,7 +50,8 @@ export class SpotifyService {
     const url = new URL(SEARCH_URL);
     url.searchParams.set('q', query);
     url.searchParams.set('type', 'track');
-    url.searchParams.set('limit', String(Math.min(Math.max(limit, 1), 20)));
+    // No modo de desenvolvimento o Spotify recusa mais de 10 ("Invalid limit").
+    url.searchParams.set('limit', String(Math.min(Math.max(limit, 1), 10)));
     url.searchParams.set('market', 'BR');
 
     const response = await this.fetchImpl(url.toString(), {
@@ -58,9 +59,10 @@ export class SpotifyService {
     });
 
     if (!response.ok) {
-      const detail = await safeText(response);
+      // O detalhe fica no registro do servidor; a pessoa vê só a explicação.
+      console.error('[spotify] busca', response.status, await safeText(response));
       throw new SpotifyUnavailableError(
-        `A API do Spotify está indisponível (${response.status}). ${detail}`.trim(),
+        `A busca no Spotify não respondeu (${response.status}). Tente de novo em alguns minutos.`,
       );
     }
 

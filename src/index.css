@@ -134,6 +134,13 @@ input[type='month'] {
 }
 
 @supports (-webkit-touch-callout: none) {
+  /* Campo com letra menor que 16px faz o iPhone aproximar a tela ao tocar, e ela corta na direita. */
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+
   input[type='date'],
   input[type='time'],
   input[type='datetime-local'],

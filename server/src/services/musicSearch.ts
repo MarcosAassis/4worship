@@ -9,7 +9,7 @@ import { SpotifyService, SpotifyTrack, SpotifyUnavailableError } from './spotify
 import { YoutubeProvider, YoutubeService } from './youtube';
 
 const RESULT_LIMIT = 5;
-const SPOTIFY_FETCH_LIMIT = 12;
+const SPOTIFY_FETCH_LIMIT = 10;
 
 export { SpotifyUnavailableError };
 
