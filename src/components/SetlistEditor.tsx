@@ -69,7 +69,9 @@ export const SetlistEditor: React.FC<SetlistEditorProps> = ({ event, allSongs, r
   };
 
   const members: ScheduleMember[] = event.members;
-  const singers = members.filter((m) => m.instrument.toLowerCase().includes('vocal') && !m.user.removedAt);
+  // Qualquer pessoa da escala pode cantar; quem está como vocal ou ministro vem primeiro.
+  const sings = (m: ScheduleMember) => /vocal|ministro/i.test(m.instrument);
+  const singers = members.filter((m) => !m.user.removedAt).sort((a, b) => Number(sings(b)) - Number(sings(a)));
   const singerName = (id?: string) => members.find((m) => m.userId === id)?.user.name;
 
   return (
@@ -252,12 +254,12 @@ export const SetlistEditor: React.FC<SetlistEditorProps> = ({ event, allSongs, r
                   </select>
                   {!dance && (
                     <select
-                      aria-label={`Vocal de ${title}`}
+                      aria-label={`Quem canta ${title}`}
                       value={item.leadSingerId ?? ''}
                       onChange={(e) => patch(item.id, { leadSingerId: e.target.value || undefined })}
                       className={`${pill} min-w-0 flex-1`}
                     >
-                      <option value="">Ministro do dia</option>
+                      <option value="">Quem canta?</option>
                       {item.leadSingerId && !singers.some((m) => m.userId === item.leadSingerId) && (
                         <option value={item.leadSingerId}>{singerName(item.leadSingerId) ?? 'Fora da escala'}</option>
                       )}
@@ -305,7 +307,7 @@ export const SetlistEditor: React.FC<SetlistEditorProps> = ({ event, allSongs, r
                 <div className="min-w-0 flex-1">
                   <h5 className="line-clamp-2 break-words text-[13px] font-bold leading-snug text-slate-900">{title}</h5>
                   <p className="truncate text-[11px] text-slate-500">{artist}</p>
-                  {vocal && <p className="break-words text-xs text-slate-600">Vocal: {vocal}</p>}
+                  {vocal && <p className="break-words text-xs text-slate-600">Canta: {vocal}</p>}
                   {item.customNotes && (
                     <p className="break-words text-xs italic text-slate-500">{item.customNotes}</p>
                   )}
