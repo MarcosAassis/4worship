@@ -17,9 +17,12 @@ interface AddSongDialogProps {
 const field =
   'w-full min-h-12 rounded-xl border border-slate-200 bg-slate-50 px-3 text-base text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20';
 
-/** Confirmação antes de levar uma música da busca para o repertório: conferir a cifra e escolher o tom. */
+/** Tom de quem salva sem escolher; dá para mudar depois na música. */
+const DEFAULT_KEY = 'G';
+
+/** Confirmação antes de levar uma música da busca para o repertório: cifra e tom são opcionais. */
 export const AddSongDialog: React.FC<AddSongDialogProps> = ({ item, onClose, onSave }) => {
-  const [key, setKey] = useState('');
+  const [key, setKey] = useState(DEFAULT_KEY);
   const [link, setLink] = useState(item.cifra.found ? item.cifra.url : '');
   const [saving, setSaving] = useState(false);
   const invalid = Boolean(link.trim()) && !safeCifraClubUrl(link);
@@ -34,7 +37,7 @@ export const AddSongDialog: React.FC<AddSongDialogProps> = ({ item, onClose, onS
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!key || invalid || saving) return;
+    if (invalid || saving) return;
     setSaving(true);
     if (!(await onSave(key, safeCifraClubUrl(link)))) setSaving(false);
   };
@@ -57,7 +60,7 @@ export const AddSongDialog: React.FC<AddSongDialogProps> = ({ item, onClose, onS
         </div>
 
         <a
-          href={cifraClubLink({ artist: item.artist, title: item.title, cifraClubUrl: link }, key || undefined)}
+          href={cifraClubLink({ artist: item.artist, title: item.title, cifraClubUrl: link }, key)}
           target="_blank"
           rel="noopener noreferrer"
           className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-amber-300 bg-amber-50 text-sm font-bold text-amber-800"
@@ -69,14 +72,13 @@ export const AddSongDialog: React.FC<AddSongDialogProps> = ({ item, onClose, onS
         <div>
           <label htmlFor="add-song-key" className="mb-1 block text-sm font-bold text-slate-700">Tom da música</label>
           <select id="add-song-key" value={key} onChange={(e) => setKey(e.target.value)} className={`${field} font-extrabold`}>
-            <option value="" disabled>Escolha o tom</option>
             <KeyOptions />
           </select>
-          {key && <p className="mt-1 text-xs text-slate-500">{formatKey(key)}</p>}
+          <p className="mt-1 text-xs text-slate-500">{formatKey(key)}. Se não souber, deixe assim e mude depois.</p>
         </div>
 
         <div>
-          <label htmlFor="add-song-link" className="mb-1 block text-sm font-bold text-slate-700">Link da cifra</label>
+          <label htmlFor="add-song-link" className="mb-1 block text-sm font-bold text-slate-700">Link da cifra (opcional)</label>
           <input
             id="add-song-link"
             type="url"
@@ -102,11 +104,11 @@ export const AddSongDialog: React.FC<AddSongDialogProps> = ({ item, onClose, onS
 
         <button
           type="submit"
-          disabled={!key || invalid || saving}
+          disabled={invalid || saving}
           className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 text-sm font-bold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
         >
           <Check className="h-5 w-5" />
-          {key ? 'Salvar no repertório' : 'Escolha o tom para salvar'}
+          Salvar no repertório
         </button>
       </form>
     </Sheet>
