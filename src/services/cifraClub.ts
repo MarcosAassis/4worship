@@ -35,6 +35,8 @@ export function cifraClubLink(song: Pick<Song, 'artist' | 'title' | 'cifraClubUr
   const semitones = keyFromA(key);
   if (semitones === undefined) return saved;
   const url = new URL(saved);
+  // Tira o que vier no link salvo, para os três saírem sempre na mesma ordem.
+  for (const name of ['capo', 'keyShape']) url.searchParams.delete(name);
   url.searchParams.set('capo', '0');
   url.searchParams.set('keyShape', String(semitones));
   const params = new URLSearchParams(url.hash.slice(1));
