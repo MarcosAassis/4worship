@@ -8,7 +8,7 @@ const FEATURES: [string, string[]][] = [
   [
     'Escalas',
     [
-      'Cultos, ensaios e apresentações com data, horário, local, líder e membros; músicas na música e nas apresentações de dança.',
+      'Cultos, ensaios e apresentações com data, horário, local, ministro do dia e membros; músicas na música e nas apresentações de dança.',
       'Sugestão de membros a partir das funções, da disponibilidade e das escalas anteriores; você confere antes de aplicar.',
       'Link para confirmar presença sem precisar de conta, para enviar pelo WhatsApp.',
       'Pedido de substituição, com aceite de quem substitui e aprovação da liderança.',

@@ -280,7 +280,7 @@ export const SongsRepertoireView: React.FC<SongsRepertoireViewProps> = ({
               <p className="text-[11px] text-slate-500">Tom: {formatKey(selectedSong.defaultKey)}</p>
 
               <div className="flex flex-wrap items-center gap-2">
-                <CifraClubButton song={selectedSong} className="px-3 py-1.5 text-xs" />
+                <CifraClubButton song={selectedSong} tone={selectedSong.defaultKey} className="px-3 py-1.5 text-xs" />
                 {youtube && (
                   <a href={youtube} target="_blank" rel="noreferrer" className={`${linkButton} border-rose-200 bg-rose-50 text-rose-700`}>
                     <Youtube className="h-3.5 w-3.5" /> YouTube

@@ -119,6 +119,8 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
   // Sugestão só para rascunho que ainda não começou.
   const canSuggest = !readOnly && canSuggestFor(currentEvent, timeZone);
   const canPublish = !readOnly && !past && currentEvent.status === 'DRAFT';
+  // Quem não lidera (ex.: ministro do dia) não compartilha rascunho; sem isso o menu ficaria vazio.
+  const hasMenu = !readOnly || currentEvent.status !== 'DRAFT';
 
   // A própria pessoa na equipe, liderando ou não.
   const myLines = currentEvent.members.filter((m) => m.userId === currentUserId);
@@ -185,15 +187,17 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
           </div>
 
           <div className="ml-2 flex shrink-0 gap-1.5">
-            <button
-              type="button"
-              aria-label="Opções da escala"
-              aria-haspopup="dialog"
-              onClick={() => setDialog('menu')}
-              className={headerButton}
-            >
-              <MoreHorizontal className="h-4 w-4" />
-            </button>
+            {hasMenu && (
+              <button
+                type="button"
+                aria-label="Opções da escala"
+                aria-haspopup="dialog"
+                onClick={() => setDialog('menu')}
+                className={headerButton}
+              >
+                <MoreHorizontal className="h-4 w-4" />
+              </button>
+            )}
             <button type="button" onClick={onClose} aria-label="Fechar" className={headerButton}>
               <X className="h-4 w-4" />
             </button>
@@ -408,7 +412,7 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
         </div>
 
       </div>
-      {dialog === 'menu' && (
+      {dialog === 'menu' && hasMenu && (
         <Sheet label="Opções da escala" title="Opções da escala" onClose={() => setDialog(null)}>
           <div className="safe-area-pb min-h-0 overflow-y-auto p-2">
             {(
