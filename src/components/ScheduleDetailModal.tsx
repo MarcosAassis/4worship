@@ -5,6 +5,7 @@ import { WorshipEvent, User, Song, ScheduleMember } from '../types';
 import { todayIso } from '../services/songUpdates';
 import { SetlistEditor } from './SetlistEditor';
 import { StepTabs } from './StepTabs';
+import { hasEdits, mergeEdit } from '../services/mergeEdit';
 import { AddMembers } from './AddMembers';
 import { RosterList } from './RosterList';
 import { AutoScheduleModal } from './AutoScheduleModal';
@@ -97,6 +98,8 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
   const [dialog, setDialog] = useState<'menu' | 'edit' | 'presence' | null>(null);
   const [notesOpen, setNotesOpen] = useState(false);
   const [editStep, setEditStep] = useState(0);
+  // Editando: `base` é a escala de quando abriu; `draft`, o que a pessoa está mudando.
+  const [edit, setEdit] = useState<{ base: WorshipEvent; draft: WorshipEvent; notify: string[] } | null>(null);
   const [suggesting, setSuggesting] = useState(false);
   // Sugestão só para rascunho que ainda não começou.
   const canSuggest = !readOnly && canSuggestFor(currentEvent, timeZone);
@@ -135,6 +138,12 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
   ).length;
 
   const membersPanel = (
+    shown: WorshipEvent,
+    save: (event: WorshipEvent) => void,
+    functionChanged?: (memberId: string) => void,
+    // Faltas e substituições gravam na hora: ficam fora da edição.
+    extras?: typeof memberExtras,
+  ) => (
     <div className="space-y-4">
       {canSuggest && (
         <button
@@ -148,42 +157,58 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
 
       {!readOnly && (
         <AddMembers
-          event={currentEvent}
+          event={shown}
           events={allEvents}
           users={allUsers}
           today={today ?? todayIso()}
-          onSave={(members) => onSaveEvent({ ...currentEvent, members })}
+          onSave={(members) => save({ ...shown, members })}
           openRequests={openRequests}
           timeZone={timeZone}
-          onFunctionChanged={onFunctionChanged}
+          onFunctionChanged={functionChanged}
         />
       )}
 
       <RosterList
-        event={currentEvent}
+        event={shown}
         events={allEvents}
         users={allUsers}
         readOnly={readOnly}
         currentUserId={currentUserId}
-        onChange={(members) => onSaveEvent({ ...currentEvent, members })}
-        memberExtras={memberExtras}
+        onChange={(members) => save({ ...shown, members })}
+        memberExtras={extras}
         openRequests={openRequests}
         timeZone={timeZone}
-        onFunctionChanged={onFunctionChanged}
+        onFunctionChanged={functionChanged}
       />
     </div>
   );
-  const setlistPanel = (
+  const setlistPanel = (shown: WorshipEvent, save: (event: WorshipEvent) => void) => (
     <SetlistEditor
-      event={currentEvent}
+      event={shown}
       allSongs={allSongs}
       readOnly={!canEditSetlist}
-      onChange={(setlist) => onSaveEvent({ ...currentEvent, setlist })}
+      onChange={(setlist) => save({ ...shown, setlist })}
     />
   );
   // Editar usa as mesmas etapas de quando a escala é criada.
   const editSteps = ['Detalhes', 'Equipe', ...(songsHere ? ['Músicas'] : [])];
   const step = Math.min(editStep, editSteps.length - 1);
+  const changeDraft = (draft: WorshipEvent) => setEdit((now) => now && { ...now, draft });
+  const notifyLater = (memberId: string) => setEdit((now) => now && { ...now, notify: [...now.notify, memberId] });
+  const closeEdit = () => {
+    setEdit(null);
+    setDialog(null);
+  };
+  const cancelEdit = () => {
+    if (!edit || !hasEdits(edit.base, edit.draft) || window.confirm('Sair sem salvar as mudanças?')) closeEdit();
+  };
+  const finishEdit = () => {
+    if (!edit || !hasEdits(edit.base, edit.draft)) return closeEdit();
+    if (!window.confirm('Deseja realmente alterar esta escala?')) return;
+    onSaveEvent(mergeEdit(edit.base, edit.draft, currentEvent));
+    [...new Set(edit.notify)].forEach((id) => onFunctionChanged?.(id));
+    closeEdit();
+  };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-900/60 backdrop-blur-xs overflow-y-auto">
@@ -269,8 +294,8 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
         {/* Modal Body Content */}
         <div className="p-4 sm:p-6 overflow-y-auto space-y-4 flex-1">
           
-          {tab === 'members' && membersPanel}
-          {tab === 'setlist' && setlistPanel}
+          {tab === 'members' && membersPanel(currentEvent, onSaveEvent, onFunctionChanged, memberExtras)}
+          {tab === 'setlist' && setlistPanel(currentEvent, onSaveEvent)}
 
           {/* Aba de abertura: só leitura, para todos. */}
           {tab === 'summary' && (
@@ -408,6 +433,7 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
                   () => {
                     // Começa na etapa do que a pessoa estava vendo.
                     setEditStep(tab === 'members' ? 1 : tab === 'setlist' ? 2 : 0);
+                    setEdit({ base: currentEvent, draft: currentEvent, notify: [] });
                     setDialog('edit');
                   },
                 ],
@@ -437,24 +463,24 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
           </div>
         </Sheet>
       )}
-      {dialog === 'edit' && !readOnly && (
-        <Sheet full label="Editar escala" title="Editar escala" onClose={() => setDialog(null)}>
+      {dialog === 'edit' && !readOnly && edit && (
+        <Sheet full label="Editar escala" title="Editar escala" onClose={cancelEdit}>
           <StepTabs steps={editSteps} current={step} onSelect={setEditStep} />
           <div key={step} className="min-h-0 flex-1 overflow-y-auto p-4">
             {step === 0 && (
               <EventEditForm
-                event={currentEvent}
+                event={edit.draft}
                 users={allUsers}
                 today={today}
                 rehearsal={rehearsal}
-                onSave={onSaveEvent}
+                onSave={changeDraft}
               />
             )}
-            {step === 1 && membersPanel}
-            {step === 2 && setlistPanel}
+            {step === 1 && membersPanel(edit.draft, changeDraft, notifyLater)}
+            {step === 2 && setlistPanel(edit.draft, changeDraft)}
           </div>
           <div className="safe-area-pb shrink-0 space-y-1.5 border-t border-slate-200 bg-slate-50 px-3 pt-2 pb-3 text-xs">
-            <p className="text-center text-[11px] text-slate-500">As mudanças são salvas sozinhas.</p>
+            <p className="text-center text-[11px] text-slate-500">As mudanças só são salvas ao concluir.</p>
             <div className="flex items-center gap-2">
               {step > 0 && (
                 <button
@@ -476,7 +502,7 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
               )}
               <button
                 type="button"
-                onClick={() => setDialog(null)}
+                onClick={finishEdit}
                 className={`flex min-h-11 items-center gap-1.5 rounded-xl bg-indigo-600 px-4 font-bold text-white hover:bg-indigo-700 ${
                   step < editSteps.length - 1 ? '' : 'ml-auto'
                 }`}
@@ -504,11 +530,11 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
       )}
       {suggesting && canSuggest && (
         <AutoScheduleModal
-          targets={[currentEvent]}
+          targets={[edit?.draft ?? currentEvent]}
           events={allEvents}
           users={allUsers}
           timeZone={timeZone}
-          onApply={(updated) => updated.forEach(onSaveEvent)}
+          onApply={(updated) => updated.forEach(edit ? changeDraft : onSaveEvent)}
           onClose={() => setSuggesting(false)}
         />
       )}
