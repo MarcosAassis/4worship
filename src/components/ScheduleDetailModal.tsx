@@ -1,31 +1,10 @@
 import React, { useContext, useState } from 'react';
-import { Check, 
-  X, 
-  Send, 
-  Music, 
-  Users, 
-  Calendar, 
-  Clock, 
-  MapPin, 
-  ClipboardList,
-  Copy,
-  Info,
-  ListMusic,
-  Lock,
-  MoreHorizontal,
-  Pencil,
-  Share2,
-  Trash2,
-  Undo2,
-  UserRound,
-  UserX,
-  Sparkles,
-  Repeat
-} from 'lucide-react';
+import { Check, X, Send, Music, Users, Calendar, Clock, MapPin, ClipboardList, Copy, Info, ListMusic, Lock, MoreHorizontal, Pencil, Share2, Trash2, Undo2, UserRound, UserX, Sparkles, Repeat, ChevronLeft, ChevronRight } from 'lucide-react';
 import { formatDate } from '../services/dates';
 import { WorshipEvent, User, Song, ScheduleMember } from '../types';
 import { todayIso } from '../services/songUpdates';
 import { SetlistEditor } from './SetlistEditor';
+import { StepTabs } from './StepTabs';
 import { AddMembers } from './AddMembers';
 import { RosterList } from './RosterList';
 import { AutoScheduleModal } from './AutoScheduleModal';
@@ -117,6 +96,7 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
   const tab = activeTab === 'setlist' && !songsHere ? 'summary' : activeTab;
   const [dialog, setDialog] = useState<'menu' | 'edit' | 'presence' | null>(null);
   const [notesOpen, setNotesOpen] = useState(false);
+  const [editStep, setEditStep] = useState(0);
   const [suggesting, setSuggesting] = useState(false);
   // Sugestão só para rascunho que ainda não começou.
   const canSuggest = !readOnly && canSuggestFor(currentEvent, timeZone);
@@ -153,6 +133,57 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
   const absences = byPerson(currentEvent.members).filter((lines) =>
     lines.some((m) => m.noShowAt && m.status !== 'DECLINED'),
   ).length;
+
+  const membersPanel = (
+    <div className="space-y-4">
+      {canSuggest && (
+        <button
+          type="button"
+          onClick={() => setSuggesting(true)}
+          className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2.5 text-xs font-bold text-indigo-700"
+        >
+          <Sparkles className="h-4 w-4" /> Sugerir equipe
+        </button>
+      )}
+
+      {!readOnly && (
+        <AddMembers
+          event={currentEvent}
+          events={allEvents}
+          users={allUsers}
+          today={today ?? todayIso()}
+          onSave={(members) => onSaveEvent({ ...currentEvent, members })}
+          openRequests={openRequests}
+          timeZone={timeZone}
+          onFunctionChanged={onFunctionChanged}
+        />
+      )}
+
+      <RosterList
+        event={currentEvent}
+        events={allEvents}
+        users={allUsers}
+        readOnly={readOnly}
+        currentUserId={currentUserId}
+        onChange={(members) => onSaveEvent({ ...currentEvent, members })}
+        memberExtras={memberExtras}
+        openRequests={openRequests}
+        timeZone={timeZone}
+        onFunctionChanged={onFunctionChanged}
+      />
+    </div>
+  );
+  const setlistPanel = (
+    <SetlistEditor
+      event={currentEvent}
+      allSongs={allSongs}
+      readOnly={!canEditSetlist}
+      onChange={(setlist) => onSaveEvent({ ...currentEvent, setlist })}
+    />
+  );
+  // Editar usa as mesmas etapas de quando a escala é criada.
+  const editSteps = ['Detalhes', 'Equipe', ...(songsHere ? ['Músicas'] : [])];
+  const step = Math.min(editStep, editSteps.length - 1);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-900/60 backdrop-blur-xs overflow-y-auto">
@@ -238,57 +269,8 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
         {/* Modal Body Content */}
         <div className="p-4 sm:p-6 overflow-y-auto space-y-4 flex-1">
           
-          {/* TAB 1: MEMBERS / SCALE ROSTER */}
-          {tab === 'members' && (
-            <div className="space-y-4">
-
-              {canSuggest && (
-                <button
-                  onClick={() => setSuggesting(true)}
-                  className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2.5 text-xs font-bold text-indigo-700"
-                >
-                  <Sparkles className="h-4 w-4" /> Sugerir equipe
-                </button>
-              )}
-
-              {!readOnly && (
-                <AddMembers
-                  event={currentEvent}
-                  events={allEvents}
-                  users={allUsers}
-                  today={today ?? todayIso()}
-                  onSave={(members) => onSaveEvent({ ...currentEvent, members })}
-                  openRequests={openRequests}
-                  timeZone={timeZone}
-                  onFunctionChanged={onFunctionChanged}
-                />
-              )}
-
-              <RosterList
-                event={currentEvent}
-                events={allEvents}
-                users={allUsers}
-                readOnly={readOnly}
-                currentUserId={currentUserId}
-                onChange={(members) => onSaveEvent({ ...currentEvent, members })}
-                memberExtras={memberExtras}
-                openRequests={openRequests}
-                timeZone={timeZone}
-                onFunctionChanged={onFunctionChanged}
-              />
-
-            </div>
-          )}
-
-          {/* TAB 2: SETLIST / REPERTOIRE BUILDER */}
-          {tab === 'setlist' && (
-            <SetlistEditor
-              event={currentEvent}
-              allSongs={allSongs}
-              readOnly={!canEditSetlist}
-              onChange={(setlist) => onSaveEvent({ ...currentEvent, setlist })}
-            />
-          )}
+          {tab === 'members' && membersPanel}
+          {tab === 'setlist' && setlistPanel}
 
           {/* Aba de abertura: só leitura, para todos. */}
           {tab === 'summary' && (
@@ -420,7 +402,15 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
             {(
               [
                 [Share2, 'Compartilhar no WhatsApp', () => shareScale(type, currentEvent)],
-                !readOnly && [Pencil, 'Editar', () => setDialog('edit')],
+                !readOnly && [
+                  Pencil,
+                  'Editar',
+                  () => {
+                    // Começa na etapa do que a pessoa estava vendo.
+                    setEditStep(tab === 'members' ? 1 : tab === 'setlist' ? 2 : 0);
+                    setDialog('edit');
+                  },
+                ],
                 !readOnly && onDuplicate && [Copy, 'Duplicar', () => onDuplicate(currentEvent)],
                 !readOnly && onUnpublish && currentEvent.status !== 'DRAFT' && [Undo2, 'Voltar para rascunho', onUnpublish],
                 !readOnly && onDelete && [Trash2, 'Excluir', () => onDelete(currentEvent.id)],
@@ -449,24 +439,51 @@ export const ScheduleDetailModal: React.FC<ScheduleDetailModalProps> = ({
       )}
       {dialog === 'edit' && !readOnly && (
         <Sheet full label="Editar escala" title="Editar escala" onClose={() => setDialog(null)}>
-          <div className="min-h-0 flex-1 overflow-y-auto p-4">
-            <EventEditForm
-              event={currentEvent}
-              users={allUsers}
-              today={today}
-              rehearsal={rehearsal}
-              onSave={onSaveEvent}
-            />
+          <StepTabs steps={editSteps} current={step} onSelect={setEditStep} />
+          <div key={step} className="min-h-0 flex-1 overflow-y-auto p-4">
+            {step === 0 && (
+              <EventEditForm
+                event={currentEvent}
+                users={allUsers}
+                today={today}
+                rehearsal={rehearsal}
+                onSave={onSaveEvent}
+              />
+            )}
+            {step === 1 && membersPanel}
+            {step === 2 && setlistPanel}
           </div>
-          <div className="safe-area-pb shrink-0 space-y-1.5 border-t border-slate-200 bg-slate-50 px-4 pt-3 pb-3">
+          <div className="safe-area-pb shrink-0 space-y-1.5 border-t border-slate-200 bg-slate-50 px-3 pt-2 pb-3 text-xs">
             <p className="text-center text-[11px] text-slate-500">As mudanças são salvas sozinhas.</p>
-            <button
-              type="button"
-              onClick={() => setDialog(null)}
-              className="min-h-11 w-full rounded-xl bg-indigo-600 text-xs font-bold text-white hover:bg-indigo-700"
-            >
-              Concluir edição
-            </button>
+            <div className="flex items-center gap-2">
+              {step > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setEditStep(step - 1)}
+                  className="flex min-h-11 items-center gap-1 rounded-xl px-3 font-bold text-slate-600 hover:bg-slate-100"
+                >
+                  <ChevronLeft className="h-4 w-4" /> Voltar
+                </button>
+              )}
+              {step < editSteps.length - 1 && (
+                <button
+                  type="button"
+                  onClick={() => setEditStep(step + 1)}
+                  className="ml-auto flex min-h-11 items-center gap-1 rounded-xl border border-indigo-200 bg-indigo-50 px-3 font-bold text-indigo-700"
+                >
+                  Próximo <ChevronRight className="h-4 w-4" />
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setDialog(null)}
+                className={`flex min-h-11 items-center gap-1.5 rounded-xl bg-indigo-600 px-4 font-bold text-white hover:bg-indigo-700 ${
+                  step < editSteps.length - 1 ? '' : 'ml-auto'
+                }`}
+              >
+                <Check className="h-4 w-4" /> Concluir
+              </button>
+            </div>
           </div>
         </Sheet>
       )}

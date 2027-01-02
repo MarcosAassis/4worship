@@ -4,6 +4,7 @@ import { todayIso } from '../services/songUpdates';
 import { X, Calendar, Check, ChevronLeft, ChevronRight } from 'lucide-react';
 import { WorshipEvent, User, EventPurpose, SetlistSong, Song } from '../types';
 import { SetlistEditor } from './SetlistEditor';
+import { StepTabs } from './StepTabs';
 import { PurposeField } from './PurposeField';
 import { MinistryKind } from './functionOptions';
 import { applyChoices, unavailability, type Choice } from '../services/roster';
@@ -191,25 +192,7 @@ export const NewEventModal: React.FC<NewEventModalProps> = ({
           </button>
         </div>
 
-        <ol className="flex flex-shrink-0 gap-1 border-b border-slate-200 px-3 py-2">
-          {steps.map((label, i) => (
-            <li key={label} className="flex-1">
-              <button
-                type="button"
-                aria-current={i === current ? 'step' : undefined}
-                onClick={() => goTo(i)}
-                className={`flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl text-xs font-bold ${
-                  i === current ? 'bg-indigo-600 text-white' : i < current ? 'text-indigo-700' : 'text-slate-500'
-                }`}
-              >
-                <span className="flex h-5 w-5 items-center justify-center rounded-full border border-current text-[10px]">
-                  {i < current ? <Check className="h-3 w-3" /> : i + 1}
-                </span>
-                {label}
-              </button>
-            </li>
-          ))}
-        </ol>
+        <StepTabs steps={steps} current={current} onSelect={goTo} />
 
         {/* Sem <form>: o seletor de músicas tem os próprios botões. */}
         <div key={current} className="p-5 space-y-3.5 text-xs overflow-y-auto flex-1">
