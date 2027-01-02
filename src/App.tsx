@@ -594,6 +594,7 @@ export default function App() {
           currentUser={currentUser}
           allUsers={orgUsers}
           allEvents={orgEvents}
+          allSongs={orgSongs}
           organizationId={activeOrg.id}
         />
       )}

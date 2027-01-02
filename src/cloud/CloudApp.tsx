@@ -1396,6 +1396,7 @@ function Cloud() {
           currentUser={me}
           allUsers={team}
           allEvents={events}
+          allSongs={songs}
           today={today}
           rehearsal={data.rehearsal}
           organizationId={org.id}
